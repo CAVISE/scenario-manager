@@ -1,5 +1,6 @@
 .user-management-card {
   max-width: none;
+  padding: 28px;
 }
 
 .user-management-form {
@@ -215,6 +216,75 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.user-management-actions > button:first-child {
+  border-color: var(--workspace-primary-action);
+  background: var(--workspace-primary-action);
+  color: var(--workspace-on-accent);
+}
+
+.user-management-actions > button:first-child:hover:not(:disabled) {
+  background: var(--workspace-primary-action-hover);
+}
+
+.user-management-more {
+  position: relative;
+}
+
+.user-management-more summary {
+  display: grid;
+  width: 42px;
+  min-height: 42px;
+  box-sizing: border-box;
+  place-items: center;
+  border: 1px solid var(--workspace-border);
+  border-radius: 8px;
+  background: var(--workspace-surface);
+  color: var(--workspace-text);
+  cursor: pointer;
+  font-size: 21px;
+  line-height: 1;
+  list-style: none;
+}
+
+.user-management-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.user-management-more[open] summary,
+.user-management-more summary:hover {
+  border-color: var(--workspace-accent);
+  background: var(--workspace-hover);
+}
+
+.user-management-more__menu {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  min-width: 190px;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--workspace-border);
+  border-radius: 9px;
+  background: var(--workspace-surface-raised);
+  box-shadow: var(--workspace-shadow-raised);
+}
+
+.user-management-more__menu button {
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--workspace-text);
+  text-align: left;
+}
+
+.user-management-more__menu button:hover:not(:disabled) {
+  background: var(--workspace-hover);
 }
 
 .user-management-status {

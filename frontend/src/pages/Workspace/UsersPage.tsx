@@ -173,36 +173,43 @@ export default function UsersPage() {
                           >
                             Edit
                           </button>
-                          <button
-                            type="button"
-                            className="workspace-secondary"
-                            onClick={() => {
-                              setMessage('');
-                              setAction({ kind: 'reset', user: entry });
-                            }}
-                            aria-label={`Reset password for ${entry.login}`}
-                          >
-                            Reset password
-                          </button>
-                          <button
-                            type="button"
-                            className="workspace-secondary"
-                            disabled={self || lastAdmin}
-                            title={
-                              self
-                                ? 'You cannot disable your own account here.'
-                                : lastAdmin
-                                  ? 'The last active administrator cannot be disabled.'
-                                  : undefined
-                            }
-                            onClick={() => {
-                              setMessage('');
-                              setAction({ kind: 'status', user: entry });
-                            }}
-                            aria-label={`${entry.is_active ? 'Disable' : 'Enable'} ${entry.login}`}
-                          >
-                            {entry.is_active ? 'Disable' : 'Enable'}
-                          </button>
+                          <details className="user-management-more">
+                            <summary
+                              aria-label={`More actions for ${entry.login}`}
+                            >
+                              ⋯
+                            </summary>
+                            <div className="user-management-more__menu">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setMessage('');
+                                  setAction({ kind: 'reset', user: entry });
+                                }}
+                              >
+                                Reset password
+                              </button>
+                              <button
+                                type="button"
+                                disabled={self || lastAdmin}
+                                title={
+                                  self
+                                    ? 'You cannot disable your own account here.'
+                                    : lastAdmin
+                                      ? 'The last active administrator cannot be disabled.'
+                                      : undefined
+                                }
+                                onClick={() => {
+                                  setMessage('');
+                                  setAction({ kind: 'status', user: entry });
+                                }}
+                              >
+                                {entry.is_active
+                                  ? 'Disable user'
+                                  : 'Enable user'}
+                              </button>
+                            </div>
+                          </details>
                         </div>
                         {(self || lastAdmin) && (
                           <small className="user-management-hint">
