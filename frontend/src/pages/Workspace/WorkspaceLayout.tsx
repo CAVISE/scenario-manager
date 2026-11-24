@@ -10,6 +10,7 @@ import {
   ViewInArOutlined,
   ArrowOutward,
   LogoutOutlined,
+  KeyboardArrowDown,
 } from '@mui/icons-material';
 import { useEditorStore } from '@/store';
 import { useSimulationSocket } from '@editor/hooks/useApiHooks/useSimulationSocket';
@@ -35,26 +36,37 @@ export default function WorkspaceLayout() {
         </Link>
         <div className="workspace-topbar-actions">
           <Link to="/editor" className="workspace-current">
-            <span className="workspace-current__label">Current scenario</span>
+            <span className="workspace-current__label">Scenario</span>
             <strong>{name || 'Untitled scenario'}</strong>
             <span className="workspace-current__action">
               Open editor <ArrowOutward fontSize="inherit" />
             </span>
           </Link>
           {user.authentication_enabled ? (
-            <button
-              type="button"
-              className="workspace-account"
-              onClick={() => void logout()}
-            >
-              <span className="workspace-account__identity">
-                <strong>{user.login}</strong>
-                <small>{roleLabel}</small>
-              </span>
-              <span className="workspace-account__signout">
-                Sign out <LogoutOutlined fontSize="inherit" />
-              </span>
-            </button>
+            <details className="workspace-account">
+              <summary>
+                <span className="workspace-account__avatar" aria-hidden="true">
+                  {user.login.slice(0, 1).toUpperCase()}
+                </span>
+                <span className="workspace-account__identity">
+                  <strong>{user.login}</strong>
+                  <small>{roleLabel}</small>
+                </span>
+                <KeyboardArrowDown
+                  className="workspace-account__chevron"
+                  fontSize="small"
+                  aria-hidden="true"
+                />
+              </summary>
+              <div className="workspace-account__menu">
+                <span className="workspace-account__menu-label">
+                  Signed in as {user.login}
+                </span>
+                <button type="button" onClick={() => void logout()}>
+                  Sign out <LogoutOutlined fontSize="inherit" />
+                </button>
+              </div>
+            </details>
           ) : (
             <span className="workspace-account workspace-account--development">
               <span className="workspace-account__identity">

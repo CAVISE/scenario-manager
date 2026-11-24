@@ -118,12 +118,14 @@
 
 .workspace-shell .workspace-current {
   display: grid;
-  min-width: 210px;
-  gap: 2px;
-  padding: 8px 14px;
-  border: 1px solid rgb(255 255 255 / 10%);
-  border-radius: 9px;
-  background: rgb(0 0 0 / 10%);
+  min-width: 0;
+  gap: 0 8px;
+  grid-template-columns: auto minmax(0, 220px) auto;
+  align-items: center;
+  padding: 5px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   color: var(--workspace-on-accent);
   text-align: left;
 }
@@ -139,8 +141,8 @@
 .workspace-current strong {
   max-width: 220px;
   overflow: hidden;
-  font-size: 13px;
-  font-weight: 650;
+  font-size: 14px;
+  font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -149,6 +151,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  grid-column: 2 / -1;
   color: #a2edcf;
   font-size: 11px;
   font-weight: 600;
@@ -157,33 +160,50 @@
 .workspace-topbar-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 20px;
 }
 
 .workspace-shell .workspace-account {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 12px;
-  border: 1px solid rgb(255 255 255 / 10%);
-  border-radius: 9px;
-  background: rgb(0 0 0 / 10%);
+  position: relative;
+  flex-shrink: 0;
   color: var(--workspace-on-accent);
   text-align: left;
 }
 
-.workspace-account:hover:not(.workspace-account--development) {
-  border-color: color-mix(
-    in srgb,
-    var(--workspace-chrome-text) 26%,
-    transparent
-  );
-  background: rgb(255 255 255 / 7%);
+.workspace-account summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px;
+  border-radius: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.workspace-account summary::-webkit-details-marker {
+  display: none;
+}
+
+.workspace-account summary:hover,
+.workspace-account[open] summary {
+  background: rgb(255 255 255 / 8%);
+}
+
+.workspace-account__avatar {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 50%;
+  background: #a2edcf;
+  color: #0b302f;
+  font-size: 13px;
+  font-weight: 800;
 }
 
 .workspace-account__identity {
   display: grid;
-  min-width: 72px;
+  min-width: 64px;
   gap: 1px;
 }
 
@@ -197,20 +217,65 @@
 }
 
 .workspace-account__identity small {
-  color: var(--workspace-accent);
+  color: #a2edcf;
+  font-size: 11px;
+}
+
+.workspace-account__chevron {
+  color: var(--workspace-chrome-text);
+  transition: transform var(--motion-fast) var(--motion-ease);
+}
+
+.workspace-account[open] .workspace-account__chevron {
+  transform: rotate(180deg);
+}
+
+.workspace-account__menu {
+  position: absolute;
+  z-index: calc(var(--workspace-layer-panel) + 30);
+  top: calc(100% + 10px);
+  right: 0;
+  display: grid;
+  min-width: 190px;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--workspace-border-strong);
+  border-radius: var(--workspace-radius-md);
+  background: var(--workspace-surface-raised);
+  box-shadow: var(--workspace-shadow-raised);
+}
+
+.workspace-account__menu-label {
+  padding: 3px 5px;
+  color: var(--workspace-muted);
   font-size: 12px;
 }
 
-.workspace-account__signout {
-  display: inline-flex;
+.workspace-account__menu button {
+  display: flex;
+  min-height: 38px;
   align-items: center;
-  gap: 5px;
-  color: var(--workspace-chrome-text);
-  font-size: 12px;
-  font-weight: 600;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--workspace-radius-sm);
+  background: transparent;
+  color: var(--workspace-text);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.workspace-account__menu button:hover {
+  background: var(--workspace-danger-soft);
+  color: var(--workspace-danger);
 }
 
 .workspace-account--development {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
   cursor: default;
 }
 
@@ -318,7 +383,7 @@
     font-size: 17px;
   }
 
-  .workspace-current {
+  .workspace-shell .workspace-current {
     display: none;
   }
 
@@ -326,10 +391,15 @@
     margin-left: auto;
   }
 
-  .workspace-account span,
+  .workspace-account__identity,
+  .workspace-account__chevron,
   .workspace-sidebar-footer strong,
   .workspace-sidebar-footer small {
     display: none;
+  }
+
+  .workspace-account summary {
+    padding: 2px;
   }
 
   .workspace-sidebar {
