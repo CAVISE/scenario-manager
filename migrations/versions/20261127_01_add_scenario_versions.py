@@ -65,7 +65,9 @@ def _prepare_legacy_content(raw: str | None) -> tuple[str, str | None, list[str]
     return raw, raw if duplicate_keys else None, issues
 
 
-def _insert_legacy_version(connection: sa.Connection, row: dict) -> list[str]:
+def _insert_legacy_version(
+    connection: sa.Connection, statement: sa.Insert, row: sa.RowMapping
+) -> list[str]:
     content, legacy_text, issues = _prepare_legacy_content(row["scenario_text"])
 
     number = row["revision"]
@@ -73,29 +75,12 @@ def _insert_legacy_version(connection: sa.Connection, row: dict) -> list[str]:
         issues.append(f"Invalid revision {number!r}; saved as version 1")
         number = 1
 
-    is_postgres = connection.dialect.name == "postgresql"
-    content_sql = "CAST(:content AS JSONB)" if is_postgres else ":content"
-
-    statement = sa.text(
-        f"""
-        INSERT INTO scenario_versions (
-            scenario_id, number, content, legacy_scenario_text,
-            created_at, map, file_, preview
-        )
-        VALUES (
-            :scenario_id, :number, {content_sql}, :legacy_scenario_text,
-            COALESCE(:created_at, CURRENT_TIMESTAMP),
-            :map, :file_, :preview
-        )
-        """
-    ).bindparams(sa.bindparam("created_at", type_=sa.DateTime(timezone=True)))
-
     values = {
         "scenario_id": row["id"],
         "number": number,
-        "content": content,
+        "raw_content": content,
         "legacy_scenario_text": legacy_text,
-        "created_at": row["updated_at"] or row["created_at"],
+        "saved_at": row["updated_at"] or row["created_at"],
         "map": row["map"],
         "file_": row["file_"],
         "preview": row["preview"],
@@ -105,11 +90,11 @@ def _insert_legacy_version(connection: sa.Connection, row: dict) -> list[str]:
         with connection.begin_nested():
             connection.execute(statement, values)
     except sa.exc.DataError as exc:
-        if not is_postgres:
+        if connection.dialect.name != "postgresql":
             raise
 
         issues.append(f"JSONB rejected content: {exc.orig.diag.message_primary}")
-        values["content"] = json.dumps(
+        values["raw_content"] = json.dumps(
             row["scenario_text"],
             ensure_ascii=True,
         )
@@ -120,8 +105,20 @@ def _insert_legacy_version(connection: sa.Connection, row: dict) -> list[str]:
     return issues
 
 
-def _copy_existing_scenarios() -> None:
+def _copy_existing_scenarios(versions: sa.Table) -> None:
     connection = op.get_bind()
+    raw_content = sa.bindparam("raw_content", type_=sa.Text())
+    insert_version = versions.insert().values(
+        content=(
+            sa.cast(raw_content, postgresql.JSONB())
+            if connection.dialect.name == "postgresql"
+            else raw_content
+        ),
+        created_at=sa.func.coalesce(
+            sa.bindparam("saved_at", type_=sa.DateTime(timezone=True)),
+            sa.func.current_timestamp(),
+        ),
+    )
 
     statement = sa.text(
         """
@@ -141,7 +138,7 @@ def _copy_existing_scenarios() -> None:
 
     with connection.execute(statement.execution_options(yield_per=10)) as result:
         for row in result.mappings():
-            issues = _insert_legacy_version(connection, dict(row))
+            issues = _insert_legacy_version(connection, insert_version, row)
             migrated += 1
 
             if issues:
@@ -161,7 +158,7 @@ def _copy_existing_scenarios() -> None:
 
 
 def upgrade() -> None:
-    op.create_table(
+    versions = op.create_table(
         "scenario_versions",
         sa.Column("id", sa.Integer(), nullable=False),
         sa.Column("scenario_id", sa.Integer(), nullable=False),
@@ -246,7 +243,7 @@ def upgrade() -> None:
             ["owner_id"],
             ["id"],
         )
-    _copy_existing_scenarios()
+    _copy_existing_scenarios(versions)
 
     with op.batch_alter_table("scenarios") as batch_op:
         batch_op.drop_column("revision")
