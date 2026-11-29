@@ -14,11 +14,73 @@ from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
+from app.config import get_settings
+from app.repositories.development_user import ensure_development_user_id
+from app.security import hash_password, normalize_login
+
 revision: str = "20261127_01"
 down_revision: Union[str, Sequence[str], None] = "20261107_01"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 log = logging.getLogger("alembic.runtime.migration")
+
+
+def _get_bootstrap_admin_id(connection: sa.Connection) -> int | None:
+    settings = get_settings()
+    login = settings.auth_bootstrap_admin_login
+    if login is None:
+        return None
+
+    login = normalize_login(login)
+    users = sa.table(
+        "users",
+        sa.column("id", sa.Integer),
+        sa.column("login", sa.String),
+        sa.column("password_hash", sa.String),
+        sa.column("role", sa.String),
+        sa.column("is_active", sa.Boolean),
+    )
+    user = connection.execute(
+        sa.select(users.c.id, users.c.role).where(users.c.login == login)
+    ).one_or_none()
+    if user is not None:
+        if user.role != "admin":
+            raise RuntimeError(
+                "AUTH_BOOTSTRAP_ADMIN_LOGIN belongs to a non-admin user."
+            )
+        return user.id
+
+    password = settings.auth_bootstrap_admin_password
+    if password is None:
+        return None
+    return connection.execute(
+        users.insert()
+        .values(
+            login=login,
+            password_hash=hash_password(password.get_secret_value()),
+            role="admin",
+            is_active=True,
+        )
+        .returning(users.c.id)
+    ).scalar_one()
+
+
+def _assign_legacy_owners() -> None:
+    connection = op.get_bind()
+    scenarios = sa.table(
+        "scenarios", sa.column("id", sa.Integer), sa.column("owner_id", sa.Integer)
+    )
+    if connection.scalar(sa.select(scenarios.c.id).limit(1)) is None:
+        return
+
+    owner_id = _get_bootstrap_admin_id(connection)
+    if owner_id is None:
+        if get_settings().app_environment != "development":
+            raise RuntimeError(
+                "A bootstrap administrator is required to migrate scenarios."
+            )
+        owner_id = ensure_development_user_id(connection)
+    connection.execute(scenarios.update().values(owner_id=owner_id))
 
 
 def _keep_last_json_keys(pairs: list[tuple], *, duplicate_keys: set[str]) -> dict:
@@ -70,14 +132,14 @@ def _insert_legacy_version(
 ) -> list[str]:
     content, legacy_text, issues = _prepare_legacy_content(row["scenario_text"])
 
-    number = row["revision"]
-    if number is None or number < 1:
-        issues.append(f"Invalid revision {number!r}; saved as version 1")
-        number = 1
+    iid = row["revision"]
+    if iid is None or iid < 1:
+        issues.append(f"Invalid revision {iid!r}; saved as version 1")
+        iid = 1
 
     values = {
         "scenario_id": row["id"],
-        "number": number,
+        "iid": iid,
         "raw_content": content,
         "legacy_scenario_text": legacy_text,
         "saved_at": row["updated_at"] or row["created_at"],
@@ -93,7 +155,9 @@ def _insert_legacy_version(
         if connection.dialect.name != "postgresql":
             raise
 
-        issues.append(f"JSONB rejected content: {exc.orig.diag.message_primary}")
+        diagnostic = getattr(exc.orig, "diag", None)
+        message = getattr(diagnostic, "message_primary", None)
+        issues.append(f"JSONB rejected content: {message or 'invalid JSONB value'}")
         values["raw_content"] = json.dumps(
             row["scenario_text"],
             ensure_ascii=True,
@@ -162,7 +226,7 @@ def upgrade() -> None:
         "scenario_versions",
         sa.Column("id", sa.Integer(), nullable=False),
         sa.Column("scenario_id", sa.Integer(), nullable=False),
-        sa.Column("number", sa.Integer(), nullable=False),
+        sa.Column("iid", sa.Integer(), nullable=False),
         sa.Column(
             "content",
             sa.JSON().with_variant(
@@ -184,7 +248,7 @@ def upgrade() -> None:
         sa.Column("preview", sa.Text(), nullable=True),
         sa.Column("idempotency_key", sa.Uuid(), nullable=True),
         sa.Column("request_hash", sa.String(64), nullable=True),
-        sa.CheckConstraint("number > 0", name="ck_scenario_versions_number_positive"),
+        sa.CheckConstraint("iid > 0", name="ck_scenario_versions_iid_positive"),
         sa.CheckConstraint(
             "previous_version_id IS NULL OR previous_version_id <> id",
             name="ck_scenario_versions_previous_not_self",
@@ -211,7 +275,7 @@ def upgrade() -> None:
             "scenario_id", "id", name="uq_scenario_versions_scenario_id"
         ),
         sa.UniqueConstraint(
-            "scenario_id", "number", name="uq_scenario_versions_scenario_number"
+            "scenario_id", "iid", name="uq_scenario_versions_scenario_iid"
         ),
         sa.UniqueConstraint(
             "scenario_id",
@@ -221,14 +285,6 @@ def upgrade() -> None:
     )
     with op.batch_alter_table("scenarios") as batch_op:
         batch_op.add_column(sa.Column("owner_id", sa.Integer(), nullable=True))
-        batch_op.add_column(
-            sa.Column(
-                "tags",
-                sa.JSON().with_variant(postgresql.JSONB(), "postgresql"),
-                server_default="[]",
-                nullable=False,
-            )
-        )
         batch_op.add_column(
             sa.Column(
                 "is_archived",
@@ -243,9 +299,11 @@ def upgrade() -> None:
             ["owner_id"],
             ["id"],
         )
+    _assign_legacy_owners()
     _copy_existing_scenarios(versions)
 
     with op.batch_alter_table("scenarios") as batch_op:
+        batch_op.alter_column("owner_id", existing_type=sa.Integer(), nullable=False)
         batch_op.drop_column("revision")
         batch_op.drop_column("scenario_text")
         batch_op.drop_column("map")

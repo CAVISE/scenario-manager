@@ -42,14 +42,8 @@ class Scenario(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     scenario_id: Mapped[str | None] = mapped_column(String, unique=True)
     name_of_scenario: Mapped[str] = mapped_column(String, nullable=False)
-    owner_id: Mapped[int | None] = mapped_column(
-        ForeignKey("users.id"),
-        nullable=True,
-    )
-    tags: Mapped[list[str]] = mapped_column(
-        JSON().with_variant(JSONB(), "postgresql"),
-        default=list,
-        server_default="[]",
+    owner_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", name="fk_scenarios_owner"),
         nullable=False,
     )
     is_archived: Mapped[bool] = mapped_column(
@@ -72,8 +66,8 @@ class ScenarioVersion(Base):
     __table_args__ = (
         UniqueConstraint(
             "scenario_id",
-            "number",
-            name="uq_scenario_versions_scenario_number",
+            "iid",
+            name="uq_scenario_versions_scenario_iid",
         ),
         UniqueConstraint(
             "scenario_id",
@@ -91,8 +85,8 @@ class ScenarioVersion(Base):
             name="fk_scenario_versions_previous",
         ),
         CheckConstraint(
-            "number > 0",
-            name="ck_scenario_versions_number_positive",
+            "iid > 0",
+            name="ck_scenario_versions_iid_positive",
         ),
         CheckConstraint(
             "previous_version_id IS NULL OR previous_version_id <> id",
@@ -109,7 +103,7 @@ class ScenarioVersion(Base):
         ForeignKey("scenarios.id"),
         nullable=False,
     )
-    number: Mapped[int] = mapped_column(nullable=False)
+    iid: Mapped[int] = mapped_column(nullable=False)
     content: Mapped[Any] = mapped_column(
         JSON().with_variant(JSONB(), "postgresql"),
         nullable=False,

@@ -5,7 +5,11 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import func, select
 
-from app.models import Scenario, ScenarioVersion
+from app.models import Scenario, ScenarioVersion, User
+from app.repositories.development_user import (
+    DEVELOPMENT_USER_LOGIN,
+    ensure_development_user_id,
+)
 
 
 def add_scenario(db_session, **overrides) -> Scenario:
@@ -18,6 +22,8 @@ def add_scenario(db_session, **overrides) -> Scenario:
         "file_": "<OpenDRIVE></OpenDRIVE>",
     }
     values.update(overrides)
+    if "owner_id" not in values:
+        values["owner_id"] = ensure_development_user_id(db_session.connection())
 
     content = values.pop("scenario_text")
     if content is not None:
@@ -27,7 +33,7 @@ def add_scenario(db_session, **overrides) -> Scenario:
             pass
 
     version = ScenarioVersion(
-        number=values.pop("revision", 1),
+        iid=values.pop("revision", 1),
         content=content,
         preview=values.pop("preview"),
         map=values.pop("map", None),
@@ -70,7 +76,7 @@ def test_scenario_reads_use_latest_version(scenario_client, db_session):
     db_session.add(
         ScenarioVersion(
             scenario_id=scenario.id,
-            number=2,
+            iid=2,
             previous_version_id=first_version_id,
             content=content,
             preview="latest-preview",
@@ -288,18 +294,29 @@ def test_create_scenario_accepts_scenario_array(scenario_client, db_session):
         select(Scenario).where(Scenario.scenario_id == "sc-array")
     ).one()
     expected = {"scenario_text": scenario}
-    assert stored.owner_id is None
+    development_user = db_session.get(User, stored.owner_id)
+    assert development_user.login == DEVELOPMENT_USER_LOGIN
+    assert development_user.is_active is False
 
     version = db_session.scalars(
         select(ScenarioVersion).where(ScenarioVersion.scenario_id == stored.id)
     ).one()
-    assert version.number == response.json()["revision"] == 1
+    assert version.iid == response.json()["revision"] == 1
     assert version.content == expected
-    assert version.author_id is None
+    assert version.author_id == development_user.id
     assert version.previous_version_id is None
     assert version.map == "Town05"
     assert version.file_ == opendrive
     assert version.preview == preview
+
+    update = scenario_client.patch(
+        "/api/v1/scenarios/sc-array",
+        json={"scenario_id": "sc-array", "expected_revision": 1},
+    )
+    assert update.status_code == 200
+    saved = db_session.get(ScenarioVersion, update.json()["version_id"])
+    assert saved.author_id == stored.owner_id == development_user.id
+    assert db_session.scalar(select(func.count()).select_from(User)) == 1
 
 
 def test_create_scenario_stores_map(scenario_client):
@@ -351,7 +368,7 @@ def test_update_scenario_rejects_invalid_jsonb_without_adding_version(
     assert response.status_code == 422
     assert "null character" in response.json()["detail"]
     assert db_session.scalars(
-        select(ScenarioVersion.number).where(ScenarioVersion.scenario_id == scenario.id)
+        select(ScenarioVersion.iid).where(ScenarioVersion.scenario_id == scenario.id)
     ).all() == [1]
 
 
@@ -391,7 +408,7 @@ def test_restore_scenario_appends_copy_of_selected_version(scenario_client, db_s
     )
     head = ScenarioVersion(
         scenario_id=scenario.id,
-        number=8,
+        iid=8,
         content={
             "scenario_text": [{"vehicle": "car", "path": [{"x": 1, "y": 2, "z": 3}]}]
         },
@@ -497,9 +514,9 @@ def test_update_scenario_can_clear_preview(scenario_client, db_session):
     first, second = db_session.scalars(
         select(ScenarioVersion)
         .where(ScenarioVersion.scenario_id == scenario.id)
-        .order_by(ScenarioVersion.number)
+        .order_by(ScenarioVersion.iid)
     ).all()
-    assert (first.number, second.number) == (1, 2)
+    assert (first.iid, second.iid) == (1, 2)
     assert second.previous_version_id == first.id
     assert first.preview == old_preview
     assert second.preview is None

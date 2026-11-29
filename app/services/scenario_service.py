@@ -1,0 +1,278 @@
+import hashlib
+import json
+import uuid
+
+from app.log_config import get_logger
+from app.models import Scenario, ScenarioVersion
+from app.repositories.scenario_repository_interface import IScenarioRepository
+from app.scenario_validation import (
+    extract_scenario_groups,
+    normalize_optional_str,
+    validate_scenario_jsonb,
+)
+from app.schemas import (
+    ScenarioDetail,
+    ScenarioPage,
+    ScenarioSummary,
+    ScenarioVersionDetail,
+    ScenarioVersionPage,
+    ScenarioVersionSummary,
+    UpdateScenarioRequest,
+    UploadScenarioRequest,
+)
+
+log = get_logger(__name__)
+
+
+class ScenarioNotFoundError(Exception):
+    pass
+
+
+class ScenarioConflictError(Exception):
+    pass
+
+
+class InvalidScenarioContentError(Exception):
+    pass
+
+
+class MissingScenarioHistoryError(Exception):
+    pass
+
+
+def _normalize_scenario_blob(scenario: dict | list | None) -> dict:
+    try:
+        validate_scenario_jsonb(scenario)
+    except ValueError as exc:
+        raise InvalidScenarioContentError(str(exc)) from exc
+
+    if scenario is None:
+        return {}
+    if isinstance(scenario, list):
+        return {"scenario_text": scenario}
+    if "scenario_text" in scenario:
+        return scenario
+    return {"scenario_text": [scenario]}
+
+
+def _scenario_text_has_content(scenario_text: str | None) -> bool:
+    """Require explicit_clear for saved objects and unrecognized legacy content."""
+    if not scenario_text or scenario_text in ("{}", "null", "[]"):
+        return False
+    try:
+        parsed = json.loads(scenario_text)
+    except (TypeError, ValueError):
+        return True
+    try:
+        groups = extract_scenario_groups(parsed)
+    except ValueError:
+        return True
+    return any(g.get("path") for g in groups)
+
+
+class ScenarioService:
+    def __init__(self, repository: IScenarioRepository):
+        self.repository = repository
+
+    def list_scenarios(self, offset: int, limit: int) -> ScenarioPage:
+        rows, total = self.repository.list_scenarios(offset, limit)
+        return ScenarioPage(
+            items=[
+                ScenarioSummary(
+                    id=row["id"],
+                    scenario_id=str(row["scenario_id"]),
+                    name=row["name"],
+                    preview=row["preview"],
+                    annotation=row["annotation"],
+                )
+                for row in rows
+            ],
+            total=total,
+            offset=offset,
+            limit=limit,
+        )
+
+    def get_scenario(self, scenario_id: str) -> ScenarioDetail:
+        log.info("action=get_scenario scenario_id=%s", scenario_id)
+        row = self.repository.get_scenario_detail(scenario_id)
+        if row is None:
+            raise ScenarioNotFoundError("Scenario not found")
+        return ScenarioDetail(**row)
+
+    def list_versions(
+        self, scenario_id: str, offset: int, limit: int
+    ) -> ScenarioVersionPage:
+        page = self.repository.list_versions(scenario_id, offset, limit)
+        if page is None:
+            raise ScenarioNotFoundError("Scenario not found")
+        rows, total, latest_revision = page
+        return ScenarioVersionPage(
+            items=[ScenarioVersionSummary(**row) for row in rows],
+            total=total,
+            offset=offset,
+            limit=limit,
+            latest_revision=latest_revision,
+        )
+
+    def get_version(self, scenario_id: str, number: int) -> ScenarioVersionDetail:
+        row = self.repository.get_version_detail(scenario_id, number)
+        if row is None:
+            raise ScenarioNotFoundError("Scenario version not found")
+        return ScenarioVersionDetail(**row)
+
+    def create_scenario(
+        self, body: UploadScenarioRequest, *, user_id: int | None
+    ) -> str:
+        log.info("action=create_scenario name=%s", body.name_of_scenario)
+
+        scenario_id = body.scenario_id or uuid.uuid4().hex
+        if body.scenario_id and self.repository.scenario_exists(scenario_id):
+            raise ScenarioConflictError("Scenario with this ID already exists")
+
+        content = _normalize_scenario_blob(body.scenario)
+        if user_id is None:
+            user_id = self.repository.ensure_development_user_id()
+        scenario = Scenario(
+            scenario_id=scenario_id,
+            name_of_scenario=body.name_of_scenario,
+            owner_id=user_id,
+            annotation=body.description,
+        )
+        version = ScenarioVersion(
+            iid=1,
+            content=content,
+            author_id=user_id,
+            map=body.map,
+            file_=body.file_,
+            preview=body.preview,
+        )
+        if not self.repository.create(scenario, version):
+            raise ScenarioConflictError("Scenario with this ID already exists")
+        return scenario_id
+
+    def update_scenario(
+        self,
+        body: UpdateScenarioRequest,
+        *,
+        user_id: int | None,
+        idempotency_key: uuid.UUID | None,
+    ) -> tuple[int, int]:
+        log.info("action=update_scenario scenario_id=%s", body.scenario_id)
+        request_hash = None
+        if idempotency_key is not None:
+            payload = json.dumps(
+                body.model_dump(exclude_unset=True),
+                sort_keys=True,
+                separators=(",", ":"),
+            )
+            request_hash = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+        scenario = self.repository.get_active(body.scenario_id, for_update=True)
+        if scenario is None:
+            raise ScenarioNotFoundError("Scenario not found")
+
+        if user_id is None:
+            user_id = self.repository.ensure_development_user_id()
+        if idempotency_key is not None:
+            existing = self.repository.get_version_by_key(scenario.id, idempotency_key)
+            if existing is not None:
+                if (
+                    existing.author_id != user_id
+                    or existing.request_hash != request_hash
+                ):
+                    raise ScenarioConflictError(
+                        "Idempotency-Key was used for another save"
+                    )
+                return existing.id, existing.iid
+
+        previous = self.repository.get_version(scenario.id)
+        if previous is None:
+            raise MissingScenarioHistoryError("Scenario version history is missing")
+        if (
+            body.expected_revision is not None
+            and body.expected_revision != previous.iid
+        ):
+            raise ScenarioConflictError(
+                "Scenario was changed in another session; reload before saving"
+            )
+
+        source = previous
+        if (
+            body.source_version_number is not None
+            and body.source_version_number != previous.iid
+        ):
+            restored = self.repository.get_version(
+                scenario.id, body.source_version_number
+            )
+            if restored is None:
+                raise ScenarioNotFoundError("Scenario version not found")
+            source = restored
+
+        incoming_groups = extract_scenario_groups(body.scenario)
+        incoming_is_empty = not incoming_groups or all(
+            not g.get("path") for g in incoming_groups
+        )
+        had_existing_content = body.scenario is not None and _scenario_text_has_content(
+            self.repository.get_version_content_text(source.id)
+        )
+        if incoming_is_empty and had_existing_content and not body.explicit_clear:
+            raise ScenarioConflictError(
+                f"Scenario '{body.scenario_id}' already has cars/RSUs/"
+                f"pedestrians placed, and this save would replace them "
+                f"with an empty scene. If that's intentional, resend "
+                f"with explicit_clear=true. Otherwise, this save was "
+                f"about to silently erase existing content."
+            )
+
+        incoming_map = normalize_optional_str(body.map)
+        stored_map = normalize_optional_str(source.map)
+        map_changed = incoming_map is not None and incoming_map != stored_map
+        can_explicitly_clear_for_map_change = body.explicit_clear and incoming_is_empty
+        if (
+            map_changed
+            and had_existing_content
+            and not can_explicitly_clear_for_map_change
+        ):
+            raise ScenarioConflictError(
+                "A saved scenario with placed objects cannot change maps. "
+                "Choose the new map in the editor to create a new draft."
+            )
+
+        content = (
+            _normalize_scenario_blob(body.scenario)
+            if body.scenario is not None
+            else None
+        )
+        if body.scenario_name is not None:
+            scenario.name_of_scenario = body.scenario_name
+        if body.annotation is not None:
+            scenario.annotation = body.annotation
+
+        iid = previous.iid + 1
+        version = ScenarioVersion(
+            scenario_id=scenario.id,
+            iid=iid,
+            previous_version_id=previous.id,
+            author_id=user_id,
+            content=content,
+            map=body.map if body.map is not None else source.map,
+            file_=body.file_ if body.file_ is not None else source.file_,
+            preview=body.preview
+            if "preview" in body.model_fields_set
+            else source.preview,
+            idempotency_key=idempotency_key,
+            request_hash=request_hash,
+        )
+        version_id = self.repository.save_version(
+            scenario,
+            version,
+            source_version_id=source.id if body.scenario is None else None,
+        )
+        return version_id, iid
+
+    def delete_scenario(self, scenario_id: str) -> None:
+        log.info("action=delete_scenario scenario_id=%s", scenario_id)
+        scenario = self.repository.get_active(scenario_id)
+        if scenario is None:
+            raise ScenarioNotFoundError("Scenario not found")
+        self.repository.archive(scenario)
