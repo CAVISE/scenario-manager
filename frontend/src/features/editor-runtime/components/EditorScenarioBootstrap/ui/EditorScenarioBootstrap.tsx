@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { handleLoad } from '@right-panel/components/ScenarioControlWidget/Handlers';
 import { useAppToast } from '@/shared/ui/AppToast';
+import type { NoticeLevel } from '@/shared/ui/AppToast/types/toastTypes';
 import { useHooks } from '@editor/context';
 
 export const EditorScenarioBootstrap = () => {
@@ -30,9 +31,12 @@ export const EditorScenarioBootstrap = () => {
     void handleLoad({
       hasId: true,
       scenarioIdInput: scenarioId,
-      setNotice: (message: string) => {
-        if (aliveRef.current && message)
-          callbacksRef.current.toast.error(message);
+      setNotice: (message: string, level: NoticeLevel = 'info') => {
+        if (!aliveRef.current || !message) return;
+        const { toast } = callbacksRef.current;
+        if (level === 'error') toast.error(message);
+        else if (level === 'success') toast.success(message);
+        else toast.info(message);
       },
       updateSceneGraph,
       loadFile,

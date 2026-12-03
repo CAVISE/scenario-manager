@@ -118,4 +118,39 @@ describe('waypoint keyboard deletion', () => {
     expect(useEditorStore.getState().redo()).toBe(true);
     expect(useEditorStore.getState().RSUs).toEqual([]);
   });
+
+  it('does not delete objects for a viewer', () => {
+    const scene = new THREE.Scene();
+    const rsuId = useEditorStore.getState().addRSU(10, 20, 30);
+    const rsu = new THREE.Group();
+    rsu.userData = { id: rsuId, type: 'rsu' };
+    scene.add(rsu);
+    mocks.refs = {
+      sceneRef: { current: scene },
+      carMeshesRef: { current: [] },
+      transformControlsRef: { current: { object: rsu, detach: vi.fn() } },
+      rsuRenderMeshesRef: { current: [rsu] },
+      rsuObjectMeshesRef: { current: [rsu] },
+      rsuMeshesRef: { current: [rsu] },
+      routePointMeshesRef: { current: [] },
+      modeRef: { current: {} },
+    };
+    useEditorStore.getState().setViewerMode(true);
+
+    const { result } = renderHook(() => useKeyDownHandler({ toast }));
+    act(() => result.current(new KeyboardEvent('keydown', { key: 'Delete' })));
+
+    expect(useEditorStore.getState().RSUs).toHaveLength(1);
+    expect(scene.children).toContain(rsu);
+
+    const undoEvent = new KeyboardEvent('keydown', {
+      key: 'z',
+      ctrlKey: true,
+      cancelable: true,
+    });
+    act(() => result.current(undoEvent));
+
+    expect(undoEvent.defaultPrevented).toBe(false);
+    expect(useEditorStore.getState().RSUs).toHaveLength(1);
+  });
 });

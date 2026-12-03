@@ -11,16 +11,17 @@ import {
 } from '@editor/hooks/useApiHooks/useScenarioQueries';
 
 import { buildScenarioPayload } from './scenario.load.handler';
+import type { SetNotice } from '../types/scenario.load.handlerTypes';
 
 export const handleCreate = async (
-  setNotice: (value: string) => void,
+  setNotice: SetNotice,
   createMutation: ReturnType<typeof useScenarioCreateMutation>
 ): Promise<boolean> => {
   try {
     const payload = buildScenarioPayload();
     const scenarioName = payload.name_of_scenario ?? payload.scenario_name;
     if (!scenarioName || !scenarioName.trim()) {
-      setNotice('Scenario name is required.');
+      setNotice('Scenario name is required.', 'warning');
       return false;
     }
 
@@ -38,17 +39,20 @@ export const handleCreate = async (
     }
     useEditorStore.getState().setSceneExplicitlyCleared(false);
     useEditorStore.getState().markScenarioClean?.();
-    setNotice('Scenario saved.');
+    setNotice('Scenario saved.', 'success');
     return true;
   } catch (err) {
     console.error(err);
-    setNotice(await getApiErrorMessage(err, 'Failed to save scenario.'));
+    setNotice(
+      await getApiErrorMessage(err, 'Failed to save scenario.'),
+      'error'
+    );
     return false;
   }
 };
 
 export const handlePatch = async (
-  setNotice: (value: string) => void,
+  setNotice: SetNotice,
   scenarioIdInput: string,
   hasId: boolean,
   patchMutation: ReturnType<typeof useScenarioPatchMutation>
@@ -59,7 +63,7 @@ export const handlePatch = async (
     const payload = buildScenarioPayload();
     const validation = validateUpdatePayload(id, payload);
     if (!validation.ok) {
-      setNotice(validation.message);
+      setNotice(validation.message, 'warning');
       return false;
     }
     const result = await patchMutation.mutateAsync({ id, payload });
@@ -71,18 +75,22 @@ export const handlePatch = async (
     setNotice(
       result?.warning
         ? `The scenario has been updated. ${result.warning}`
-        : 'The scenario has been updated.'
+        : 'The scenario has been updated.',
+      result?.warning ? 'warning' : 'success'
     );
     return true;
   } catch (err) {
     console.error(err);
-    setNotice(await getApiErrorMessage(err, 'Failed to update the scenario.'));
+    setNotice(
+      await getApiErrorMessage(err, 'Failed to update the scenario.'),
+      'error'
+    );
     return false;
   }
 };
 
 export const handleDelete = async (
-  setNotice: (value: string) => void,
+  setNotice: SetNotice,
   scenarioIdInput: string,
   hasId: boolean,
   deleteMutation: ReturnType<typeof useScenarioDeleteMutation>
@@ -92,13 +100,16 @@ export const handleDelete = async (
     const id = scenarioIdInput.trim();
     const validation = validateDeletePayload(id);
     if (!validation.ok) {
-      setNotice(validation.message);
+      setNotice(validation.message, 'warning');
       return;
     }
     await deleteMutation.mutateAsync({ id, payload: buildScenarioPayload() });
-    setNotice('The scenario has been deleted.');
+    setNotice('The scenario has been deleted.', 'success');
   } catch (err) {
     console.error(err);
-    setNotice(await getApiErrorMessage(err, 'Failed to delete scenario.'));
+    setNotice(
+      await getApiErrorMessage(err, 'Failed to delete scenario.'),
+      'error'
+    );
   }
 };

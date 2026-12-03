@@ -28,9 +28,15 @@ interface RunCardProps {
   run: SimulationRun;
   isCancelling: boolean;
   onStopOrCancel: (run: SimulationRun) => void;
+  canControl?: boolean;
 }
 
-export function RunCard({ run, isCancelling, onStopOrCancel }: RunCardProps) {
+export function RunCard({
+  run,
+  isCancelling,
+  onStopOrCancel,
+  canControl = true,
+}: RunCardProps) {
   const cancellable = run.status === 'queued' || run.status === 'running';
   const progress = run.max_ticks > 0 ? Math.min(run.tick, run.max_ticks) : 0;
 
@@ -78,7 +84,7 @@ export function RunCard({ run, isCancelling, onStopOrCancel }: RunCardProps) {
         >
           Details
         </Link>
-        {cancellable ? (
+        {canControl && cancellable ? (
           <button
             type="button"
             className="workspace-secondary workspace-run-card__stop"

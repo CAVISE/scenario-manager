@@ -1,9 +1,12 @@
 import type { LOADING_STEPS } from '@editor/constants/editorConstants';
+import type { NoticeLevel } from '@/shared/ui/AppToast/types/toastTypes';
+
+export type SetNotice = (value: string, level?: NoticeLevel) => void;
 
 export interface LoadScenarioOptions {
   hasId: boolean;
   scenarioIdInput: string;
-  setNotice: (value: string) => void;
+  setNotice: SetNotice;
   updateSceneGraph: () => void;
   loadFile: (
     fileContent: string,

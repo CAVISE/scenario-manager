@@ -19,9 +19,9 @@
     gap: 2px;
     padding: 16px 18px;
     border: 1px solid var(--workspace-border);
-    border-radius: 12px;
+    border-radius: var(--workspace-radius-md);
     background: var(--workspace-surface);
-    box-shadow: 0 3px 14px rgb(13 66 60 / 6%);
+    box-shadow: none;
   }
 
   strong {
@@ -38,7 +38,11 @@
 
 .workspace-run-list {
   display: grid;
-  gap: 12px;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--workspace-border);
+  border-radius: var(--workspace-radius-lg);
+  background: var(--workspace-surface);
 }
 
 .workspace-run-card {
@@ -46,11 +50,19 @@
   grid-template-columns: minmax(220px, 1.15fr) minmax(250px, 1fr) auto;
   align-items: center;
   gap: 20px;
-  padding: 20px;
-  border: 1px solid var(--workspace-border);
-  border-radius: 12px;
+  padding: 18px 20px;
+  border: 0;
+  border-radius: 0;
   background: var(--workspace-surface);
-  box-shadow: 0 3px 14px rgb(13 66 60 / 6%);
+  box-shadow: none;
+
+  &:hover {
+    background: var(--workspace-hover);
+  }
+}
+
+.workspace-run-card + .workspace-run-card {
+  border-top: 1px solid var(--workspace-border);
 }
 
 .workspace-run-card__identity {
@@ -175,7 +187,7 @@
     box-sizing: border-box;
     padding: 9px 14px;
     border: 1px solid var(--workspace-border);
-    border-radius: 7px;
+    border-radius: var(--workspace-radius-md);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -200,9 +212,9 @@
     min-height: 88px;
     padding: 17px;
     border: 1px solid var(--workspace-border);
-    border-radius: 12px;
+    border-radius: var(--workspace-radius-md);
     background: var(--workspace-surface);
-    box-shadow: 0 3px 14px rgb(13 66 60 / 6%);
+    box-shadow: none;
   }
 
   strong {
@@ -236,9 +248,9 @@
 .workspace-detail-panel {
   padding: 20px;
   border: 1px solid var(--workspace-border);
-  border-radius: 12px;
+  border-radius: var(--workspace-radius-lg);
   background: var(--workspace-surface);
-  box-shadow: 0 3px 14px rgb(13 66 60 / 6%);
+  box-shadow: none;
 }
 
 .workspace-detail-panel__heading h2 {

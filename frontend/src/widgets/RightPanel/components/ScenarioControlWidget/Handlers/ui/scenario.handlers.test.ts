@@ -1,11 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { fetchQueryMock, getScenarioMock, resolveXodrMock } = vi.hoisted(() => ({
+const {
+  fetchQueryMock,
+  getScenarioMock,
+  resolveXodrMock,
+  workspacePreferences,
+} = vi.hoisted(() => ({
   fetchQueryMock: vi.fn(),
   getScenarioMock: vi.fn(),
   resolveXodrMock: vi
     .fn()
     .mockResolvedValue('<?xml version="1.0"?><OpenDRIVE></OpenDRIVE>'),
+  workspacePreferences: { alignVehiclesToRoute: false },
 }));
 
 vi.mock(
@@ -45,6 +51,11 @@ vi.mock('@editor/hooks/useApiHooks/useSimulationMutation', () => ({
 }));
 vi.mock('@/api/errors', () => ({
   getApiErrorMessage: vi.fn((_err, fallback) => Promise.resolve(fallback)),
+}));
+vi.mock('@/store/ui/useWorkspacePreferences', () => ({
+  useWorkspacePreferences: {
+    getState: () => workspacePreferences,
+  },
 }));
 
 type CarItem = Record<string, unknown> & { id: string };
@@ -109,6 +120,7 @@ const createStoreState = () => {
     updateSimulationSession: vi.fn(),
     clearHistory: vi.fn(),
     clearDeletionHistory: vi.fn(),
+    markScenarioClean: vi.fn(),
   };
 
   state.addCarsBatch.mockImplementation((carsToAdd: Array<unknown>) => {
@@ -259,6 +271,7 @@ const resetStore = () => {
   storeState.selectedIds = [];
   storeState.simConfig = undefined;
   storeState.sceneExplicitlyCleared = false;
+  workspacePreferences.alignVehiclesToRoute = false;
 
   [
     storeState.addCar,
@@ -289,6 +302,7 @@ const resetStore = () => {
     storeState.addBuildingsBatch,
     storeState.addPointsBatch,
     storeState.addLidarsBatch,
+    storeState.markScenarioClean,
   ].forEach((mock) => mock.mockClear());
 };
 
@@ -374,6 +388,45 @@ describe('handleLoad regression', () => {
     );
   });
 
+  it('includes route alignment in the clean state after loading', async () => {
+    workspacePreferences.alignVehiclesToRoute = true;
+    fetchQueryMock.mockResolvedValue({
+      scenario_id: 'route-alignment-1',
+      file_: VALID_XODR,
+      scenario: {
+        scenario_text: [
+          {
+            vehicle: 'car',
+            path: [
+              {
+                x: 0,
+                y: 0,
+                z: 0,
+                rotation: 0,
+                points: [{ x: 10, y: 0, z: 0 }],
+              },
+            ],
+          },
+        ],
+      },
+    });
+
+    await handleLoad({
+      hasId: true,
+      scenarioIdInput: 'route-alignment-1',
+      setNotice: vi.fn(),
+      updateSceneGraph: vi.fn(),
+      loadFile: vi.fn(),
+    });
+
+    expect(storeState.updateCar).toHaveBeenCalledWith('car-1', {
+      rotation: Math.PI / 2,
+    });
+    expect(storeState.markScenarioClean).toHaveBeenCalledAfter(
+      storeState.updateCar
+    );
+  });
+
   it('handles all vehicle types: car, pedestrian, RSU', async () => {
     fetchQueryMock.mockResolvedValue({
       scenario: {
@@ -415,7 +468,10 @@ describe('handleLoad regression', () => {
     expect(storeState.addCarsBatch).toHaveBeenCalled();
     expect(storeState.addPedestriansBatch).toHaveBeenCalled();
     expect(storeState.addRSUsBatch).toHaveBeenCalled();
-    expect(setNotice).toHaveBeenCalledWith('The scenario has been uploaded.');
+    expect(setNotice).toHaveBeenCalledWith(
+      'The scenario has been uploaded.',
+      'success'
+    );
     expect(loadFile).toHaveBeenCalled();
   });
 
@@ -447,7 +503,10 @@ describe('handleLoad regression', () => {
     });
 
     expect(storeState.addBuildingsBatch).toHaveBeenCalled();
-    expect(setNotice).toHaveBeenCalledWith('The scenario has been uploaded.');
+    expect(setNotice).toHaveBeenCalledWith(
+      'The scenario has been uploaded.',
+      'success'
+    );
     expect(loadFile).toHaveBeenCalled();
   });
 
@@ -765,7 +824,7 @@ describe('handleCreate', () => {
       })
     );
     expect(storeState.updateScenario).not.toHaveBeenCalled();
-    expect(setNotice).toHaveBeenCalledWith('Scenario saved.');
+    expect(setNotice).toHaveBeenCalledWith('Scenario saved.', 'success');
   });
 
   it('resolves id from server response when none was provided locally', async () => {
@@ -790,7 +849,10 @@ describe('handleCreate', () => {
 
     await handleCreate(setNotice, createMutation);
     expect(createMutation.mutateAsync).not.toHaveBeenCalled();
-    expect(setNotice).toHaveBeenCalledWith('Scenario name is required.');
+    expect(setNotice).toHaveBeenCalledWith(
+      'Scenario name is required.',
+      'warning'
+    );
   });
 
   it('sets error notice when mutateAsync throws', async () => {
@@ -803,7 +865,8 @@ describe('handleCreate', () => {
     await handleCreate(setNotice, createMutation);
 
     expect(setNotice).toHaveBeenCalledWith(
-      expect.stringContaining('Failed to save scenario.')
+      expect.stringContaining('Failed to save scenario.'),
+      'error'
     );
   });
 });
@@ -833,7 +896,10 @@ describe('handlePatch', () => {
     await handlePatch(setNotice, 'sc-1', true, patchMutation);
 
     expect(patchMutation.mutateAsync).toHaveBeenCalled();
-    expect(setNotice).toHaveBeenCalledWith('The scenario has been updated.');
+    expect(setNotice).toHaveBeenCalledWith(
+      'The scenario has been updated.',
+      'success'
+    );
   });
 
   it('updatePedestrian with wrong id leaves pedestrians unchanged', () => {
@@ -869,7 +935,10 @@ describe('handlePatch', () => {
     expect(patchMutation.mutateAsync).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'sc-1' })
     );
-    expect(setNotice).toHaveBeenCalledWith('The scenario has been updated.');
+    expect(setNotice).toHaveBeenCalledWith(
+      'The scenario has been updated.',
+      'success'
+    );
   });
 
   it.each(['traffic-light', undefined] as const)(
@@ -1021,7 +1090,8 @@ describe('handlePatch', () => {
     await handlePatch(setNotice, 'sc-1', true, patchMutation);
 
     expect(setNotice).toHaveBeenCalledWith(
-      expect.stringContaining('Failed to update the scenario.')
+      expect.stringContaining('Failed to update the scenario.'),
+      'error'
     );
   });
 });
@@ -1049,7 +1119,10 @@ describe('handleDelete', () => {
     expect(deleteMutation.mutateAsync).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'sc-1' })
     );
-    expect(setNotice).toHaveBeenCalledWith('The scenario has been deleted.');
+    expect(setNotice).toHaveBeenCalledWith(
+      'The scenario has been deleted.',
+      'success'
+    );
   });
 
   it('sets error notice when mutateAsync throws', async () => {
@@ -1061,7 +1134,8 @@ describe('handleDelete', () => {
     await handleDelete(setNotice, 'sc-1', true, deleteMutation);
 
     expect(setNotice).toHaveBeenCalledWith(
-      expect.stringContaining('Failed to delete scenario.')
+      expect.stringContaining('Failed to delete scenario.'),
+      'error'
     );
   });
 });
@@ -1102,7 +1176,10 @@ describe('handleRunSimulation', () => {
       }),
       expect.any(Object)
     );
-    expect(setNotice).toHaveBeenCalledWith('The simulation has started.');
+    expect(setNotice).toHaveBeenCalledWith(
+      'The simulation has started.',
+      'success'
+    );
   });
 
   it('falls back to scenarioIdInput when store id is empty', async () => {
@@ -1169,7 +1246,8 @@ describe('handleRunSimulation', () => {
 
     await vi.waitFor(() => {
       expect(setNotice).toHaveBeenCalledWith(
-        expect.stringContaining('Failed to start simulation.')
+        expect.stringContaining('Failed to start simulation.'),
+        'error'
       );
     });
   });
@@ -1205,7 +1283,10 @@ describe('handleLoad - building handling', () => {
 
     expect(storeState.addBuildingsBatch).toHaveBeenCalled();
     expect(updateSceneGraph).toHaveBeenCalled();
-    expect(setNotice).toHaveBeenCalledWith('The scenario has been uploaded.');
+    expect(setNotice).toHaveBeenCalledWith(
+      'The scenario has been uploaded.',
+      'success'
+    );
     expect(loadFile).toHaveBeenCalled();
   });
 
@@ -1255,7 +1336,7 @@ describe('handleLoad - building handling', () => {
       loadFile: vi.fn(),
     });
 
-    expect(setNotice).toHaveBeenCalledWith('Failed to load scenario.');
+    expect(setNotice).toHaveBeenCalledWith('Failed to load scenario.', 'error');
   });
 
   it('returns early when hasId is false', async () => {

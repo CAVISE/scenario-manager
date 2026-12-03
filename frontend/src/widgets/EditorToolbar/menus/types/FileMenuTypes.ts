@@ -5,6 +5,7 @@ export interface FileMenuProps {
   onClose: () => void;
   onUpload: () => void;
   readOnly: boolean;
+  viewerMode?: boolean;
   onSave: () => Promise<void>;
   onWorkspaceChange: (tab: EditorTab) => void;
 }

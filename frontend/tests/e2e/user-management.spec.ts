@@ -26,6 +26,21 @@ const accounts = [
   },
 ];
 
+const userRow = (page: Page, login: string) =>
+  page.getByRole('row').filter({
+    has: page.getByRole('rowheader', {
+      name: new RegExp(`^${login}(?:\\s|$)`),
+    }),
+  });
+
+const openUserActions = async (page: Page, login: string) => {
+  const row = userRow(page, login);
+  const actions = row.locator('details');
+  const isOpen = await actions.evaluate((element) => element.open);
+  if (!isOpen) await actions.locator('summary').click();
+  return row;
+};
+
 test('edits a user and toggles password visibility', async ({ page }) => {
   await session(page);
   let edited = false;
@@ -141,8 +156,9 @@ test('creates an account, reports duplicate errors and clears secrets on reopeni
     });
   });
   await page.goto('/users');
+  const adminRow = await openUserActions(page, 'admin');
   await expect(
-    page.getByRole('button', { name: 'Disable admin', exact: true })
+    adminRow.getByRole('button', { name: 'Disable user', exact: true })
   ).toBeDisabled();
   await page.getByRole('button', { name: 'Create user', exact: true }).click();
   const dialog = page.getByRole('dialog');
@@ -202,31 +218,35 @@ test('confirms status changes, preserves server rejection, and resets passwords 
     return route.fulfill({ status: 204 });
   });
   await page.goto('/users');
-  await page
-    .getByRole('button', { name: 'Disable researcher', exact: true })
+  let researcherRow = await openUserActions(page, 'researcher');
+  await researcherRow
+    .getByRole('button', { name: 'Disable user', exact: true })
     .click();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   expect(statusCalls).toBe(0);
-  await page
-    .getByRole('button', { name: 'Disable researcher', exact: true })
+  researcherRow = await openUserActions(page, 'researcher');
+  await researcherRow
+    .getByRole('button', { name: 'Disable user', exact: true })
     .click();
   await page.getByRole('button', { name: 'Disable user', exact: true }).click();
   await expect(page.getByRole('alert')).toHaveText(
     'Cannot deactivate the last active administrator'
   );
   await page.getByRole('button', { name: 'Disable user', exact: true }).click();
+  researcherRow = await openUserActions(page, 'researcher');
   await expect(
-    page.getByRole('button', { name: 'Enable researcher', exact: true })
+    researcherRow.getByRole('button', { name: 'Enable user', exact: true })
   ).toBeVisible();
-  await page
-    .getByRole('button', { name: 'Enable researcher', exact: true })
+  await researcherRow
+    .getByRole('button', { name: 'Enable user', exact: true })
     .click();
   await page.getByRole('button', { name: 'Enable user', exact: true }).click();
+  researcherRow = await openUserActions(page, 'researcher');
   await expect(
-    page.getByRole('button', { name: 'Disable researcher', exact: true })
+    researcherRow.getByRole('button', { name: 'Disable user', exact: true })
   ).toBeVisible();
-  await page
-    .getByRole('button', { name: 'Reset password for researcher', exact: true })
+  await researcherRow
+    .getByRole('button', { name: 'Reset password', exact: true })
     .click();
   await page
     .getByLabel('New password', { exact: true })
@@ -420,8 +440,9 @@ test('validates reset passwords by code points, preserving whitespace and combin
     return route.fulfill({ status: 204 });
   });
   await page.goto('/users');
-  await page
-    .getByRole('button', { name: 'Reset password for researcher', exact: true })
+  const researcherRow = await openUserActions(page, 'researcher');
+  await researcherRow
+    .getByRole('button', { name: 'Reset password', exact: true })
     .click();
   const dialog = page.getByRole('dialog');
   for (const invalid of ['🔐'.repeat(6), `${'a'.repeat(256)}🔐`]) {

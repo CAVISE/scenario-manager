@@ -1,17 +1,19 @@
 :root {
-  --workspace-bg: #f1f8f5;
+  --workspace-bg: #f4f7f6;
   --workspace-surface: #fff;
-  --workspace-media-bg: #103f3d;
-  --workspace-text: #143d39;
-  --workspace-muted: #55716b;
-  --workspace-border: #d8e9e2;
-  --workspace-accent: #087b68;
-  --workspace-primary-action: #087b68;
-  --workspace-primary-action-hover: #066a5a;
-  --workspace-accent-soft: #e5f5ee;
-  --workspace-hover: #ecf6f1;
-  --workspace-chrome: #103f3d;
-  --workspace-chrome-text: #cce7db;
+  --workspace-surface-raised: #fff;
+  --workspace-media-bg: #0b302f;
+  --workspace-text: #152b2a;
+  --workspace-muted: #637976;
+  --workspace-border: #dbe5e2;
+  --workspace-border-strong: #c4d4d0;
+  --workspace-accent: #087565;
+  --workspace-primary-action: #087565;
+  --workspace-primary-action-hover: #055f53;
+  --workspace-accent-soft: #e5f4ee;
+  --workspace-hover: #edf5f2;
+  --workspace-chrome: #103937;
+  --workspace-chrome-text: #c7ddd5;
   --workspace-on-accent: #f4fffa;
   --workspace-selected: #14685e;
   --workspace-selected-text: #f4fffa;
@@ -34,18 +36,33 @@
   --workspace-toast-info: #285f68;
   --workspace-toast-error: #8a3e49;
   --workspace-toast-action: #d9fff0;
-  --workspace-shadow: 0 8px 28px rgb(13 66 60 / 10%);
+  --workspace-shadow: 0 10px 30px rgb(16 52 49 / 7%);
+  --workspace-shadow-raised: 0 16px 32px rgb(16 52 49 / 12%);
+  --workspace-radius-sm: 6px;
+  --workspace-radius-md: 10px;
+  --workspace-radius-lg: 14px;
+  --workspace-space-1: 4px;
+  --workspace-space-2: 8px;
+  --workspace-space-3: 12px;
+  --workspace-space-4: 16px;
+  --workspace-space-5: 24px;
+  --workspace-space-6: 32px;
+  --workspace-layer-base: 1;
+  --workspace-layer-panel: 100;
+  --workspace-layer-modal: 1000;
 
   color-scheme: light;
 }
 
 :root[data-theme='dark'] {
-  --workspace-bg: #123b39;
-  --workspace-surface: #174946;
+  --workspace-bg: #102d2b;
+  --workspace-surface: #163f3c;
+  --workspace-surface-raised: #1a4945;
   --workspace-media-bg: #0b2927;
   --workspace-text: #ebf8f1;
   --workspace-muted: #b9d5cd;
-  --workspace-border: #2b625d;
+  --workspace-border: #2a5e59;
+  --workspace-border-strong: #3c746d;
   --workspace-accent: #93f2c8;
   --workspace-primary-action: #087b68;
   --workspace-primary-action-hover: #0c9078;
@@ -75,7 +92,8 @@
   --workspace-toast-info: #2a6470;
   --workspace-toast-error: #814552;
   --workspace-toast-action: #d2ffeb;
-  --workspace-shadow: 0 8px 28px rgb(0 0 0 / 24%);
+  --workspace-shadow: 0 10px 30px rgb(0 0 0 / 18%);
+  --workspace-shadow-raised: 0 16px 32px rgb(0 0 0 / 30%);
 
   color-scheme: dark;
 }

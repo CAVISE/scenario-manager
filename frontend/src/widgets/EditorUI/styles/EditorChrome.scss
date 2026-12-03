@@ -1,8 +1,8 @@
 .editor-chrome {
-  --editor-nav-width: 92px;
+  --editor-nav-width: 76px;
   --editor-panel-width: var(--editor-panel-user-width, 332px);
   --editor-scene-width: var(--editor-scene-user-width, 258px);
-  --editor-top: 80px;
+  --editor-top: 78px;
 
   position: fixed;
   inset: 0;
@@ -35,8 +35,8 @@
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: 2px solid var(--workspace-accent);
-    outline-offset: 3px;
+    outline: 3px solid var(--workspace-focus-ring);
+    outline-offset: 2px;
   }
 
   button:disabled {
@@ -59,8 +59,8 @@
     height: auto;
     width: var(--editor-panel-width);
     border: 1px solid var(--workspace-border);
-    border-radius: 12px;
-    background: var(--workspace-surface);
+    border-radius: var(--workspace-radius-lg);
+    background: color-mix(in srgb, var(--workspace-surface) 97%, transparent);
     box-shadow: var(--workspace-shadow);
   }
 
@@ -176,19 +176,19 @@
 
 .editor-command-bar {
   position: fixed;
-  top: 12px;
-  left: calc(var(--editor-nav-width) + 12px);
-  right: 12px;
-  z-index: 110;
+  top: 10px;
+  left: calc(var(--editor-nav-width) + 10px);
+  right: 10px;
+  z-index: calc(var(--workspace-layer-panel) + 10);
   min-height: 56px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  padding: 8px 12px 8px 20px;
+  gap: 16px;
+  padding: 8px 10px 8px 16px;
   border: 1px solid var(--workspace-border);
-  border-radius: 12px;
-  background: var(--workspace-surface);
+  border-radius: var(--workspace-radius-lg);
+  background: color-mix(in srgb, var(--workspace-surface) 97%, transparent);
   box-shadow: var(--workspace-shadow);
 }
 
@@ -202,8 +202,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 16px;
-  font-weight: 650;
+  font-size: 15px;
+  font-weight: 700;
 }
 
 .editor-scenario-map {
@@ -216,7 +216,7 @@
   overflow: hidden;
   padding: 6px 10px;
   color: var(--workspace-text);
-  background: var(--workspace-accent-soft);
+  background: var(--workspace-success-soft);
   border: 1px solid var(--workspace-success-border);
   border-radius: 7px;
   font-size: 13px;
@@ -249,8 +249,8 @@
 .editor-chrome .editor-transform-tools {
   position: fixed;
   top: var(--editor-top);
-  left: calc(var(--editor-nav-width) + 12px);
-  z-index: 90;
+  left: calc(var(--editor-nav-width) + 10px);
+  z-index: var(--workspace-layer-panel);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -258,8 +258,8 @@
   padding: 6px 12px;
   background: var(--workspace-surface);
   border: 1px solid var(--workspace-border);
-  border-radius: 10px;
-  box-shadow: var(--workspace-shadow);
+  border-radius: var(--workspace-radius-md);
+  box-shadow: 0 8px 20px rgb(16 52 49 / 8%);
 
   .editor-tool-group-label {
     font-size: 13px;
@@ -282,9 +282,9 @@
 .editor-scene-status {
   position: fixed;
   bottom: 12px;
-  left: calc(var(--editor-nav-width) + 12px);
-  right: calc(var(--editor-panel-width) + 52px);
-  z-index: 90;
+  left: calc(var(--editor-nav-width) + 10px);
+  right: calc(var(--editor-panel-width) + 46px);
+  z-index: var(--workspace-layer-panel);
   display: flex;
   gap: 8px;
   align-items: center;
@@ -316,7 +316,7 @@
 
 @media (width <= 1150px) {
   .editor-chrome {
-    --editor-nav-width: 80px;
+    --editor-nav-width: 68px;
     --editor-panel-width: var(--editor-panel-user-width, 310px);
     --editor-scene-width: var(--editor-scene-user-width, 230px);
   }

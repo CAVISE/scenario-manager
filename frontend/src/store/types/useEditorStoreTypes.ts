@@ -105,6 +105,8 @@ export type EditorState = {
   setSceneExplicitlyCleared: (value: boolean) => void;
   isMapLoading: boolean;
   setMapLoading: (value: boolean) => void;
+  isViewerMode: boolean;
+  setViewerMode: (value: boolean) => void;
   savedScenarioFingerprint: string | null;
   markScenarioClean: () => void;
   pedestrians: Pedestrian[];

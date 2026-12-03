@@ -11,6 +11,7 @@ import {
   getBuildingFootprint,
 } from '../utils/buildingPlacement';
 import { useAddModeInactivityTimers } from '../utils/useAddModeInactivityTimers';
+import { resolveRoadPlacement } from '../utils/resolveRoadPlacement';
 
 export function useDblClickHandler(ctx: SharedMouseContext) {
   const { buildingModelRef, updateSceneGraph } = useHooks();
@@ -32,7 +33,8 @@ export function useDblClickHandler(ctx: SharedMouseContext) {
 
   return useCallback(
     (e: MouseEvent) => {
-      if (useEditorStore.getState().simulationSession.phase === 'running')
+      const state = useEditorStore.getState();
+      if (state.simulationSession.phase === 'running' || state.isViewerMode)
         return;
       if (!ctx.insideEditorCanvas(e)) return;
       const transformControls = transformControlsRef.current;
@@ -106,18 +108,18 @@ export function useDblClickHandler(ctx: SharedMouseContext) {
       );
       if (selectedIdx >= 0 && mode.isAddedPoints) {
         e.preventDefault();
-        const roadHits = ctx.raycaster.intersectObjects(
-          [...carMeshes, ...routePointMeshes.flat(), ...rsuRenderMeshes, road],
+        const objectHits = ctx.raycaster.intersectObjects(
+          [...carMeshes, ...routePointMeshes.flat(), ...rsuRenderMeshes],
           true
         );
-        if (roadHits.length > 0 && roadHits[0].object === road) {
-          const pt = roadHits[0].point;
-          if (currentSelectedId) {
-            useEditorStore
-              .getState()
-              .addPoint(currentSelectedId, pt.x, pt.y, pt.z);
-            timers.waypoint.current?.scheduleReset();
-          }
+        if (objectHits.length > 0) return;
+
+        const point = resolveRoadPlacement(ctx.raycaster, road);
+        if (point && currentSelectedId) {
+          useEditorStore
+            .getState()
+            .addPoint(currentSelectedId, point.x, point.y, point.z);
+          timers.waypoint.current?.scheduleReset();
           updateSceneGraph();
         }
         return;

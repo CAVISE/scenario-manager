@@ -31,6 +31,7 @@ export function createOdrMaterials(): OdrMapMaterials {
       wireframe: false,
       transparent: true,
       opacity: 0.4,
+      side: THREE.DoubleSide,
     }),
     lane_outlines: new THREE.LineBasicMaterial({ color: COLORS.lane_outline }),
     roadmark_outlines: new THREE.LineBasicMaterial({

@@ -9,26 +9,26 @@
 .workspace-dashboard-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: 14px;
 }
 
 .workspace-dashboard-card {
   display: flex;
-  min-height: 180px;
+  min-height: 166px;
   flex-direction: column;
   align-items: flex-start;
-  gap: 7px;
+  gap: 6px;
   box-sizing: border-box;
-  padding: 20px;
+  padding: 22px;
   border: 1px solid var(--workspace-border);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--workspace-surface);
-  box-shadow: 0 3px 14px rgb(13 66 60 / 7%);
+  box-shadow: none;
   color: var(--workspace-text);
   text-decoration: none;
 
   strong {
-    font-size: 17px;
+    font-size: 18px;
     line-height: 1.3;
   }
 
@@ -54,7 +54,7 @@
   &:is(a):hover {
     border-color: var(--workspace-accent);
     background: var(--workspace-hover);
-    box-shadow: 0 10px 24px rgb(13 66 60 / 14%);
+    box-shadow: var(--workspace-shadow);
     transform: translateY(-2px);
 
   }
@@ -71,6 +71,10 @@
   background:
     linear-gradient(135deg, var(--workspace-accent-soft), transparent 65%),
     var(--workspace-surface);
+}
+
+.workspace-dashboard-card--draft strong {
+  font-size: 20px;
 }
 
 .workspace-dashboard-card--system > a:hover {

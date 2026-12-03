@@ -31,7 +31,7 @@
   min-height: 0;
   min-width: 0;
   overflow: hidden;
-  font-size: 16px;
+  font-size: 15px;
 
   h2,
   h3,
@@ -69,7 +69,7 @@
 }
 
 .results-heading {
-  padding: 28px 30px 24px;
+  padding: 24px 28px 20px;
   display: flex;
   flex-shrink: 0;
   justify-content: space-between;
@@ -77,7 +77,7 @@
   border-bottom: 1px solid var(--workspace-border);
 
   h2 {
-    font-size: 30px;
+    font-size: 28px;
     font-weight: 650;
     letter-spacing: -0.7px;
     margin: 4px 0;
@@ -118,7 +118,7 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 24px 16px;
+  padding: 20px 12px;
   border-right: 1px solid var(--workspace-border);
   background: var(--workspace-bg);
 
@@ -145,7 +145,7 @@
   min-height: 0;
   overflow-y: scroll;
   overscroll-behavior: contain;
-  padding: 3px 5px 3px 3px;
+  padding: 2px 4px 2px 2px;
 }
 
 .results-run-choice {
@@ -153,12 +153,12 @@
   display: flex;
   flex-direction: column;
   text-align: left;
-  gap: 6px;
-  padding: 14px 12px;
-  background: var(--workspace-surface);
-  border: 1px solid var(--workspace-border);
-  border-radius: 10px;
-  margin-bottom: 10px;
+  gap: 5px;
+  padding: 12px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--workspace-radius-md);
+  margin-bottom: 4px;
 
   strong {
     font-size: 15px;
@@ -174,9 +174,7 @@
   &[aria-pressed='true'] {
     border-color: var(--workspace-accent);
     background: var(--workspace-accent-soft);
-    box-shadow:
-      inset 4px 0 var(--workspace-accent),
-      0 5px 14px rgb(13 66 60 / 12%);
+    box-shadow: inset 3px 0 var(--workspace-accent);
 
     strong {
       color: var(--workspace-text);
@@ -203,7 +201,7 @@
 }
 
 .results-content {
-  padding: 24px;
+  padding: 24px 28px;
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
@@ -304,7 +302,7 @@
   > div {
     padding: 14px;
     border: 1px solid var(--workspace-border);
-    border-radius: 10px;
+    border-radius: var(--workspace-radius-md);
     background: var(--workspace-bg);
   }
 
@@ -380,9 +378,9 @@
 .result-chart {
   min-width: 0;
   border: 1px solid var(--workspace-border);
-  border-radius: 12px;
+  border-radius: var(--workspace-radius-lg);
   padding: 18px 16px 12px;
-  background: var(--workspace-surface);
+  background: var(--workspace-surface-raised);
 
   > p {
     font-size: 13px;

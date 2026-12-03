@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   attach: vi.fn(),
   detach: vi.fn(),
   intersect: vi.fn(),
+  intersectRoad: vi.fn(),
+  intersectPlane: vi.fn(),
 }));
 vi.mock('@editor/context', () => ({ useEditorRefs: () => mocks.refs }));
 let objects: THREE.Object3D[];
@@ -56,6 +58,8 @@ beforeEach(() => {
     currentColorRef: { current: '00ff00' },
   };
   mocks.intersect.mockReturnValue([]);
+  mocks.intersectRoad.mockReturnValue([]);
+  mocks.intersectPlane.mockReturnValue(null);
 });
 
 const context = () =>
@@ -63,7 +67,12 @@ const context = () =>
     insideEditorCanvas: () => true,
     setMouse: vi.fn(),
     mouse: new THREE.Vector2(),
-    raycaster: { setFromCamera: vi.fn(), intersectObjects: mocks.intersect },
+    raycaster: {
+      setFromCamera: vi.fn(),
+      intersectObjects: mocks.intersect,
+      intersectObject: mocks.intersectRoad,
+      ray: { intersectPlane: mocks.intersectPlane },
+    },
   }) as unknown as SharedMouseContext;
 
 describe('3D selection', () => {
@@ -127,12 +136,41 @@ describe('3D selection', () => {
     expect(mocks.detach).not.toHaveBeenCalled();
   });
 
+  it('does not place a vehicle when an imported map has no pickable lane mesh', () => {
+    modes.isAddCarModeActive = true;
+    mocks.intersectPlane.mockImplementation((_plane, point: THREE.Vector3) => {
+      point.set(10, 20, 0);
+      return point;
+    });
+    const { result } = renderHook(() => useClickHandler(context()));
+
+    act(() => result.current(new MouseEvent('click')));
+
+    expect(useEditorStore.getState().cars).toHaveLength(2);
+    expect(modes.isAddCarModeActive).toBe(true);
+  });
+
   it('allows inspection during a run without attaching transforms or adding vehicles', () => {
     modes.isAddCarModeActive = true;
     useEditorStore.getState().updateSimulationSession({ phase: 'running' });
     const { result } = renderHook(() => useClickHandler(context()));
     mocks.intersect.mockReturnValue([{ object: objects[1] }]);
     act(() => result.current(new MouseEvent('click')));
+    expect(useEditorStore.getState().selectedIds).toEqual([
+      objects[1].userData.id,
+    ]);
+    expect(useEditorStore.getState().cars).toHaveLength(2);
+    expect(mocks.attach).not.toHaveBeenCalled();
+  });
+
+  it('allows a viewer to inspect without attaching transforms or adding vehicles', () => {
+    modes.isAddCarModeActive = true;
+    useEditorStore.getState().setViewerMode(true);
+    const { result } = renderHook(() => useClickHandler(context()));
+    mocks.intersect.mockReturnValue([{ object: objects[1] }]);
+
+    act(() => result.current(new MouseEvent('click')));
+
     expect(useEditorStore.getState().selectedIds).toEqual([
       objects[1].userData.id,
     ]);

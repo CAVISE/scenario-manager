@@ -14,6 +14,7 @@ import { ScenarioPreflight } from './ScenarioPreflight';
 export default function ScenarioControlWidget({
   controls,
   readOnly = false,
+  viewerMode = false,
   onOpenSimulation,
   onOpenResults,
   onOpenSettings,
@@ -80,22 +81,26 @@ export default function ScenarioControlWidget({
           <dd>{rsuCount}</dd>
         </div>
       </dl>
-      <ScenarioPreflight
-        controls={controls}
-        disabled={disabled}
-        onFocusIssue={focusIssue}
-      />
-      <button
-        type="button"
-        className="rp-btn rp-btn-primary"
-        disabled={disabled}
-        onClick={controls.save}
-      >
-        {controls.operation === 'save' ? 'Saving…' : 'Save scenario'}
-      </button>
-      {readOnly && (
+      {!viewerMode && (
+        <>
+          <ScenarioPreflight
+            controls={controls}
+            disabled={disabled}
+            onFocusIssue={focusIssue}
+          />
+          <button
+            type="button"
+            className="rp-btn rp-btn-primary"
+            disabled={disabled}
+            onClick={controls.save}
+          >
+            {controls.operation === 'save' ? 'Saving…' : 'Save scenario'}
+          </button>
+        </>
+      )}
+      {viewerMode && (
         <p className="rp-context-help">
-          Editing is paused while the simulation is running.
+          This scenario is available for viewing only.
         </p>
       )}
       {isMapLoading && (
@@ -109,21 +114,25 @@ export default function ScenarioControlWidget({
         </div>
       )}
       <div className="rp-context-links" aria-label="Scenario workflow">
-        <button
-          type="button"
-          className="rp-quick-action"
-          disabled={disabled}
-          onClick={onOpenSettings}
-        >
-          Simulation parameters <span aria-hidden="true">→</span>
-        </button>
-        <button
-          type="button"
-          className="rp-quick-action"
-          onClick={onOpenSimulation}
-        >
-          Open simulation <span aria-hidden="true">→</span>
-        </button>
+        {!viewerMode && (
+          <button
+            type="button"
+            className="rp-quick-action"
+            disabled={disabled}
+            onClick={onOpenSettings}
+          >
+            Simulation parameters <span aria-hidden="true">→</span>
+          </button>
+        )}
+        {!viewerMode && (
+          <button
+            type="button"
+            className="rp-quick-action"
+            onClick={onOpenSimulation}
+          >
+            Open simulation <span aria-hidden="true">→</span>
+          </button>
+        )}
         <button
           type="button"
           className="rp-quick-action"
@@ -132,48 +141,54 @@ export default function ScenarioControlWidget({
           View results <span aria-hidden="true">→</span>
         </button>
       </div>
-      <details className="rp-context-advanced">
-        <summary>Advanced</summary>
-        <div className="rp-context-id">
-          Scenario ID: {hasId ? scenario.id : 'Assigned when saved'}
-        </div>
-        <button
-          type="button"
-          className="rp-btn rp-context-delete"
-          disabled={disabled || !hasId}
-          onClick={() => setDeleteConfirmOpen(true)}
-        >
-          Delete scenario…
-        </button>
-      </details>
-      <Dialog
-        open={deleteConfirmOpen}
-        onClose={() => setDeleteConfirmOpen(false)}
-        aria-labelledby={`${fieldId}-delete-title`}
-      >
-        <DialogTitle id={`${fieldId}-delete-title`}>
-          Delete scenario?
-        </DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            This permanently deletes “{scenario.name || 'Untitled scenario'}”
-            from the server. This cannot be undone.
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDeleteConfirmOpen(false)}>Cancel</Button>
-          <Button
-            color="error"
-            disabled={disabled || !hasId}
-            onClick={() => {
-              setDeleteConfirmOpen(false);
-              void controls.remove();
-            }}
+      {!viewerMode && (
+        <>
+          <details className="rp-context-advanced">
+            <summary>Advanced</summary>
+            <div className="rp-context-id">
+              Scenario ID: {hasId ? scenario.id : 'Assigned when saved'}
+            </div>
+            <button
+              type="button"
+              className="rp-btn rp-context-delete"
+              disabled={disabled || !hasId}
+              onClick={() => setDeleteConfirmOpen(true)}
+            >
+              Delete scenario…
+            </button>
+          </details>
+          <Dialog
+            open={deleteConfirmOpen}
+            onClose={() => setDeleteConfirmOpen(false)}
+            aria-labelledby={`${fieldId}-delete-title`}
           >
-            Delete
-          </Button>
-        </DialogActions>
-      </Dialog>
+            <DialogTitle id={`${fieldId}-delete-title`}>
+              Delete scenario?
+            </DialogTitle>
+            <DialogContent>
+              <DialogContentText>
+                This permanently deletes “{scenario.name || 'Untitled scenario'}
+                ” from the server. This cannot be undone.
+              </DialogContentText>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setDeleteConfirmOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                color="error"
+                disabled={disabled || !hasId}
+                onClick={() => {
+                  setDeleteConfirmOpen(false);
+                  void controls.remove();
+                }}
+              >
+                Delete
+              </Button>
+            </DialogActions>
+          </Dialog>
+        </>
+      )}
     </div>
   );
 }

@@ -17,12 +17,14 @@ import {
   setStoredXodrName,
 } from '@editor/hooks/useThreeScene/hooks/useOdrLoader/utils/xodrRepository';
 import { useEditorStore } from '@/store';
+import { useWorkspacePreferences } from '@/store/ui/useWorkspacePreferences';
 import type { Scenario } from '@/entities/scenario';
 import type { Building } from '@/entities/building';
-import type { Lidar, Point } from '@/entities/vehicle';
+import type { Car, Lidar, Point } from '@/entities/vehicle';
 import type { RSU } from '@/entities/roadside-unit';
 import { toCarlaMapNameFromXodr } from '@/features/simulation-config';
 import { beginMapLoadRequest } from '@editor/lib/mapLoadRequest';
+import { getCarsNeedingRouteAlignment } from '@editor/hooks/useEditorScene/hooks/carFunctions/utils/routeOrientation';
 
 import type { LoadScenarioOptions } from '../types/scenario.load.handlerTypes';
 
@@ -100,12 +102,13 @@ export const handleLoad = async ({
     restoreRsus(scenarioText, state);
     restorePedestrians(scenarioText, state);
     restoreBuildings(scenarioText, state);
+    alignLoadedCarsToRoutes();
 
     state.clearHistory();
     state.clearDeletionHistory();
     state.markScenarioClean?.();
     updateSceneGraph();
-    setNotice('The scenario has been uploaded.');
+    setNotice('The scenario has been uploaded.', 'success');
     if (!xodr) setStep?.('done');
     return true;
   } catch (err) {
@@ -118,13 +121,26 @@ export const handleLoad = async ({
     ) {
       console.error('[handleLoad] Building rendering error:', err);
     } else {
-      setNotice(await getApiErrorMessage(err, 'Failed to load scenario.'));
+      setNotice(
+        await getApiErrorMessage(err, 'Failed to load scenario.'),
+        'error'
+      );
     }
     return false;
   }
 };
 
 type EditorState = ReturnType<typeof useEditorStore.getState>;
+
+function alignLoadedCarsToRoutes() {
+  if (!useWorkspacePreferences.getState().alignVehiclesToRoute) return;
+
+  const state = useEditorStore.getState();
+  getCarsNeedingRouteAlignment(
+    state.cars as Car[],
+    state.points as Point[]
+  ).forEach(({ id, rotation }) => state.updateCar(id, { rotation }));
+}
 
 function restoreCars(
   scenarioText: ScenarioText | undefined,

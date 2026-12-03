@@ -40,11 +40,29 @@ export default function SimConfigModal({ open, onClose }: SimConfigModalProps) {
   useNumberInputHold(modalContentRef, open);
 
   return (
-    <Modal open={open} onClose={onClose}>
+    <Modal
+      open={open}
+      onClose={onClose}
+      aria-labelledby="simulation-settings-title"
+    >
       <Box ref={modalContentRef} className="sim-config-modal">
-        <Typography variant="h6" gutterBottom>
-          Simulation Settings
-        </Typography>
+        <div className="sim-config-modal__header">
+          <div>
+            <span className="sim-config-modal__eyebrow">
+              SIMULATION PROFILE
+            </span>
+            <Typography id="simulation-settings-title" variant="h6">
+              Simulation settings
+            </Typography>
+            <Typography className="sim-config-modal__description">
+              Configure the active scenario. Changes are saved with it before a
+              run.
+            </Typography>
+          </div>
+          <Button onClick={onClose} className="sim-config-modal__header-close">
+            Close
+          </Button>
+        </div>
 
         <Stack
           className="sim-config-modal__summary-row"
@@ -54,6 +72,9 @@ export default function SimConfigModal({ open, onClose }: SimConfigModalProps) {
             alignItems: 'center',
           }}
         >
+          <Typography className="sim-config-modal__summary-label">
+            Run basics
+          </Typography>
           <TextField
             label="Duration (s)"
             type="number"
@@ -76,6 +97,7 @@ export default function SimConfigModal({ open, onClose }: SimConfigModalProps) {
           className="sim-config-modal__tabs"
           variant="scrollable"
           scrollButtons="auto"
+          aria-label="Simulation settings sections"
         >
           <Tab className="sim-config-modal__tab" label="OMNeT++" />
           <Tab className="sim-config-modal__tab" label="Artery" />
@@ -107,13 +129,15 @@ export default function SimConfigModal({ open, onClose }: SimConfigModalProps) {
             alignItems: 'center',
           }}
         >
-          <Stack direction="row" spacing={1} />
+          <Typography className="sim-config-modal__save-hint">
+            Changes are saved automatically in the scenario draft.
+          </Typography>
           <Button
             onClick={onClose}
             variant="outlined"
             className="sim-config-modal__close"
           >
-            Close
+            Done
           </Button>
         </Stack>
       </Box>

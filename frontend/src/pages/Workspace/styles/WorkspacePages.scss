@@ -3,12 +3,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  margin-bottom: 32px;
+  margin-bottom: 40px;
 }
 
 .workspace-page-heading h1 {
   margin: 4px 0 8px;
-  font-size: clamp(24px, 3vw, 32px);
+  font-size: clamp(28px, 3vw, 36px);
   line-height: 1.2;
   letter-spacing: -0.7px;
 }
@@ -20,30 +20,30 @@
 
 .workspace-kicker {
   color: var(--workspace-accent);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 1.2px;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 1.4px;
 }
 
 .workspace-action-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  margin-bottom: 38px;
+  gap: 12px;
+  margin-bottom: 44px;
 }
 
 .workspace-action-grid > a,
 .workspace-action-grid > button {
   display: flex;
-  min-height: 172px;
+  min-height: 136px;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
-  padding: 24px 20px;
+  gap: 6px;
+  padding: 18px;
   border: 1px solid var(--workspace-border);
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--workspace-surface);
-  box-shadow: 0 3px 14px rgb(13 66 60 / 8%);
+  box-shadow: none;
   color: var(--workspace-text);
   text-align: left;
   transition:
@@ -53,9 +53,9 @@
 }
 
 .workspace-action-grid svg {
-  margin-bottom: 12px;
+  margin-bottom: 8px;
   color: var(--workspace-accent);
-  font-size: 30px;
+  font-size: 24px;
 }
 
 .workspace-action-grid span {
@@ -65,8 +65,8 @@
 
 .workspace-action-grid > :hover {
   border-color: var(--workspace-accent);
-  box-shadow: 0 10px 24px rgb(13 66 60 / 16%);
-  transform: translateY(-3px);
+  box-shadow: var(--workspace-shadow);
+  transform: translateY(-2px);
 }
 
 .workspace-action-grid > :focus-visible {
@@ -98,7 +98,7 @@
   padding: 0;
   border: 1px solid var(--workspace-border);
   border-radius: 12px;
-  box-shadow: var(--workspace-shadow);
+  box-shadow: none;
   list-style: none;
 }
 
@@ -172,7 +172,7 @@
 
 .workspace-badge {
   padding: 3px 10px;
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--workspace-accent-soft);
   color: var(--workspace-accent);
   font-size: 13px;
@@ -255,7 +255,7 @@
   border: 1px solid var(--workspace-border);
   border-radius: 12px;
   background: var(--workspace-surface);
-  box-shadow: 0 3px 14px rgb(13 66 60 / 6%);
+  box-shadow: none;
 }
 
 .workspace-settings-card__hint {

@@ -59,7 +59,8 @@ test.describe('authentication gate', () => {
     ).toBeVisible();
     await expect(page.getByText('operator', { exact: true })).toBeVisible();
 
-    await page.getByRole('button', { name: /operator.*Sign out/ }).click();
+    await page.locator('.workspace-account > summary').click();
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(
       page.getByRole('button', { name: 'Sign in', exact: true })
     ).toBeVisible();

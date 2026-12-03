@@ -77,7 +77,9 @@ const representativeRuntimeConfig = () =>
       '../contracts/opencda/representative-runtime-config.yaml'
     ),
     'utf8'
-  ).trimEnd();
+  )
+    .replace(/\r\n/g, '\n')
+    .trimEnd();
 
 describe('useGenerateOpenCDAConfig: additional coverage', () => {
   it('handles points for destination', () => {

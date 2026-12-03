@@ -32,6 +32,7 @@ function sanitizeDownloadFilename(name: string, fallback: string): string {
 
 export const EditorToolbar = ({
   readOnly = false,
+  viewerMode = false,
   onWorkspaceChange,
   onSave,
   onToggleScene,
@@ -115,6 +116,7 @@ export const EditorToolbar = ({
           onClose={() => setFileMenuAnchor(null)}
           onUpload={() => setUploadModalOpen(true)}
           readOnly={readOnly}
+          viewerMode={viewerMode}
           onSave={onSave}
           onWorkspaceChange={onWorkspaceChange}
         />
@@ -134,13 +136,15 @@ export const EditorToolbar = ({
         />
       </div>
 
-      <EditorToolbarHistoryControls
-        readOnly={readOnly}
-        canUndo={canUndo}
-        canRedo={canRedo}
-        onUndo={undo}
-        onRedo={redo}
-      />
+      {!viewerMode && (
+        <EditorToolbarHistoryControls
+          readOnly={readOnly}
+          canUndo={canUndo}
+          canRedo={canRedo}
+          onUndo={undo}
+          onRedo={redo}
+        />
+      )}
 
       <div className="editor-toolbar__group">
         <Tooltip title="Error log">
@@ -159,33 +163,37 @@ export const EditorToolbar = ({
             </Badge>
           </IconButton>
         </Tooltip>
-        <Tooltip title="Simulation settings">
-          <IconButton
-            size="small"
-            aria-label="Simulation settings"
-            disabled={readOnly}
-            onClick={() => setSimConfigOpen(true)}
-          >
-            <SettingsIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
-        <Tooltip title="Attack settings">
-          <IconButton
-            size="small"
-            aria-label="Attack settings"
-            disabled={readOnly}
-            onClick={() => setAttackConfigOpen(true)}
-          >
-            <SecurityIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
+        {!viewerMode && (
+          <>
+            <Tooltip title="Simulation settings">
+              <IconButton
+                size="small"
+                aria-label="Simulation settings"
+                onClick={() => setSimConfigOpen(true)}
+              >
+                <SettingsIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Attack settings">
+              <IconButton
+                size="small"
+                aria-label="Attack settings"
+                onClick={() => setAttackConfigOpen(true)}
+              >
+                <SecurityIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </>
+        )}
       </div>
 
-      <EditorSaveButton
-        readOnly={readOnly}
-        isSaving={isSaving}
-        onSave={onSave}
-      />
+      {!viewerMode && (
+        <EditorSaveButton
+          readOnly={readOnly}
+          isSaving={isSaving}
+          onSave={onSave}
+        />
+      )}
 
       <EditorToolbarDialogs
         readOnly={readOnly}

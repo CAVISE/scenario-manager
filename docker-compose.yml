@@ -61,8 +61,6 @@ services:
       - "host.docker.internal:host-gateway"
     networks:
       - cavise
-    # A second worker must never share the one configured CARLA endpoint.
-    # The PostgreSQL advisory lock provides the runtime enforcement.
     restart: on-failure
     deploy:
       replicas: 1
