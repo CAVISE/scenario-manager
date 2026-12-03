@@ -9,6 +9,7 @@ from app.config_generation.generators.carla import CarlaGenerator
 from app.config_generation.generators.mpc import MpcGenerator
 from app.config_generation.generators.opencda.generator import OpenCdaGenerator
 from app.config_generation.generators.sionna import SionnaGenerator
+from app.config_generation.generators.sumo.generator import SumoGenerator
 from app.config_generation.generators.veins import VeinsGenerator
 
 
@@ -23,5 +24,6 @@ def default_generators() -> Mapping[str, ConfigGenerator]:
         CapiGenerator(),
         MpcGenerator(),
         SionnaGenerator(),
+        SumoGenerator(),
     ]
     return MappingProxyType({generator.key: generator for generator in generators})

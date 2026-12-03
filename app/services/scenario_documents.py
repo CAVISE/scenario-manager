@@ -3,8 +3,16 @@
 from dataclasses import dataclass
 
 from app.config_generation.document import ScenarioDocument
+from app.log_config import get_logger
+from app.maps.opendrive import OpenDriveError, editor_map_offsets
 from app.repositories.scenario_reader_interface import IScenarioReader, StoredScenario
-from app.scenario_format.content import ScenarioContent, read_scenario_content
+from app.scenario_format.content import (
+    EditorMapOffsets,
+    ScenarioContent,
+    read_scenario_content,
+)
+
+log = get_logger(__name__)
 
 
 class ScenarioNotFoundError(Exception):
@@ -40,3 +48,19 @@ def load_scenario(
     content = read_scenario_content(stored.blob)
     document = ScenarioDocument.from_content(content, map_name=stored.map)
     return LoadedScenario(stored, content, document)
+
+
+def editor_map_offsets_of(
+    document: ScenarioDocument, opendrive: str | None
+) -> EditorMapOffsets | None:
+    """The editor's map offsets: saved with the scenario, else computed from
+    its OpenDRIVE, else unknown."""
+    if document.map_offsets is not None:
+        return document.map_offsets
+    if not opendrive:
+        return None
+    try:
+        return editor_map_offsets(opendrive)
+    except OpenDriveError:
+        log.warning("Cannot read the OpenDRIVE of a saved scenario")
+        return None

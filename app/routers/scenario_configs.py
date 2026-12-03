@@ -54,7 +54,9 @@ def download_config_archive(
     revision: Revision = None,
     generator: Annotated[list[str] | None, Query()] = None,
 ):
-    """All files of the given generators (of every generator when none is given)."""
+    """All files of the given generators. With none given, every generator that
+    can build the scenario; the others are named in X-Skipped-Generators and
+    explained in SKIPPED.txt."""
     with _http_errors():
         return _download(service.archive(scenario_id, generator or (), revision))
 
@@ -74,15 +76,14 @@ def download_config_file(
 
 
 def _download(download: ConfigDownload) -> Response:
-    return Response(
-        download.content,
-        media_type=download.media_type,
-        headers={
-            "Content-Disposition": f'attachment; filename="{download.name}"',
-            # Weak: equal for a revision, not byte-identical across releases.
-            "ETag": f'W/"{download.revision}"',
-        },
-    )
+    headers = {
+        "Content-Disposition": f'attachment; filename="{download.name}"',
+        # Weak: equal for a revision, not byte-identical across releases.
+        "ETag": f'W/"{download.revision}"',
+    }
+    if download.skipped:
+        headers["X-Skipped-Generators"] = ",".join(download.skipped)
+    return Response(download.content, media_type=download.media_type, headers=headers)
 
 
 @contextmanager

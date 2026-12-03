@@ -92,7 +92,10 @@ def test_archive_of_a_revision_is_byte_stable(scenario_client, saved_scenario):
     saved_scenario(CAR_GROUP)
     url = "/api/v1/scenarios/sc-1/configs.zip"
 
-    assert scenario_client.get(url).content == scenario_client.get(url).content
+    first, second = scenario_client.get(url), scenario_client.get(url)
+
+    assert first.status_code == 200
+    assert first.content == second.content
 
 
 def test_numbers_out_of_range_are_reported_not_crashed(scenario_client, saved_scenario):

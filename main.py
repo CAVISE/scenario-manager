@@ -24,6 +24,7 @@ from app.routers import (
     scenarios_router,
     simulation_router,
     simulation_settings_router,
+    sumo_networks_router,
 )
 from app.routers.simulation import cleanup_old_results
 
@@ -88,6 +89,7 @@ def create_app() -> FastAPI:
     app.include_router(scenarios_router, prefix="/api", tags=["scenarios"])
     app.include_router(scenario_configs_router, prefix="/api")
     app.include_router(simulation_settings_router, prefix="/api")
+    app.include_router(sumo_networks_router, prefix="/api")
 
     @app.get("/health")
     async def health():

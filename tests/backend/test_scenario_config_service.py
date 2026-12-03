@@ -10,6 +10,9 @@ from app.config_generation.generator import (
     GeneratedFile,
     GenerationError,
 )
+from app.repositories.sumo_network_repository_interface import (
+    ISumoNetworkRepository,
+)
 from app.services.scenario_config_service import (
     ConfigGenerationError,
     ScenarioConfigService,
@@ -49,12 +52,46 @@ class FailingGenerator(ConfigGenerator):
         raise GenerationError(f"{self.key} cannot run", code=f"{self.key}.failed")
 
 
+class MemoryNetworks(ISumoNetworkRepository):
+    def __init__(self, **networks: str):
+        self.networks = networks
+
+    def exists(self, sha256):
+        return sha256 in self.networks
+
+    def get(self, sha256):
+        return self.networks.get(sha256)
+
+    def add(self, sha256, content):
+        self.networks.setdefault(sha256, content)
+
+
+class InputsGenerator(ConfigGenerator):
+    """Reports the inputs the service filled in."""
+
+    key = "inputs"
+    title = "Inputs"
+    files = (ConfigFileSpec("inputs", "Inputs"),)
+    needs_map_offsets = True
+    needs_sumo_network = True
+
+    def generate(self, document: ScenarioDocument) -> list[GeneratedFile]:
+        offsets = document.map_offsets
+        text = f"{offsets and (offsets.x, offsets.y)} {document.sumo_network}"
+        return [GeneratedFile("inputs", "inputs.txt", text)]
+
+
 @pytest.fixture
 def service(fake_scenario_reader):
-    def build(*generators: ConfigGenerator) -> ScenarioConfigService:
-        reader = fake_scenario_reader(BLOB, revision=3, map_name="Town05")
+    def build(
+        *generators: ConfigGenerator, map_name="Town05", opendrive=None, blob=BLOB
+    ) -> ScenarioConfigService:
+        reader = fake_scenario_reader(
+            blob, revision=3, map_name=map_name, opendrive=opendrive
+        )
         chosen = generators or (SummaryGenerator(),)
-        return ScenarioConfigService(reader, {g.key: g for g in chosen})
+        networks = MemoryNetworks(**{"a" * 64: "<net uploaded/>"})
+        return ScenarioConfigService(reader, {g.key: g for g in chosen}, networks)
 
     return build
 
@@ -107,11 +144,11 @@ def test_archive_holds_only_the_requested_generators(service):
         assert archive.namelist() == ["summary/cars.txt", "summary/map.txt"]
 
 
-def test_archive_fails_with_the_issues_of_every_generator(service):
+def test_archive_of_named_generators_fails_with_every_issue(service):
     failing = service(SummaryGenerator(), FailingGenerator("a"), FailingGenerator("b"))
 
     with pytest.raises(ConfigGenerationError) as exc:
-        failing.archive("sc-1")
+        failing.archive("sc-1", ["summary", "a", "b"])
 
     assert [(i.generator, i.code) for i in exc.value.issues] == [
         ("a", "a.failed"),
@@ -123,3 +160,43 @@ def test_archive_fails_with_the_issues_of_every_generator(service):
 def test_generated_files_refuse_unsafe_names(name):
     with pytest.raises(ValueError):
         GeneratedFile("cars", name, "")
+
+
+def test_inputs_a_generator_needs_are_filled_in(service):
+    opendrive = '<OpenDRIVE><geometry x="4" y="-2"/></OpenDRIVE>'
+
+    on_town01 = service(InputsGenerator(), map_name="Town01", opendrive=opendrive)
+    elsewhere = service(InputsGenerator(), map_name="Town05")
+
+    town01 = on_town01.file("sc-1", "inputs", "inputs").content
+    assert town01.startswith("(4.0, -2.0) <?xml")
+    assert elsewhere.file("sc-1", "inputs", "inputs").content == "None None"
+
+
+def test_an_uploaded_network_comes_from_the_repository(service):
+    network = {"sha256": "a" * 64, "file_name": "mine.net.xml"}
+    blob = {**BLOB, "settings": {"sumo": {"network": network}}}
+
+    download = service(InputsGenerator(), blob=blob).file("sc-1", "inputs", "inputs")
+
+    assert download.content == "None <net uploaded/>"
+
+
+def test_default_archive_skips_failing_generators_and_says_why(service):
+    download = service(SummaryGenerator(), FailingGenerator("a")).archive("sc-1")
+
+    assert download.skipped == ("a",)
+    with zipfile.ZipFile(io.BytesIO(download.content)) as archive:
+        assert archive.read("SKIPPED.txt") == b"a: a cannot run\n"
+        assert "summary/cars.txt" in archive.namelist()
+
+
+def test_saved_offsets_win_over_the_opendrive(service):
+    blob = {**BLOB, "map_offsets": {"x": 1, "y": 2}}
+    opendrive = '<OpenDRIVE><geometry x="4" y="-2"/></OpenDRIVE>'
+
+    download = service(InputsGenerator(), opendrive=opendrive, blob=blob).file(
+        "sc-1", "inputs", "inputs"
+    )
+
+    assert download.content.startswith("(1.0, 2.0)")

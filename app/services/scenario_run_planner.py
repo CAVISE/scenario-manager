@@ -13,10 +13,9 @@ from app.config_generation.generator import ConfigGenerator, GenerationError
 from app.config_generation.text import NumberOutOfRangeError
 from app.log_config import get_logger
 from app.maps.catalog import MAP_OFFSETS, carla_map_name, has_own_carla_opendrive
-from app.maps.opendrive import OpenDriveError, editor_map_offsets
 from app.repositories.scenario_reader_interface import IScenarioReader
 from app.scenario_format.content import EditorMapOffsets
-from app.services.scenario_documents import load_scenario
+from app.services.scenario_documents import editor_map_offsets_of, load_scenario
 
 log = get_logger(__name__)
 
@@ -74,7 +73,7 @@ class ScenarioRunPlanner:
             raise RunPlanError(str(exc), code="run.number_out_of_range") from exc
         opendrive = loaded.stored.opendrive
         carla_map = carla_map_name(document.map)
-        offsets = document.map_offsets or _offsets_from(opendrive, scenario_id)
+        offsets = editor_map_offsets_of(document, opendrive)
         return RunPlan(
             scenario_id=scenario_id,
             scenario_revision=loaded.stored.revision,
@@ -90,17 +89,6 @@ class ScenarioRunPlanner:
             map_offsets=_carla_offsets(offsets, carla_map),
             xodr=_carla_opendrive(document.map, opendrive, carla_opendrive),
         )
-
-
-def _offsets_from(opendrive: str | None, scenario_id: str) -> EditorMapOffsets | None:
-    """For scenarios saved without the editor's offsets."""
-    if not opendrive:
-        return None
-    try:
-        return editor_map_offsets(opendrive)
-    except OpenDriveError:
-        log.warning("Cannot read the OpenDRIVE of %s", scenario_id)
-        return None
 
 
 def _carla_offsets(

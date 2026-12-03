@@ -1,0 +1,34 @@
+// Produces the SUMO goldens next to this file from town01.json with the
+// editor's real code (sumo.ts, sumoNetwork.ts, simulationConfig.ts and their
+// imports, copied into one directory with imports rewritten to ./x.ts).
+// DOMParser comes from the frontend's jsdom (vitest environment):
+//   JSDOM_FROM=<repo>/frontend/package.json node golden_sumo.ts \
+//     <repo>/tests/backend/fixtures/config_generation/sumo \
+//     <repo>/app/config_generation/data/sumo_networks/Town01.net.xml
+import { createRequire } from 'node:module';
+import { readFileSync, writeFileSync } from 'node:fs';
+
+const require = createRequire(process.env.JSDOM_FROM ?? import.meta.url);
+const { JSDOM } = require('jsdom');
+(globalThis as any).DOMParser = new JSDOM('').window.DOMParser;
+
+const { mergeSimConfigWithDefaults } = await import('./simulationConfig.ts');
+const { useGenerateSumoCfg, useGenerateRouXml, generatePolyXml, getSumoNetFilename } = await import('./sumo.ts');
+const { buildSumoRoutes, getSumoCoordinateOffsets } = await import('./sumoNetwork.ts');
+
+const [dir, netPath] = process.argv.slice(2);
+const net = readFileSync(netPath, 'utf8');
+const scenario = JSON.parse(readFileSync(`${dir}/town01.json`, 'utf8'));
+const group = (kind: string) => scenario.scenario_text.find((g: any) => g.vehicle === kind)?.path ?? [];
+const cars = group('car').map(({ points, ...car }: any) => ({ color: 'ffffff', model: 'car', scale: 1, rotation: 0, speed: 60, ...car }));
+const points = group('car').flatMap((car: any) => (car.points ?? []).map((p: any, i: number) => ({ id: `${car.id}-${i}`, carId: car.id, ...p })));
+const buildings = group('building');
+const cfg = mergeSimConfigWithDefaults(scenario.settings);
+
+const routes = buildSumoRoutes(net, cars, points, scenario.map_offsets);
+const base = `${dir}/town01`;
+writeFileSync(`${base}.routes.json`, JSON.stringify(cars.map((car: any) => routes[car.id]), null, 2) + '\n');
+writeFileSync(`${base}.sumocfg`, useGenerateSumoCfg(cfg));
+writeFileSync(`${base}.rou.xml`, useGenerateRouXml(cfg, cars, routes));
+writeFileSync(`${base}.poly.xml`, generatePolyXml(buildings, getSumoCoordinateOffsets(net, scenario.map_offsets)));
+console.log('network file:', getSumoNetFilename(cfg.carla.map));

@@ -3,6 +3,7 @@ from app.routers.scenario_configs import router as scenario_configs_router
 from app.routers.scenarios import router as scenarios_router
 from app.routers.simulation import router as simulation_router
 from app.routers.simulation_settings import router as simulation_settings_router
+from app.routers.sumo_networks import router as sumo_networks_router
 
 __all__ = [
     "auth_router",
@@ -10,4 +11,5 @@ __all__ = [
     "scenarios_router",
     "simulation_router",
     "simulation_settings_router",
+    "sumo_networks_router",
 ]

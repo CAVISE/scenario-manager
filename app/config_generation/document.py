@@ -17,13 +17,6 @@ from app.scenario_format.base import StrictModel
 from app.scenario_format.settings import SimulationSettings
 
 
-class SumoNetworkFile(StrictModel):
-    """The SUMO network (.net.xml) the scenario uses."""
-
-    file_name: str
-    content: str
-
-
 class ScenarioDocument(StrictModel):
     """Everything a generator may read about one saved scenario."""
 
@@ -33,7 +26,8 @@ class ScenarioDocument(StrictModel):
     buildings: tuple[Building, ...] = ()
     settings: SimulationSettings = Field(default_factory=SimulationSettings)
     map_offsets: EditorMapOffsets | None = None
-    sumo_network: SumoNetworkFile | None = None
+    sumo_network: str | None = None
+    """The .net.xml text, when a generator asked for it."""
 
     @property
     def map(self) -> str:
