@@ -27,10 +27,13 @@ const openSpeedDial = async (page: Page) => {
   await page.getByRole('button', { name: 'Add object' }).click();
 };
 
-const chooseAddObject = async (page: Page, name: string) => {
+const chooseAddObject = async (page: Page, name: string, variant?: string) => {
   await openSpeedDial(page);
   const action = page.getByRole('menuitem', { name, exact: true });
   await action.click();
+  if (variant) {
+    await page.getByRole('menuitem', { name: variant, exact: true }).click();
+  }
   await expect(action).not.toBeVisible();
 };
 
@@ -340,7 +343,7 @@ test('adding RSU via speed dial and double-click creates a mesh', async ({
   page,
 }) => {
   await openEditor(page);
-  await chooseAddObject(page, 'RSU');
+  await chooseAddObject(page, 'RSU', 'Hydrant');
   await placeObjectOnCanvas(page);
 
   await expect(
