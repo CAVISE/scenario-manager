@@ -1,12 +1,20 @@
 import { CoordinatesWidget } from '@widgets/CoordinateWidget';
 import { EditorTransformControls } from '../../EditorTransformControls';
-import { lazy, Suspense, useEffect, useState, type CSSProperties } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  type CSSProperties,
+} from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { EditorToolbar } from '@widgets/EditorToolbar';
 import type { EditorTab } from '@widgets/EditorNavigation/types/EditorNavigationTypes';
 import SceneTreePanel from '@right-panel/components/SceneTreePanel';
 import { useEditorStore } from '@/store';
 import { useWorkspacePreferences } from '@/store/ui/useWorkspacePreferences';
+import { useAuth } from '@/features/auth';
 import { useScenarioControls } from '@right-panel/components/ScenarioControlWidget/hooks/useScenarioControls';
 import { useSelectionSceneSync } from '@editor/hooks/useEditorEngine/useSelectionSceneSync/useSelectionSceneSync';
 import SelectionBadge from '../../SelectionBadge';
@@ -17,6 +25,7 @@ import '../styles/EditorChrome.scss';
 const RightPanel = lazy(() => import('@/widgets/RightPanel'));
 const EditorModals = lazy(() => import('../../EditorModals'));
 export function EditorUI() {
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<EditorTab>('edit');
   const [searchParams] = useSearchParams();
   const preferredResultRunId = searchParams.get('run');
@@ -45,8 +54,15 @@ export function EditorUI() {
     (s) => s.simulationSession.phase === 'running'
   );
   const isMapLoading = useEditorStore((s) => s.isMapLoading);
-  const isReadOnly = isSimulationRunning || controls.isBusy || isMapLoading;
+  const setViewerMode = useEditorStore((s) => s.setViewerMode);
+  const isViewer = user.role === 'viewer';
+  const isReadOnly =
+    isViewer || isSimulationRunning || controls.isBusy || isMapLoading;
   useSelectionSceneSync(isReadOnly);
+
+  useLayoutEffect(() => {
+    setViewerMode(isViewer);
+  }, [isViewer, setViewerMode]);
 
   return (
     <div
@@ -69,7 +85,7 @@ export function EditorUI() {
           </span>
           <span className="editor-scenario-map">
             {map || 'No map selected'}
-            {isSimulationRunning ? ' · View only' : ''}
+            {isSimulationRunning || isViewer ? ' · View only' : ''}
           </span>
         </div>
         {controls.notice ? (
@@ -83,6 +99,7 @@ export function EditorUI() {
         ) : null}
         <EditorToolbar
           readOnly={isReadOnly}
+          viewerMode={isViewer}
           onWorkspaceChange={setActiveTab}
           onSave={controls.save}
           onToggleScene={() =>
@@ -115,7 +132,7 @@ export function EditorUI() {
       )}
 
       {activeTab === 'edit' && (
-        <EditorTransformControls readOnly={isReadOnly} />
+        <EditorTransformControls readOnly={isReadOnly} viewerMode={isViewer} />
       )}
 
       <Suspense fallback={null}>
@@ -126,6 +143,7 @@ export function EditorUI() {
           preferredResultRunId={preferredResultRunId}
           showSceneGraph={false}
           readOnly={isReadOnly}
+          viewerMode={isViewer}
           collapsed={preferences.rightPanelCollapsed}
           width={preferences.contextPanelWidth}
           onCollapsedChange={(rightPanelCollapsed) =>

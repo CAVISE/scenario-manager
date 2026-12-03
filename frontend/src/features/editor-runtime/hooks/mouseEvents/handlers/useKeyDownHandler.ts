@@ -30,7 +30,11 @@ export function useKeyDownHandler({ toast }: UseKeyDownHandlerProps) {
 
   return useCallback(
     (e: KeyboardEvent) => {
-      if (useEditorStore.getState().simulationSession.phase === 'running')
+      const editorState = useEditorStore.getState();
+      if (
+        editorState.simulationSession.phase === 'running' ||
+        editorState.isViewerMode
+      )
         return;
       const transformControls = transformControlsRef.current;
       if (!transformControls) return;

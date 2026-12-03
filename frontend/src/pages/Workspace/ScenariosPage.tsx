@@ -1,9 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useScenarioManager } from '../StartPage/hooks/useScenarioManager';
 import { ScenarioCards } from './ScenarioCards';
+import { useAuth } from '@/features/auth';
 
 export default function ScenariosPage() {
+  const { user } = useAuth();
   const manager = useScenarioManager();
+  const canEdit = user.role !== 'viewer';
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('newest');
   const items = useMemo(
@@ -27,13 +30,15 @@ export default function ScenariosPage() {
           <h1>Scenarios</h1>
           <p>Open a saved scenario or start a new one.</p>
         </div>
-        <button
-          type="button"
-          className="workspace-primary"
-          onClick={manager.handleCreateNew}
-        >
-          + Create scenario
-        </button>
+        {canEdit && (
+          <button
+            type="button"
+            className="workspace-primary"
+            onClick={manager.handleCreateNew}
+          >
+            + Create scenario
+          </button>
+        )}
       </div>
       <div className="workspace-list-tools">
         <input
@@ -63,7 +68,7 @@ export default function ScenariosPage() {
         items={items}
         currentId={manager.scenario.id}
         onOpen={manager.handleOpen}
-        onCreate={manager.handleCreateNew}
+        onCreate={canEdit ? manager.handleCreateNew : undefined}
         isLoading={manager.isLoading}
         error={manager.error}
         onRetry={manager.refetch}

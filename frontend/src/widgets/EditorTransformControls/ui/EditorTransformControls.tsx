@@ -32,6 +32,7 @@ import { EditorObjectActions } from './EditorObjectActions';
 
 export const EditorTransformControls = ({
   readOnly = false,
+  viewerMode = false,
 }: EditorTransformControlsProps) => {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [choosingRsu, setChoosingRsu] = useState(false);
@@ -95,55 +96,59 @@ export const EditorTransformControls = ({
 
   return (
     <div className="editor-transform-tools" data-testid="transform-controls">
-      <div className="editor-tool-group" aria-label="Transform selection">
-        <span className="editor-tool-group-label">Select</span>
-        {(
-          [
-            {
-              mode: 'translate',
-              label: 'Move',
-              icon: <OpenWithIcon fontSize="small" />,
-            },
-            {
-              mode: 'rotate',
-              label: 'Rotate',
-              icon: <RotateRightIcon fontSize="small" />,
-            },
-            {
-              mode: 'scale',
-              label: 'Scale',
-              icon: <ZoomOutMapIcon fontSize="small" />,
-            },
-          ] as const
-        ).map(({ mode, label, icon }) => (
-          <Tooltip
-            key={mode}
-            title={
-              selectedIds.length > 1
-                ? 'Use common properties to edit the selection'
-                : selectedIds.length === 0
-                  ? 'Select an object first'
-                  : label
-            }
-          >
-            <span>
-              <IconButton
-                size="small"
-                color={transformMode === mode ? 'primary' : 'default'}
-                onClick={() => handleSetMode(mode)}
-                disabled={!canTransform}
-                aria-label={`Transform ${mode}`}
-                data-testid={`transform-${mode}`}
+      {!viewerMode && (
+        <>
+          <div className="editor-tool-group" aria-label="Transform selection">
+            <span className="editor-tool-group-label">Select</span>
+            {(
+              [
+                {
+                  mode: 'translate',
+                  label: 'Move',
+                  icon: <OpenWithIcon fontSize="small" />,
+                },
+                {
+                  mode: 'rotate',
+                  label: 'Rotate',
+                  icon: <RotateRightIcon fontSize="small" />,
+                },
+                {
+                  mode: 'scale',
+                  label: 'Scale',
+                  icon: <ZoomOutMapIcon fontSize="small" />,
+                },
+              ] as const
+            ).map(({ mode, label, icon }) => (
+              <Tooltip
+                key={mode}
+                title={
+                  selectedIds.length > 1
+                    ? 'Use common properties to edit the selection'
+                    : selectedIds.length === 0
+                      ? 'Select an object first'
+                      : label
+                }
               >
-                {icon}
-              </IconButton>
-            </span>
-          </Tooltip>
-        ))}
-      </div>
-      <span className="editor-tools-divider" />
-      <EditorObjectActions readOnly={readOnly} />
-      <span className="editor-tools-divider" />
+                <span>
+                  <IconButton
+                    size="small"
+                    color={transformMode === mode ? 'primary' : 'default'}
+                    onClick={() => handleSetMode(mode)}
+                    disabled={!canTransform}
+                    aria-label={`Transform ${mode}`}
+                    data-testid={`transform-${mode}`}
+                  >
+                    {icon}
+                  </IconButton>
+                </span>
+              </Tooltip>
+            ))}
+          </div>
+          <span className="editor-tools-divider" />
+          <EditorObjectActions readOnly={readOnly} />
+          <span className="editor-tools-divider" />
+        </>
+      )}
       <div className="editor-tool-group" aria-label="Camera view">
         <span className="editor-tool-group-label">View</span>
         <Tooltip title="Top view">
@@ -168,23 +173,26 @@ export const EditorTransformControls = ({
           </span>
         </Tooltip>
       </div>
-      <span className="editor-tools-divider" />
-      <div className="editor-tool-group" aria-label="Add object">
-        <span className="editor-tool-group-label">Add</span>
-        <Button
-          size="small"
-          startIcon={<AddIcon />}
-          disabled={readOnly}
-          aria-haspopup="menu"
-          aria-expanded={Boolean(anchor)}
-          onClick={(event) => {
-            setChoosingRsu(false);
-            setAnchor(event.currentTarget);
-          }}
-        >
-          Add object
-        </Button>
-      </div>
+      {!viewerMode && (
+        <>
+          <span className="editor-tools-divider" />
+          <div className="editor-tool-group" aria-label="Add object">
+            <span className="editor-tool-group-label">Add</span>
+            <Button
+              size="small"
+              startIcon={<AddIcon />}
+              aria-haspopup="menu"
+              aria-expanded={Boolean(anchor)}
+              onClick={(event) => {
+                setChoosingRsu(false);
+                setAnchor(event.currentTarget);
+              }}
+            >
+              Add object
+            </Button>
+          </div>
+        </>
+      )}
       <Menu
         anchorEl={anchor}
         open={Boolean(anchor) && !readOnly}

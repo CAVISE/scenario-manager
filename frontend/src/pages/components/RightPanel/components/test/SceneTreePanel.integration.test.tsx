@@ -56,9 +56,11 @@ vi.mock('@editor/hooks/useApiHooks/useSimulationSocket', async () => {
 
 function Workspace({
   readOnly = false,
+  viewerMode = false,
   initialTab = 'edit',
 }: {
   readOnly?: boolean;
+  viewerMode?: boolean;
   initialTab?: EditorTab;
 }) {
   const [activeTab, setActiveTab] = useState<EditorTab>(initialTab);
@@ -67,6 +69,7 @@ function Workspace({
       activeTab={activeTab}
       onTabChange={setActiveTab}
       readOnly={readOnly}
+      viewerMode={viewerMode}
       showSceneGraph={false}
       controls={{
         isBusy: false,
@@ -173,6 +176,23 @@ describe('scenario context integration', () => {
     expect(screen.getByRole('button', { name: 'View results' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Open simulation' }));
     expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled();
+  });
+
+  it('hides write and run actions for viewers', () => {
+    useEditorStore.getState().updateScenario({ id: 'saved-id' });
+    render(<Workspace readOnly viewerMode />);
+    fireEvent.click(screen.getByRole('button', { name: 'Context' }));
+
+    expect(screen.getByLabelText('Name')).toBeDisabled();
+    expect(
+      screen.queryByRole('button', { name: 'Save scenario' })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Simulation parameters/ })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Open simulation' })
+    ).not.toBeInTheDocument();
   });
 
   it('reports the object count after group deletion', () => {

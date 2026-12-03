@@ -18,6 +18,7 @@ export interface ScenarioControls {
 export interface ScenarioControlWidgetProps {
   controls: ScenarioControls;
   readOnly?: boolean;
+  viewerMode?: boolean;
   onOpenSimulation: () => void;
   onOpenResults: () => void;
   onOpenSettings: () => void;

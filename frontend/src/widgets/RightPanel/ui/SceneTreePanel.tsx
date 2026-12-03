@@ -15,6 +15,7 @@ export default function RightPanel({
   activeTab = 'edit',
   showSceneGraph = true,
   readOnly = false,
+  viewerMode = false,
   collapsed = false,
   width = 332,
   onCollapsedChange = () => {},
@@ -78,6 +79,7 @@ export default function RightPanel({
               key="context"
               controls={controls}
               readOnly={readOnly}
+              viewerMode={viewerMode}
               onOpenSimulation={() => onTabChange('simulation')}
               onOpenResults={() => onTabChange('results')}
               onOpenSettings={() => setSimConfigOpen(true)}
@@ -94,6 +96,8 @@ export default function RightPanel({
               tab={activeTab}
               controls={controls}
               connected={connected}
+              readOnly={readOnly}
+              viewerMode={viewerMode}
               onOpenResults={() => onTabChange('results')}
               preferredResultRunId={preferredResultRunId}
               onOpenContext={() => {

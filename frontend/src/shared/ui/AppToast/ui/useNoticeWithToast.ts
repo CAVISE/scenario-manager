@@ -14,8 +14,7 @@ export function useNoticeWithToast(
 
   return useCallback(
     (message: string, level?: NoticeLevel) => {
-      const finalLevel =
-        level ?? (/error|failed/i.test(message) ? 'error' : defaultLevel);
+      const finalLevel = level ?? defaultLevel;
 
       setNotice(message);
 

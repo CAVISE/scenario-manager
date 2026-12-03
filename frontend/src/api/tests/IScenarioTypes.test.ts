@@ -33,7 +33,7 @@ describe('IScenarioTypes', () => {
       expect(MAX_NAME_LEN).toBe(200);
       expect(MAX_DESCRIPTION_LEN).toBe(4000);
       expect(MAX_PREVIEW_LEN).toBe(10_000_000);
-      expect(MAX_OPENDRIVE_LEN).toBe(32_000_000);
+      expect(MAX_OPENDRIVE_LEN).toBe(64_000_000);
     });
   });
 

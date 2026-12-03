@@ -7,6 +7,7 @@ export type PendingExport = {
 
 export interface EditorToolbarProps {
   readOnly?: boolean;
+  viewerMode?: boolean;
   onWorkspaceChange: (tab: EditorTab) => void;
   onSave: () => Promise<void>;
   onToggleScene?: () => void;

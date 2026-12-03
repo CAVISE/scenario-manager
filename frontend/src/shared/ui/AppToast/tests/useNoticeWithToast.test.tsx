@@ -21,23 +21,14 @@ describe('useNoticeWithToast', () => {
     (useAppToast as Mock).mockReturnValue(mockToast);
   });
 
-  it('should call toast.error if message contains "error" or "failed"', () => {
+  it('uses the default level even if an arbitrary message contains "failed"', () => {
     const { result } = renderHook(() => useNoticeWithToast(setNoticeMock));
 
     result.current('Something failed');
 
     expect(setNoticeMock).toHaveBeenCalledWith('Something failed');
-    expect(mockToast.error).toHaveBeenCalledWith('Something failed');
-  });
-
-  it('should call toast.info if mode is "info-default"', () => {
-    const { result } = renderHook(() =>
-      useNoticeWithToast(setNoticeMock, { defaultLevel: 'info' })
-    );
-
-    result.current('General info');
-
-    expect(mockToast.info).toHaveBeenCalledWith('General info');
+    expect(mockToast.success).toHaveBeenCalledWith('Something failed');
+    expect(mockToast.error).not.toHaveBeenCalled();
   });
 
   it('should call toast.success by default', () => {
@@ -48,12 +39,14 @@ describe('useNoticeWithToast', () => {
     expect(mockToast.success).toHaveBeenCalledWith('All good');
   });
 
-  it('should be case-insensitive for errors', () => {
-    const { result } = renderHook(() => useNoticeWithToast(setNoticeMock));
+  it('uses the configured default level', () => {
+    const { result } = renderHook(() =>
+      useNoticeWithToast(setNoticeMock, { defaultLevel: 'info' })
+    );
 
-    result.current('ERROR OCCURRED');
+    result.current('General info');
 
-    expect(mockToast.error).toHaveBeenCalled();
+    expect(mockToast.info).toHaveBeenCalledWith('General info');
   });
 
   it('covers warning level: should call toast.info for warning level', () => {
@@ -111,28 +104,6 @@ describe('useNoticeWithToast', () => {
     expect(mockToast.success).not.toHaveBeenCalled();
   });
 
-  it('covers default behavior when message contains error but defaultLevel is info', () => {
-    const { result } = renderHook(() =>
-      useNoticeWithToast(setNoticeMock, { defaultLevel: 'info' })
-    );
-
-    result.current('This is an error message');
-
-    expect(mockToast.error).toHaveBeenCalledWith('This is an error message');
-    expect(mockToast.info).not.toHaveBeenCalled();
-  });
-
-  it('covers default behavior when message contains failed but defaultLevel is info', () => {
-    const { result } = renderHook(() =>
-      useNoticeWithToast(setNoticeMock, { defaultLevel: 'info' })
-    );
-
-    result.current('Operation failed');
-
-    expect(mockToast.error).toHaveBeenCalledWith('Operation failed');
-    expect(mockToast.info).not.toHaveBeenCalled();
-  });
-
   it('covers default behavior when message does not contain error/failed and defaultLevel is info', () => {
     const { result } = renderHook(() =>
       useNoticeWithToast(setNoticeMock, { defaultLevel: 'info' })
@@ -180,21 +151,5 @@ describe('useNoticeWithToast', () => {
 
     expect(mockToast.info).toHaveBeenCalledWith('This has error in it');
     expect(mockToast.error).not.toHaveBeenCalled();
-  });
-
-  it('covers case-insensitive detection of ERROR in message', () => {
-    const { result } = renderHook(() => useNoticeWithToast(setNoticeMock));
-
-    result.current('This contains Error');
-
-    expect(mockToast.error).toHaveBeenCalledWith('This contains Error');
-  });
-
-  it('covers case-insensitive detection of Failed in message', () => {
-    const { result } = renderHook(() => useNoticeWithToast(setNoticeMock));
-
-    result.current('This contains Failed');
-
-    expect(mockToast.error).toHaveBeenCalledWith('This contains Failed');
   });
 });

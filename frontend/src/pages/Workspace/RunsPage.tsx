@@ -5,12 +5,14 @@ import {
 } from '@mui/icons-material';
 import { Link } from 'react-router-dom';
 import { useAppToast } from '@/shared/ui/AppToast';
+import { useAuth } from '@/features/auth';
 import { useSimulationRuns } from '@/features/simulation-runs';
 import type { SimulationRun } from '@/features/simulation-runs';
 import { RunCard } from './components/RunCard';
 import './styles/RunsPage.scss';
 
 export default function RunsPage() {
+  const { user } = useAuth();
   const {
     runs,
     error,
@@ -118,6 +120,7 @@ export default function RunsPage() {
               run={run}
               isCancelling={cancellingRunId === run.run_id}
               onStopOrCancel={(selectedRun) => void stopOrCancel(selectedRun)}
+              canControl={user.role !== 'viewer'}
             />
           ))}
         </div>

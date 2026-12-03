@@ -12,7 +12,9 @@ ALLOWED_VEHICLE_TYPES = frozenset({"car", "RSU", "building", "pedestrian"})
 MAX_SCENARIO_NAME_LEN = 200
 MAX_SCENARIO_ID_LEN = 128
 MAX_DESCRIPTION_LEN = 4000
-MAX_OPENDRIVE_LEN = 32_000_000
+# The certified Strogino viewer map is ~33.2 MB.  Keep the API limit aligned
+# with the editor so certified city-scale maps can be saved and simulated.
+MAX_OPENDRIVE_LEN = 64_000_000
 MAX_PREVIEW_LEN = 10_000_000
 MAX_SCENARIO_GROUPS = 50
 MAX_PATH_ITEMS_PER_GROUP = 500

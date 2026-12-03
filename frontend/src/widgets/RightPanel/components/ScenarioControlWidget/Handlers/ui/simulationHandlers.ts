@@ -11,6 +11,7 @@ import { useEditorStore } from '@/store';
 import type { ScenarioGroup as ApiScenarioGroup } from '@/api/types/IScenarioTypes';
 
 import { buildScenarioPayload } from './scenario.load.handler';
+import type { SetNotice } from '../types/scenario.load.handlerTypes';
 
 export const buildStartSimulationPayload = async (
   scenarioIdInput: string,
@@ -36,7 +37,7 @@ export const buildStartSimulationPayload = async (
 };
 
 export const handleRunSimulation = async (
-  setNotice: (value: string) => void,
+  setNotice: SetNotice,
   scenarioIdInput: string,
   startMutation: ReturnType<typeof useStartSimulationMutation>,
   mapOffsets?: { x: number; y: number }
@@ -47,7 +48,7 @@ export const handleRunSimulation = async (
   );
   const validation = validateStartSimulationPayload(payload);
   if (!validation.ok) {
-    setNotice(validation.message);
+    setNotice(validation.message, 'warning');
     return;
   }
 
@@ -81,7 +82,8 @@ export const handleRunSimulation = async (
       setNotice(
         response?.status === 'queued'
           ? 'The simulation is queued and will start after the active run.'
-          : 'The simulation has started.'
+          : 'The simulation has started.',
+        'success'
       );
     },
     onError: async (err) => {
@@ -93,7 +95,7 @@ export const handleRunSimulation = async (
       if (typeof updateSession === 'function') {
         updateSession({ phase: 'error', status: 'error', error: message });
       }
-      setNotice(message);
+      setNotice(message, 'error');
     },
   });
 };
