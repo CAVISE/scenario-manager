@@ -20,6 +20,7 @@ from app.log_config import get_logger
 from app.rate_limit import limiter
 from app.routers import (
     auth_router,
+    scenario_configs_router,
     scenarios_router,
     simulation_router,
     simulation_settings_router,
@@ -85,6 +86,7 @@ def create_app() -> FastAPI:
     app.include_router(auth_router, prefix="/api")
     app.include_router(simulation_router, prefix="/api", tags=["simulation"])
     app.include_router(scenarios_router, prefix="/api", tags=["scenarios"])
+    app.include_router(scenario_configs_router, prefix="/api")
     app.include_router(simulation_settings_router, prefix="/api")
 
     @app.get("/health")

@@ -1,0 +1,133 @@
+{
+  "scene": {
+    "carrier_frequency": 5900000000,
+    "synthetic_array": true
+  },
+  "transmitters": [
+    {
+      "name": "RSU A",
+      "position": [
+        1.25,
+        2.75,
+        3
+      ],
+      "frequency": 5900000000,
+      "antenna": {
+        "type": "isotropic",
+        "height": 5,
+        "gain": 0,
+        "polarization": "vertical",
+        "orientation": {
+          "azimuth": 45,
+          "tilt": 0
+        },
+        "array": {
+          "rows": 1,
+          "columns": 1,
+          "element_spacing": 0.5
+        }
+      }
+    },
+    {
+      "name": "rsu_1",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "frequency": 5900000000,
+      "antenna": {
+        "type": "isotropic",
+        "height": 5,
+        "gain": 0,
+        "polarization": "vertical",
+        "orientation": {
+          "azimuth": 0,
+          "tilt": 0
+        },
+        "array": {
+          "rows": 1,
+          "columns": 1,
+          "element_spacing": 0.5
+        }
+      }
+    },
+    {
+      "name": "pedestrian_0",
+      "position": [
+        1.05,
+        2,
+        0
+      ],
+      "frequency": 5900000000,
+      "antenna": {
+        "type": "isotropic",
+        "height": 1.2,
+        "gain": 0,
+        "polarization": "vertical",
+        "orientation": {
+          "azimuth": 0,
+          "tilt": 0
+        },
+        "array": {
+          "rows": 1,
+          "columns": 1,
+          "element_spacing": 0.5
+        }
+      }
+    }
+  ],
+  "receivers": [
+    {
+      "name": "vehicle_0",
+      "position": [
+        1.25,
+        -2.5,
+        0.3
+      ]
+    },
+    {
+      "name": "vehicle_1",
+      "position": [
+        10,
+        20,
+        0
+      ]
+    }
+  ],
+  "buildings": [
+    {
+      "name": "building_0",
+      "position": [
+        0.01,
+        1,
+        0
+      ],
+      "width": 20,
+      "depth": 10,
+      "height": 15,
+      "material": "glass"
+    },
+    {
+      "name": "Tower",
+      "position": [
+        5,
+        5,
+        0
+      ],
+      "width": 20,
+      "depth": 20,
+      "height": 30,
+      "material": "concrete"
+    }
+  ],
+  "ray_tracing": {
+    "method": "fibonacci",
+    "num_samples": 1000000,
+    "max_depth": 5,
+    "los": true,
+    "reflection": true,
+    "diffraction": true,
+    "scattering": false
+  }
+}

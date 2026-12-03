@@ -1,0 +1,93 @@
+world:
+  town: Town03
+  weather: ClearNoon
+  sync_mode: true
+  fixed_delta_seconds: 0.05
+  client_port: 2000
+  seed: 42
+  simulation_time: 100
+
+traffic_manager:
+  port: 8001
+  num_vehicles: 50
+  num_pedestrians: 20
+
+scenario:
+  single_cav_list:
+    - id: 0
+      model: vehicle.tesla.model3
+      color: "0x0000f0"
+      spawn_position:
+        - [1.25, -2.50, 0.30, 0.0, 90.0, 0.0]
+      destination:
+        - [5.13, 6.00, 0.00]
+      v2x:
+        communication_range: 2600
+
+    - id: 1
+      model: vehicle.audi.a2
+      color: "0xff00ff"
+      spawn_position:
+        - [10.00, 20.00, 0.00, 0.0, 0.0, 0.0]
+      destination:
+        - [30.00, 20.00, 0.00]
+      v2x:
+        communication_range: 2600
+
+  rsu_list:
+    - id: 0
+      name: "RSU A"
+      spawn_position:
+        - [1.25, 2.75, 3.00, 0.0, 45.0, 0.0]
+      v2x:
+        communication_range: 300
+        tx_power: 23
+        frequency: 5900000000
+        protocol: ITS-G5
+        network_protocol: GeoNetworking
+        cam_interval: 100
+      antenna:
+        type: isotropic
+        height: 5
+        gain: 0
+        polarization: vertical
+
+    - id: 1
+      spawn_position:
+        - [0.00, 0.00, 0.00, 0.0, 0.0, 0.0]
+      v2x:
+        communication_range: 500
+        tx_power: 20
+        frequency: 5900000000
+        protocol: C-V2X
+        network_protocol: GeoNetworking
+        cam_interval: 100
+      antenna:
+        type: isotropic
+        height: 5
+        gain: 0
+        polarization: vertical
+
+sensor:
+  camera:
+    - name: front_camera
+      fov: 90
+      image_size_x: 1280
+      image_size_y: 720
+      spawn_point: [1.5, 0.0, 2.4, 0.0, 0.0, 0.0]
+
+  lidar:
+    - name: lidar
+      channels: 32
+      range: 50
+      points_per_second: 100000
+      rotation_frequency: 20
+      spawn_point: [0.0, 0.0, 2.5, 0.0, 0.0, 0.0]
+
+  gnss:
+    - name: gnss
+      spawn_point: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+
+  imu:
+    - name: imu
+      spawn_point: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]

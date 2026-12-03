@@ -1,0 +1,49 @@
+{
+  "format_version": 2,
+  "scenario_text": [
+    {
+      "vehicle": "car",
+      "path": [
+        {
+          "id": "c0", "x": 1.25, "y": -2.5, "z": 0.3, "color": "f0", "model": "", "scale": 1, "rotation": 1.5707963267948966, "speed": 0,
+          "sumo_edges": "e1 e2", "sumo_depart": 1, "sumo_vtype": "vType_0",
+          "sumo_stop": {"lane": "e2_0", "startPos": 1, "endPos": 5.5, "duration": 10},
+          "points": [{"x": 5.125, "y": 6, "z": 0}]
+        },
+        {
+          "id": "c1", "x": 10, "y": 20, "z": 0, "color": "ff00ff", "model": "vehicle.audi.a2", "scale": 1, "rotation": 0, "speed": 0,
+          "sumo_depart_lane": "best", "sumo_depart_pos": 3,
+          "points": [{"x": 30, "y": 20, "z": 0}]
+        }
+      ]
+    },
+    {
+      "vehicle": "RSU",
+      "path": [
+        {
+          "id": "r0", "name": "RSU A", "x": 1.25, "y": 2.75, "z": 3, "tx_power": 23, "frequency": 5900000000, "range": 300,
+          "protocol": "ITS-G5", "network_protocol": "GeoNetworking", "antenna_type": "isotropic", "antenna_height": 5,
+          "antenna_gain": 0, "polarization": "vertical", "mimo_rows": 1, "mimo_columns": 1, "element_spacing": 0.5,
+          "azimuth": 45, "tilt": 0, "cam_interval": 100, "beacon_interval": 100, "scenario": ""
+        },
+        {"id": "r1", "name": "", "x": 0, "y": 0, "z": 0, "tx_power": 20, "frequency": 5900000000, "range": 500, "protocol": "C-V2X"}
+      ]
+    },
+    {
+      "vehicle": "pedestrian",
+      "path": [
+        {
+          "id": "d0", "x": 1.05, "y": 2, "z": 0, "speed": 1.2, "cross_factor": 0.5, "is_invincible": false,
+          "tx_power": 10, "frequency": 5900000000, "protocol": "DSRC", "beacon_interval": 1000
+        }
+      ]
+    },
+    {
+      "vehicle": "building",
+      "path": [
+        {"id": "b0", "name": "", "x": 0.0078125, "y": 1, "z": 0, "width": 20, "depth": 10, "height": 15, "scale": 1, "rotation": 0, "material": "glass"},
+        {"id": "b1", "name": "Tower", "x": 5, "y": 5, "z": 0, "height": 30, "scale": 1, "rotation": 0, "material": "concrete"}
+      ]
+    }
+  ]
+}

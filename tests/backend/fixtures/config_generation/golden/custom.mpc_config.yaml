@@ -1,0 +1,34 @@
+# system
+NX: 5
+NU: 3
+T: 6
+T_aug: 40
+dist_stop: 2.25
+speed_stop: 0.125
+time_max: 600
+iter_max: 8
+target_speed: 12.5
+n_ind: 4
+dt: 0.05
+d_dist: 0.5
+du_res: 0.1
+# mpc
+Qf: [1, 2.5, 0, 30]
+R: [0.5, 6]
+Rd: [0.25, 7]
+# vehicle
+RF: 4.1
+RB: 1.2
+W: 2
+wd_ratio: 0.65
+WB: 2.9
+TR: 0.5
+TW: 0.8
+steer_deg: 45
+steer_change_deg: 25.5
+speed_max_kph: 80
+speed_min_kph: -10
+acceleration_max: 2.5
+# consts
+kph_to_mps: 3.6
+deg_to_rad: 0.0174533

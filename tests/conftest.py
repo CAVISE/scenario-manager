@@ -1,3 +1,4 @@
+import dataclasses
 import os
 import sys
 import types
@@ -320,3 +321,72 @@ def open_cda_config_factory():
 @pytest.fixture
 def open_cda_yaml(open_cda_config_factory):
     return yaml.safe_dump(open_cda_config_factory(), sort_keys=False)
+
+
+class FakeScenarioReader:
+    """An in-memory IScenarioReader with one saved scenario."""
+
+    def __init__(
+        self, blob, *, scenario_id="sc-1", revision=1, map_name=None, opendrive=None
+    ):
+        from app.repositories.scenario_reader_interface import StoredScenario
+
+        self.stored = StoredScenario(
+            scenario_id, revision, "Saved", map_name, blob, opendrive
+        )
+
+    def get(self, scenario_id, *, with_opendrive=False):
+        if scenario_id != self.stored.scenario_id:
+            return None
+        if with_opendrive:
+            return self.stored
+        return dataclasses.replace(self.stored, opendrive=None)
+
+
+@pytest.fixture
+def fake_scenario_reader():
+    """Factory: fake_scenario_reader(blob, revision=..., map_name=..., opendrive=...)."""
+    from app.repositories.scenario_reader_interface import IScenarioReader
+
+    IScenarioReader.register(FakeScenarioReader)
+    return FakeScenarioReader
+
+
+@pytest.fixture
+def scenario_document():
+    """Factory: a ScenarioDocument from format-2 groups and settings."""
+    from app.config_generation.document import ScenarioDocument
+    from app.scenario_format.content import read_scenario_content
+
+    def build(*groups, map_name=None, **settings):
+        blob = {
+            "format_version": 2,
+            "scenario_text": list(groups),
+            "settings": settings,
+        }
+        return ScenarioDocument.from_content(
+            read_scenario_content(blob), map_name=map_name
+        )
+
+    return build
+
+
+@pytest.fixture
+def saved_scenario(db_session):
+    """Factory: store a scenario row (format-1 groups by default) and return it."""
+    import json
+
+    from app.models import Scenario
+
+    def save(*groups, scenario_id="sc-1", map_name="Town05", **blob):
+        row = Scenario(
+            scenario_id=scenario_id,
+            name_of_scenario="Saved",
+            map=map_name,
+            scenario_text=json.dumps({"scenario_text": list(groups), **blob}),
+        )
+        db_session.add(row)
+        db_session.commit()
+        return row
+
+    return save

@@ -173,6 +173,17 @@ class ScenarioValidationIssue(BaseModel):
     entity_id: Optional[str] = None
 
 
+class ConfigFileInfo(BaseModel):
+    key: str
+    title: str
+
+
+class ConfigGeneratorInfo(BaseModel):
+    key: str
+    title: str
+    files: list[ConfigFileInfo]
+
+
 class ScenarioValidationResponse(BaseModel):
     valid: bool
     issues: list[ScenarioValidationIssue] = Field(default_factory=list)
