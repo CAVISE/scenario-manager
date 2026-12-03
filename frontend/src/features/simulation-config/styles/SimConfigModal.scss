@@ -106,7 +106,13 @@
     font-weight: 700 !important;
   }
 
-  > :not(.sim-config-modal__header):not(.sim-config-modal__summary-row):not(.sim-config-modal__divider):not(.sim-config-modal__tabs):not(.sim-config-modal__actions) {
+  > :not(
+      .sim-config-modal__header,
+      .sim-config-modal__summary-row,
+      .sim-config-modal__divider,
+      .sim-config-modal__tabs,
+      .sim-config-modal__actions
+    ) {
     margin-right: var(--workspace-space-5);
     margin-left: var(--workspace-space-5);
   }
