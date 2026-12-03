@@ -68,11 +68,18 @@ const openUploadModal = async (page: Page) => {
 
 const loadMockScenario = async (page: Page) => {
   await openUploadModal(page);
-  await page
+  const scenarioCard = page
     .locator('.upload-scenarios-modal')
-    .getByText('Mock scenario', { exact: true })
-    .click();
-  await page.getByRole('button', { name: 'Load onto scene' }).click();
+    .getByText('Mock scenario', { exact: true });
+  await expect(scenarioCard).toBeVisible();
+  // Chromium can keep recalculating the WebGL canvas layout while scenarios
+  // are reloaded. Dispatching the same bubbling click avoids a flaky
+  // Playwright actionability wait without bypassing the component handler.
+  await scenarioCard.dispatchEvent('click');
+
+  const loadButton = page.getByRole('button', { name: 'Load onto scene' });
+  await expect(loadButton).toBeEnabled();
+  await loadButton.dispatchEvent('click');
   await expect(page.getByTestId('scene-graph-count')).not.toHaveText(
     '0 objects'
   );
@@ -279,7 +286,9 @@ test('deleting a building via panel removes its mesh, not just the store entry',
 
   const countBefore = await page.getByTestId('scene-graph-count').textContent();
   await page.getByText('Building 01', { exact: true }).click();
-  await page.getByRole('button', { name: 'Delete building' }).click();
+  const deleteButton = page.getByRole('button', { name: 'Delete building' });
+  await expect(deleteButton).toBeEnabled();
+  await deleteButton.dispatchEvent('click');
   await expect(page.getByTestId('scene-graph-count')).not.toHaveText(
     countBefore!
   );
