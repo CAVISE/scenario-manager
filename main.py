@@ -18,7 +18,12 @@ from app.database import (
 )
 from app.log_config import get_logger
 from app.rate_limit import limiter
-from app.routers import auth_router, scenarios_router, simulation_router
+from app.routers import (
+    auth_router,
+    scenarios_router,
+    simulation_router,
+    simulation_settings_router,
+)
 from app.routers.simulation import cleanup_old_results
 
 log = get_logger(__name__)
@@ -80,6 +85,7 @@ def create_app() -> FastAPI:
     app.include_router(auth_router, prefix="/api")
     app.include_router(simulation_router, prefix="/api", tags=["simulation"])
     app.include_router(scenarios_router, prefix="/api", tags=["scenarios"])
+    app.include_router(simulation_settings_router, prefix="/api")
 
     @app.get("/health")
     async def health():

@@ -9,6 +9,7 @@ from app.integrations.opencda.config import (
     parse_open_cda_yaml,
     validate_config_object_counts,
 )
+from app.scenario_format.settings import SimulationSettings
 from app.scenario_validation import (
     MAX_OPENDRIVE_LEN,
     extract_scenario_groups,
@@ -146,9 +147,7 @@ class UpdateUserStatusRequest(BaseModel):
 
 
 class UpdateUserRequest(BaseModel):
-    login: str = Field(
-        ..., min_length=3, max_length=320, pattern=r"^[A-Za-z0-9_]+$"
-    )
+    login: str = Field(..., min_length=3, max_length=320, pattern=r"^[A-Za-z0-9_]+$")
     role: Literal["admin", "operator", "viewer"]
 
 
@@ -239,6 +238,10 @@ class ScenarioDetail(BaseModel):
     annotation: Optional[str]
     file_: Optional[str]
     map: Optional[str]
+    settings: SimulationSettings = Field(
+        description="Simulation settings saved with the scenario; defaults "
+        "for scenarios saved before settings were stored."
+    )
 
 
 class ScenarioPage(BaseModel):

@@ -144,7 +144,7 @@ def extract_scenario_groups(scenario: Any) -> list[dict[str, Any]]:
         if not isinstance(group, dict):
             raise ValueError(f"scenario group #{index + 1} must be an object")
         vehicle = group.get("vehicle")
-        if vehicle not in ALLOWED_VEHICLE_TYPES:
+        if not isinstance(vehicle, str) or vehicle not in ALLOWED_VEHICLE_TYPES:
             raise ValueError(
                 f"scenario group #{index + 1} has invalid vehicle type: {vehicle!r}"
             )
@@ -172,7 +172,7 @@ def extract_scenario_groups(scenario: Any) -> list[dict[str, Any]]:
                     )
                 try:
                     coordinate = float(item[coord])
-                except (TypeError, ValueError) as exc:
+                except (TypeError, ValueError, OverflowError) as exc:
                     raise ValueError(
                         f"scenario group #{index + 1} path item #{path_index + 1} "
                         f"coordinate '{coord}' must be a number"

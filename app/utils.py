@@ -2,18 +2,9 @@ import copy
 import math
 import logging
 
-log = logging.getLogger(__name__)
+from app.maps.catalog import MAP_OFFSETS
 
-MAP_OFFSETS = {
-    "Town01": (212.003, 123.089),
-    "Town02": (97.995, 223.571),
-    "Town03": (18.755, -22.391),
-    "Town04": (199.921, -169.704),
-    "Town05": (-56.835, 3.766),
-    "Town06": (122.551, 110.646),
-    "Town07": (-74.443, -47.197),
-    "Town10HD": (-8.377, 28.583),
-}
+log = logging.getLogger(__name__)
 
 _FALLBACK_SPAWN_Z = 0.5
 _FALLBACK_DEST_Z = 0.0

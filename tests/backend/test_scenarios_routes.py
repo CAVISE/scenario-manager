@@ -482,3 +482,199 @@ def test_delete_scenario_404_when_missing(scenario_client):
     response = scenario_client.delete("/api/v1/scenarios/missing")
     assert response.status_code == 404
     assert response.json()["detail"] == "Scenario not found"
+
+
+CAR_GROUP = {"vehicle": "car", "path": [{"x": 1, "y": 2, "z": 0}]}
+
+
+def _stored_blob(db_session, scenario_id: str) -> dict:
+    db_session.expire_all()
+    text = db_session.scalar(
+        select(Scenario.scenario_text).where(Scenario.scenario_id == scenario_id)
+    )
+    return json.loads(text)
+
+
+def test_get_scenario_returns_default_settings_for_old_scenarios(
+    scenario_client, db_session
+):
+    add_scenario(db_session, scenario_text=json.dumps({"scenario_text": [CAR_GROUP]}))
+
+    data = scenario_client.get("/api/v1/scenarios/sc-1").json()
+
+    assert data["scenario_text"] == {"scenario_text": [CAR_GROUP]}
+    assert data["settings"]["carla"]["map"] == "Town03"
+    assert (
+        data["settings"]
+        == scenario_client.get("/api/v1/simulation-settings/defaults").json()
+    )
+
+
+def test_settings_saved_with_a_legacy_scenario_are_returned(scenario_client):
+    response = scenario_client.post(
+        "/api/v1/scenarios",
+        json={
+            "name_of_scenario": "S",
+            "scenario_id": "sc-s",
+            "scenario": {
+                "scenario_text": [CAR_GROUP],
+                "settings": {"sim_duration": 30, "carla": {"seed": 7}},
+            },
+        },
+    )
+    assert response.status_code == 201
+
+    data = scenario_client.get("/api/v1/scenarios/sc-s").json()
+
+    assert data["settings"]["sim_duration"] == 30
+    assert data["settings"]["carla"]["seed"] == 7
+    assert data["scenario_text"]["scenario_text"] == [CAR_GROUP]
+
+
+def test_save_without_settings_keeps_the_stored_settings(scenario_client, db_session):
+    add_scenario(
+        db_session,
+        scenario_text=json.dumps(
+            {"scenario_text": [], "settings": {"sim_duration": 30}}
+        ),
+    )
+
+    response = scenario_client.patch(
+        "/api/v1/scenarios/sc-1",
+        json={"scenario_id": "sc-1", "scenario": {"scenario_text": [CAR_GROUP]}},
+    )
+
+    assert response.status_code == 200
+    assert _stored_blob(db_session, "sc-1")["settings"]["sim_duration"] == 30
+
+
+def test_unknown_settings_are_dropped_with_a_warning(scenario_client, db_session):
+    response = scenario_client.post(
+        "/api/v1/scenarios",
+        json={
+            "name_of_scenario": "S",
+            "scenario_id": "sc-w",
+            "scenario": {"scenario_text": [], "settings": {"retired_option": 1}},
+        },
+    )
+
+    assert response.status_code == 201
+    assert (
+        response.json()["warning"] == "Ignored unknown fields: settings.retired_option"
+    )
+    assert "retired_option" not in _stored_blob(db_session, "sc-w")["settings"]
+
+
+def test_invalid_editor_format_is_rejected_with_its_location(scenario_client):
+    response = scenario_client.post(
+        "/api/v1/scenarios",
+        json={
+            "name_of_scenario": "S",
+            "scenario": {
+                "format_version": 2,
+                "scenario_text": [
+                    {
+                        "vehicle": "car",
+                        "path": [{"x": 1, "y": 2, "z": 0, "color": "red"}],
+                    }
+                ],
+            },
+        },
+    )
+
+    assert response.status_code == 422
+    (error,) = response.json()["detail"]
+    assert error["loc"] == [
+        "body",
+        "scenario",
+        "scenario_text",
+        0,
+        "car",
+        "path",
+        0,
+        "color",
+    ]
+
+
+def test_default_settings_endpoint(scenario_client):
+    defaults = scenario_client.get("/api/v1/simulation-settings/defaults").json()
+
+    assert defaults["carla"]["map"] == "Town03"
+    assert defaults["opencda"]["max_speed"] == 45
+
+
+def test_update_reports_dropped_fields_and_rejects_invalid_content(
+    scenario_client, db_session
+):
+    add_scenario(db_session)
+    url = "/api/v1/scenarios/sc-1"
+
+    dropped = scenario_client.patch(
+        url,
+        json={"scenario_id": "sc-1", "scenario": {"settings": {"stale": 1}}},
+    )
+    invalid = scenario_client.patch(
+        url,
+        json={"scenario_id": "sc-1", "scenario": {"settings": {"sim_duration": "x"}}},
+    )
+
+    assert dropped.json()["warning"] == "Ignored unknown fields: settings.stale"
+    assert invalid.status_code == 422
+    assert invalid.json()["detail"][0]["loc"] == [
+        "body",
+        "scenario",
+        "settings",
+        "sim_duration",
+    ]
+
+
+def test_map_change_drops_the_stored_map_offsets(scenario_client, db_session):
+    add_scenario(
+        db_session,
+        map="Town01",
+        scenario_text=json.dumps(
+            {"scenario_text": [], "map_offsets": {"x": 10, "y": 20}}
+        ),
+    )
+
+    response = scenario_client.patch(
+        "/api/v1/scenarios/sc-1",
+        json={
+            "scenario_id": "sc-1",
+            "map": "Town05",
+            "scenario": {"scenario_text": [CAR_GROUP]},
+        },
+    )
+
+    assert response.status_code == 200
+    assert "map_offsets" not in _stored_blob(db_session, "sc-1")
+
+
+def test_group_with_an_unhashable_vehicle_is_a_validation_error(scenario_client):
+    response = scenario_client.post(
+        "/api/v1/scenarios",
+        json={"name_of_scenario": "S", "scenario": [{"vehicle": ["car"], "path": []}]},
+    )
+
+    assert response.status_code == 422
+
+
+def test_concurrent_save_of_the_same_revision_is_a_conflict(
+    scenario_client, db_session
+):
+    from sqlalchemy import text
+
+    add_scenario(db_session)
+    db_session.scalar(select(Scenario).where(Scenario.scenario_id == "sc-1"))
+    # Another session saves after this request read revision 1.
+    db_session.execute(
+        text("UPDATE scenarios SET revision = 2 WHERE scenario_id = 'sc-1'")
+    )
+    db_session.commit()
+
+    response = scenario_client.patch(
+        "/api/v1/scenarios/sc-1",
+        json={"scenario_id": "sc-1", "expected_revision": 1, "scenario_name": "Mine"},
+    )
+
+    assert response.status_code == 409
