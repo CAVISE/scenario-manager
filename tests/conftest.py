@@ -390,3 +390,16 @@ def saved_scenario(db_session):
         return row
 
     return save
+
+
+@pytest.fixture
+def run_output(monkeypatch, tmp_path):
+    """Send run metadata and uploaded maps to a temporary directory."""
+    from types import SimpleNamespace
+
+    from app.routers import simulation
+
+    settings = SimpleNamespace(eval_dir=tmp_path, xodr_dir=tmp_path / "xodrs")
+    monkeypatch.setattr(simulation, "get_settings", lambda: settings)
+    monkeypatch.setattr("app.run_results.get_settings", lambda: settings)
+    return tmp_path

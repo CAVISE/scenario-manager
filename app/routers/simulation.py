@@ -2,13 +2,14 @@ import json
 import threading
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import (
     APIRouter,
     Depends,
     HTTPException,
     Request,
+    Response,
     WebSocket,
 )
 from pydantic import ValidationError
@@ -33,13 +34,24 @@ from app.services.simulation.results import (
     result_directory,
     result_file_path,
 )
+from app.services.scenario_documents import (
+    RevisionMismatchError,
+    ScenarioNotFoundError,
+)
+from app.services.scenario_run_planner import (
+    RunPlan,
+    RunPlanError,
+    ScenarioRunPlanner,
+)
 from app.services.simulation.validation import preflight_entity_issues
 from app.services.simulation.worker import launch_worker, stop_worker
 from app.routers.simulation_results import add_result_routes
+from app.dependencies import get_scenario_run_planner
 from app.schemas import (
     ResultRun,
     RunDetailResponse,
     ScenarioValidationIssue,
+    SavedScenarioRunRequest,
     ScenarioValidationResponse,
     SimulationRunResponse,
     SimulationStatusResponse,
@@ -53,6 +65,7 @@ router = APIRouter(
     dependencies=[Depends(require_roles("admin", "operator", "viewer"))],
 )
 log = get_logger(__name__)
+RunPlanner = Annotated[ScenarioRunPlanner, Depends(get_scenario_run_planner)]
 
 _sim_lock = threading.Lock()
 simulation_state: dict = {
@@ -256,7 +269,10 @@ def _broadcast_state() -> None:
 
 
 def _start_simulation(
-    body: StartSimulationRequest, *, allow_queue: bool = False
+    body: StartSimulationRequest,
+    *,
+    allow_queue: bool = False,
+    scenario_revision: int | None = None,
 ) -> StartSimulationResponse:
     settings = get_settings()
 
@@ -297,6 +313,7 @@ def _start_simulation(
                 "map": map_name,
                 "scenario_id": body.scenario_id,
                 "scenario_name": body.scenario_name,
+                "scenario_revision": scenario_revision,
                 "max_ticks": body.max_ticks,
                 "tick": 0,
             },
@@ -384,21 +401,16 @@ async def create_run(request: Request, body: StartSimulationRequest):
 @limiter.limit("30/minute")
 async def validate_scenario(request: Request, body: dict[str, Any]):
     """Validate a run payload without reserving CARLA or creating a run."""
+    return _validation_response(body)
+
+
+def _validation_response(body: dict[str, Any]) -> ScenarioValidationResponse:
     try:
         StartSimulationRequest.model_validate(body)
     except ValidationError as error:
-        detailed_issues = preflight_entity_issues(body)
         return ScenarioValidationResponse(
             valid=False,
-            issues=[
-                ScenarioValidationIssue(
-                    code=item["type"],
-                    message=item["msg"],
-                    path=list(item["loc"]),
-                )
-                for item in error.errors()
-            ]
-            + detailed_issues,
+            issues=_schema_issues(error) + preflight_entity_issues(body),
         )
     return ScenarioValidationResponse(
         valid=True,
@@ -408,6 +420,94 @@ async def validate_scenario(request: Request, body: dict[str, Any]):
             if issue.severity == "warning"
         ],
     )
+
+
+def _schema_issues(error: ValidationError) -> list[ScenarioValidationIssue]:
+    return [
+        ScenarioValidationIssue(
+            code=item["type"], message=item["msg"], path=list(item["loc"])
+        )
+        for item in error.errors()
+    ]
+
+
+@router.post(
+    "/v1/scenarios/{scenario_id}/runs",
+    response_model=StartSimulationResponse,
+    status_code=202,
+    dependencies=[Depends(require_roles("admin", "operator"))],
+)
+@limiter.limit("5/minute")
+def run_saved_scenario(
+    request: Request,
+    response: Response,
+    scenario_id: str,
+    body: SavedScenarioRunRequest,
+    planner: RunPlanner,
+):
+    """Queue a run of the given saved revision; the backend builds its configs."""
+    try:
+        plan = _planned_run(planner, scenario_id, body)
+    except RunPlanError as exc:
+        raise _issues_error([_plan_issue(exc)]) from exc
+    payload = plan.as_request()
+    checked = _validation_response(payload)
+    if not checked.valid:
+        raise _issues_error(checked.issues)
+    started = _start_simulation(
+        StartSimulationRequest.model_validate(payload),
+        allow_queue=True,
+        scenario_revision=plan.scenario_revision,
+    )
+    response.headers["Location"] = f"/api/v1/runs/{started.run_id}"
+    return started
+
+
+@router.post(
+    "/v1/scenarios/{scenario_id}/validate",
+    response_model=ScenarioValidationResponse,
+    dependencies=[Depends(require_roles("admin", "operator"))],
+)
+@limiter.limit("30/minute")
+def validate_saved_scenario(
+    request: Request,
+    scenario_id: str,
+    body: SavedScenarioRunRequest,
+    planner: RunPlanner,
+):
+    """Check that the given saved revision can run, without creating a run."""
+    try:
+        plan = _planned_run(planner, scenario_id, body)
+    except RunPlanError as exc:
+        return ScenarioValidationResponse(valid=False, issues=[_plan_issue(exc)])
+    return _validation_response(plan.as_request())
+
+
+def _planned_run(
+    planner: ScenarioRunPlanner, scenario_id: str, body: SavedScenarioRunRequest
+) -> RunPlan:
+    try:
+        plan = planner.plan(
+            scenario_id,
+            body.revision,
+            max_ticks=body.max_ticks,
+            carla_opendrive=body.xodr,
+        )
+    except ScenarioNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except RevisionMismatchError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return plan
+
+
+def _plan_issue(exc: RunPlanError) -> ScenarioValidationIssue:
+    return ScenarioValidationIssue(code=exc.code, message=str(exc))
+
+
+def _issues_error(issues: list[ScenarioValidationIssue]) -> HTTPException:
+    errors = [issue for issue in issues if issue.severity == "error"]
+    detail = {"issues": [issue.model_dump() for issue in errors or issues]}
+    return HTTPException(status_code=422, detail=detail)
 
 
 @router.get("/status", response_model=SimulationStatusResponse)
