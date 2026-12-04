@@ -1,0 +1,347 @@
+{
+  "format_version": 2,
+  "settings": {
+    "sim_duration": 12.5,
+    "omnet": {
+      "tx_power": 17.5,
+      "bitrate": 12,
+      "beaconing_interval": 250,
+      "max_interf_dist": 1234.5,
+      "protocol": "C-V2X"
+    },
+    "artery": {
+      "middleware_update_interval": 50,
+      "datetime": "2025-01-02 03:04:05",
+      "sumo_config": "run/my.sumocfg",
+      "sumo_step_length": 0.05,
+      "sumo_seed": 7,
+      "cam_interval_min": 200,
+      "cam_interval_max": 900,
+      "denm_enabled": false,
+      "cp_service_enabled": true,
+      "rsu_cam_enabled": false,
+      "rsu_denm_enabled": true
+    },
+    "sionna": {
+      "carrier_frequency": 28000000000,
+      "max_depth": 3,
+      "num_samples": 5000,
+      "los": false,
+      "reflection": true,
+      "diffraction": false,
+      "scattering": true
+    },
+    "carla": {
+      "map": "osm-area.viewer",
+      "weather_preset": "WetSunset",
+      "synchronous_mode": false,
+      "fixed_delta_seconds": 0.025,
+      "client_port": 2005,
+      "seed": 0,
+      "traffic_manager_port": 8005,
+      "num_vehicles": 3,
+      "num_pedestrians": 0,
+      "sensors": {
+        "camera": false,
+        "lidar": true,
+        "radar": true,
+        "gnss": false,
+        "imu": true
+      },
+      "lidar_channels": 64,
+      "lidar_range": 120.5,
+      "camera_fov": 100
+    },
+    "capi": {
+      "address": "tcp://0.0.0.0:9999",
+      "client_id": 2,
+      "traci_hostname": "localhost",
+      "traci_port": 3001,
+      "network": "cavise.World",
+      "cmdenv_express_mode": true,
+      "cmdenv_output_file": "log.txt",
+      "scalar_recording": true,
+      "vector_recording": true,
+      "capi_log_level": "warn",
+      "middleware_update_interval": 0.05,
+      "datetime": "2020-01-01 00:00:00",
+      "carrier_frequency": "5.89 GHz",
+      "tx_power": "100 mW",
+      "channel_number": 178,
+      "ca_service_enabled": false,
+      "ca_service_port": 3002,
+      "cosim_service_enabled": true,
+      "cosim_service_port": 3003,
+      "cosim_filter_pattern": "cav-.*",
+      "extra_configs": [
+        {
+          "name": "gemv2",
+          "path_loss_type": "Gemv2",
+          "small_scale_variations": false,
+          "visualization": true
+        },
+        {
+          "name": "freespace",
+          "path_loss_type": "FreeSpace",
+          "small_scale_variations": true,
+          "visualization": false
+        }
+      ]
+    },
+    "mpc": {
+      "NX": 5,
+      "NU": 3,
+      "T": 6,
+      "T_aug": 40,
+      "dist_stop": 2.25,
+      "speed_stop": 0.125,
+      "time_max": 600,
+      "iter_max": 8,
+      "target_speed": 12.5,
+      "n_ind": 4,
+      "dt": 0.05,
+      "d_dist": 0.5,
+      "du_res": 0.1,
+      "Qf": [
+        1,
+        2.5,
+        0,
+        30
+      ],
+      "R": [
+        0.5,
+        6
+      ],
+      "Rd": [
+        0.25,
+        7
+      ],
+      "RF": 4.1,
+      "RB": 1.2,
+      "W": 2,
+      "wd_ratio": 0.65,
+      "WB": 2.9,
+      "TR": 0.5,
+      "TW": 0.8,
+      "steer_deg": 45,
+      "steer_change_deg": 25.5,
+      "speed_max_kph": 80,
+      "speed_min_kph": -10,
+      "acceleration_max": 2.5
+    }
+  },
+  "scenario_text": [
+    {
+      "vehicle": "car",
+      "path": [
+        {
+          "id": "c0",
+          "x": 1.25,
+          "y": -2.5,
+          "z": 0.3,
+          "color": "f0",
+          "model": "",
+          "scale": 1,
+          "rotation": 1.5707963267948966,
+          "speed": 0,
+          "sumo_edges": "e1 e2",
+          "sumo_depart": 1,
+          "sumo_vtype": "vType_0",
+          "sumo_stop": {
+            "lane": "e2_0",
+            "startPos": 1,
+            "endPos": 5.5,
+            "duration": 10
+          },
+          "points": [
+            {
+              "x": 5.125,
+              "y": 6,
+              "z": 0
+            }
+          ]
+        },
+        {
+          "id": "c1",
+          "x": 10,
+          "y": 20,
+          "z": 0,
+          "color": "ff00ff",
+          "model": "vehicle.audi.a2",
+          "scale": 1,
+          "rotation": 0,
+          "speed": 0,
+          "sumo_depart_lane": "best",
+          "sumo_depart_pos": 3,
+          "points": [
+            {
+              "x": 30,
+              "y": 20,
+              "z": 0
+            }
+          ]
+        },
+        {
+          "id": "c2",
+          "x": -3.125,
+          "y": 7.775,
+          "z": 0.005,
+          "color": "ABCDEF",
+          "model": "vehicle.mini.cooper_s",
+          "scale": 1,
+          "rotation": -0.5,
+          "speed": 30,
+          "points": [
+            {
+              "x": 1,
+              "y": 2,
+              "z": 0
+            },
+            {
+              "x": -4.005,
+              "y": 8.125,
+              "z": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "vehicle": "RSU",
+      "path": [
+        {
+          "id": "r0",
+          "name": "RSU A",
+          "x": 1.25,
+          "y": 2.75,
+          "z": 3,
+          "tx_power": 23,
+          "frequency": 5900000000,
+          "range": 300,
+          "protocol": "ITS-G5",
+          "network_protocol": "GeoNetworking",
+          "antenna_type": "isotropic",
+          "antenna_height": 5,
+          "antenna_gain": 0,
+          "polarization": "vertical",
+          "mimo_rows": 1,
+          "mimo_columns": 1,
+          "element_spacing": 0.5,
+          "azimuth": 45,
+          "tilt": 0,
+          "cam_interval": 100,
+          "beacon_interval": 100,
+          "scenario": ""
+        },
+        {
+          "id": "r1",
+          "name": "",
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "tx_power": 20,
+          "frequency": 5900000000,
+          "range": 500,
+          "protocol": "C-V2X"
+        },
+        {
+          "id": "r2",
+          "name": "Junction-2: east",
+          "x": -12.345,
+          "y": 1000.05,
+          "z": 0.05,
+          "tx_power": 30.5,
+          "frequency": 5890000000,
+          "range": 750,
+          "protocol": "DSRC",
+          "network_protocol": "BTP",
+          "antenna_type": "dipole",
+          "antenna_height": 12.5,
+          "antenna_gain": 3,
+          "polarization": "horizontal",
+          "mimo_rows": 2,
+          "mimo_columns": 4,
+          "element_spacing": 0.75,
+          "azimuth": -30.25,
+          "tilt": 15,
+          "cam_interval": 250,
+          "beacon_interval": 500,
+          "scenario": ""
+        }
+      ]
+    },
+    {
+      "vehicle": "pedestrian",
+      "path": [
+        {
+          "id": "d0",
+          "x": 1.05,
+          "y": 2,
+          "z": 0,
+          "speed": 1.2,
+          "cross_factor": 0.5,
+          "is_invincible": false,
+          "tx_power": 10,
+          "frequency": 5900000000,
+          "protocol": "DSRC",
+          "beacon_interval": 1000
+        },
+        {
+          "id": "d1",
+          "x": -3.25,
+          "y": 0.45,
+          "z": 1.15,
+          "speed": 1.5,
+          "cross_factor": 0.1,
+          "is_invincible": true,
+          "tx_power": 12.5,
+          "frequency": 5800000000,
+          "protocol": "C-V2X",
+          "beacon_interval": 250
+        }
+      ]
+    },
+    {
+      "vehicle": "building",
+      "path": [
+        {
+          "id": "b0",
+          "name": "",
+          "x": 0.0078125,
+          "y": 1,
+          "z": 0,
+          "width": 20,
+          "depth": 10,
+          "height": 15,
+          "scale": 1,
+          "rotation": 0,
+          "material": "glass"
+        },
+        {
+          "id": "b1",
+          "name": "Tower",
+          "x": 5,
+          "y": 5,
+          "z": 0,
+          "height": 30,
+          "scale": 1,
+          "rotation": 0,
+          "material": "concrete"
+        },
+        {
+          "id": "b2",
+          "name": "",
+          "x": -1.005,
+          "y": 2.675,
+          "z": 0.125,
+          "width": 8.5,
+          "depth": 4,
+          "height": 12.25,
+          "scale": 1,
+          "rotation": 0,
+          "material": "brick"
+        }
+      ]
+    }
+  ]
+}

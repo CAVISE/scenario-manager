@@ -1,0 +1,38 @@
+world:
+  town: Town03
+  weather: ClearNoon
+  sync_mode: true
+  fixed_delta_seconds: 0.05
+  client_port: 2000
+  seed: 42
+  simulation_time: 100
+
+traffic_manager:
+  port: 8001
+  num_vehicles: 50
+  num_pedestrians: 20
+
+scenario:
+sensor:
+  camera:
+    - name: front_camera
+      fov: 90
+      image_size_x: 1280
+      image_size_y: 720
+      spawn_point: [1.5, 0.0, 2.4, 0.0, 0.0, 0.0]
+
+  lidar:
+    - name: lidar
+      channels: 32
+      range: 50
+      points_per_second: 100000
+      rotation_frequency: 20
+      spawn_point: [0.0, 0.0, 2.5, 0.0, 0.0, 0.0]
+
+  gnss:
+    - name: gnss
+      spawn_point: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+
+  imu:
+    - name: imu
+      spawn_point: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]

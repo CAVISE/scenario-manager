@@ -1,8 +1,11 @@
 import json
 
+import pytest
+
 from sqlalchemy import func, select
 
 from app.models import Scenario
+from app.scenario_format.settings import SimulationSettings
 from app.scenario_validation import extract_scenario_groups
 
 
@@ -482,3 +485,152 @@ def test_delete_scenario_404_when_missing(scenario_client):
     response = scenario_client.delete("/api/v1/scenarios/missing")
     assert response.status_code == 404
     assert response.json()["detail"] == "Scenario not found"
+
+
+CAR_GROUP = {"vehicle": "car", "path": [{"x": 1, "y": 2, "z": 0}]}
+
+
+def _stored_blob(db_session, scenario_id: str) -> dict:
+    db_session.expire_all()
+    text = db_session.scalar(
+        select(Scenario.scenario_text).where(Scenario.scenario_id == scenario_id)
+    )
+    return json.loads(text)
+
+
+def test_get_scenario_returns_the_content_in_the_current_format(
+    scenario_client, db_session
+):
+    stored = {"scenario_text": [CAR_GROUP]}
+    add_scenario(db_session, scenario_text=json.dumps(stored))
+
+    data = scenario_client.get("/api/v1/scenarios/sc-1").json()
+
+    assert data["scenario_text"] == stored
+    content = data["content"]
+    assert content["format_version"] == 2
+    (car,) = content["scenario_text"][0]["path"]
+    assert "opencda_id" not in car and "map_offsets" not in content
+    assert content["settings"] == SimulationSettings().model_dump(
+        mode="json", exclude_none=True
+    )
+
+
+def test_format_1_save_onto_a_format_2_scenario_is_a_conflict(
+    scenario_client, db_session
+):
+    add_scenario(
+        db_session, scenario_text=json.dumps({"format_version": 2, "scenario_text": []})
+    )
+
+    response = scenario_client.patch(
+        "/api/v1/scenarios/sc-1",
+        json={"scenario_id": "sc-1", "scenario": {"scenario_text": [CAR_GROUP]}},
+    )
+
+    assert response.status_code == 409
+    assert "newer editor" in response.json()["detail"]
+
+
+def test_format_2_save_is_checked_and_keeps_the_stored_settings(
+    scenario_client, db_session
+):
+    add_scenario(
+        db_session,
+        scenario_text=json.dumps(
+            {"format_version": 2, "settings": {"sim_duration": 30}}
+        ),
+    )
+    red_car = {"vehicle": "car", "path": [{"x": 1, "y": 2, "z": 0, "color": "red"}]}
+
+    def save(*groups):
+        scenario = {"format_version": 2, "scenario_text": list(groups)}
+        return scenario_client.patch(
+            "/api/v1/scenarios/sc-1", json={"scenario_id": "sc-1", "scenario": scenario}
+        )
+
+    invalid = save(red_car)
+    saved = save(CAR_GROUP)
+
+    assert invalid.status_code == 422
+    assert invalid.json()["detail"][0]["loc"][:2] == ["body", "scenario"]
+    assert saved.status_code == 200
+    stored = _stored_blob(db_session, "sc-1")
+    assert stored["format_version"] == 2
+    assert stored["scenario_text"][0]["path"][0]["x"] == 1
+    assert stored["settings"]["sim_duration"] == 30
+
+
+def test_map_change_drops_the_stored_map_offsets(scenario_client, db_session):
+    add_scenario(
+        db_session,
+        map="Town01",
+        scenario_text=json.dumps(
+            {"format_version": 2, "map_offsets": {"x": 10, "y": 20}}
+        ),
+    )
+
+    response = scenario_client.patch(
+        "/api/v1/scenarios/sc-1",
+        json={
+            "scenario_id": "sc-1",
+            "map": "Town05",
+            "scenario": {"format_version": 2, "scenario_text": [CAR_GROUP]},
+        },
+    )
+
+    assert response.status_code == 200
+    assert "map_offsets" not in _stored_blob(db_session, "sc-1")
+
+
+def test_group_with_an_unhashable_vehicle_is_a_validation_error(scenario_client):
+    response = scenario_client.post(
+        "/api/v1/scenarios",
+        json={"name_of_scenario": "S", "scenario": [{"vehicle": ["car"], "path": []}]},
+    )
+
+    assert response.status_code == 422
+
+
+def test_concurrent_save_of_the_same_revision_is_a_conflict(
+    scenario_client, db_session
+):
+    from sqlalchemy import text
+
+    add_scenario(db_session)
+    db_session.scalar(select(Scenario).where(Scenario.scenario_id == "sc-1"))
+    # Another session saves after this request read revision 1.
+    db_session.execute(
+        text("UPDATE scenarios SET revision = 2 WHERE scenario_id = 'sc-1'")
+    )
+    db_session.commit()
+
+    response = scenario_client.patch(
+        "/api/v1/scenarios/sc-1",
+        json={"scenario_id": "sc-1", "expected_revision": 1, "scenario_name": "Mine"},
+    )
+
+    assert response.status_code == 409
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    [
+        '{"format_version": 2, "scenario_text": [{"vehicle": "car",'
+        ' "path": [{"x": 1e999, "y": 0, "z": 0}]}]}',
+        '{"format_version": 2, "scenario_text": [], "settings": {"sim_duration": NaN}}',
+        '{"scenario_text": [{"vehicle": "car", "path": [{"x": 1e999, "y": 0, "z": 0}]}]}',
+    ],
+    ids=["format-2-coordinate", "setting", "format-1-coordinate"],
+)
+def test_non_finite_numbers_are_a_validation_error(scenario_client, scenario):
+    body = f'{{"name_of_scenario": "S", "scenario": {scenario}}}'
+
+    response = scenario_client.post(
+        "/api/v1/scenarios",
+        content=body,
+        headers={"content-type": "application/json"},
+    )
+
+    assert response.status_code == 422
+    assert all("input" not in error for error in response.json()["detail"])

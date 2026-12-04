@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<routes>
+  <vType id="vType_0" minGap="2" tau="0.4" vClass="passenger" carFollowModel="IDMM" speedFactor="normc(1.00,0.00)"/>
+  <vehicle id="sumo1" maxSpeed="16.665" depart="0.05" departLane="best" departPos="3" arrivalLane="1" arrivalPos="9.99" departSpeed="0.00">
+    <route edges="a b"/>
+  </vehicle>
+  <vehicle id="sumo0" type="vType_0" maxSpeed="16.665" depart="1" departSpeed="0.00">
+    <route edges="e1 e2"/>
+    <stop lane="e2_0" startPos="1" endPos="5.5" duration="10"/>
+  </vehicle>
+</routes>

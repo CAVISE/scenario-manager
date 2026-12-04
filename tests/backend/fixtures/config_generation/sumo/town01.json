@@ -1,0 +1,41 @@
+{
+  "format_version": 2,
+  "settings": {
+    "carla": {"map": "Town01"},
+    "sumo": {"scenario_name": "town01_demo", "full_output": true},
+    "artery": {"sumo_step_length": 0.05}
+  },
+  "map_offsets": {"x": 212.0030762188958, "y": -123.08861225209964},
+  "scenario_text": [
+    {
+      "vehicle": "car",
+      "path": [
+        {"id": "cav1", "x": -118.9, "y": -107.47, "z": 0, "points": [{"x": -88.59, "y": 67.63, "z": 0}]},
+        {"id": "cav2", "x": -212.91, "y": 118.92, "z": 0, "points": [{"x": -125.35, "y": -142.57, "z": 0}]},
+        {"id": "cav3", "x": 13.93, "y": 64.31, "z": 0, "points": [{"x": -115.93, "y": -40.82, "z": 0}]},
+        {"id": "cav4", "x": 2.41, "y": -3.5, "z": 0, "points": [{"x": -125.44, "y": -59.85, "z": 0}]},
+        {"id": "tour", "x": 2.41, "y": -3.5, "z": 0, "sumo_depart": 0.5,
+         "points": [{"x": -115.93, "y": -40.82, "z": 0}, {"x": -88.59, "y": 67.63, "z": 0}, {"x": 13.93, "y": 64.31, "z": 0}]},
+        {"id": "manual", "x": 2.41, "y": -3.5, "z": 0, "opencda_name": "Manual car", "sumo_edges": "4 -23",
+         "sumo_vtype": "vType_0", "sumo_max_speed": 13.5, "points": [{"x": -125.44, "y": -59.85, "z": 0}]},
+        {"id": "spaced", "x": 2.41, "y": -3.5, "z": 0, "sumo_edges": " 4  -23 ", "sumo_depart": 0,
+         "points": [{"x": -125.44, "y": -59.85, "z": 0}]},
+        {"id": "stopper", "x": -118.9, "y": -107.47, "z": 0, "sumo_edges": "24 23", "sumo_depart": 2,
+         "sumo_depart_lane": "best", "sumo_depart_pos": 12.5,
+         "sumo_stop": {"lane": "23_2", "startPos": 5, "endPos": 15.25, "duration": 20}},
+        {"id": "reversed", "x": -62.06, "y": -8.42, "z": 0, "sumo_edges": "4", "sumo_depart": 0.05,
+         "points": [{"x": 37.94, "y": -8.42, "z": 0}]},
+        {"id": "laned", "x": -118.9, "y": -107.47, "z": 0, "opencda_name": "Bus 7", "sumo_edges": "24 23",
+         "sumo_depart": 1, "sumo_depart_lane": "2", "sumo_depart_pos": 3.25},
+        {"id": "offroad", "x": 60, "y": 40, "z": 0, "sumo_depart": 3, "points": [{"x": -88.59, "y": 67.63, "z": 0}]}
+      ]
+    },
+    {
+      "vehicle": "building",
+      "path": [
+        {"id": "b0", "x": 10.123456789, "y": -20.5, "z": 0, "width": 15.5, "depth": 30, "name": "Library"},
+        {"id": "b1", "x": -100, "y": 50.0078125, "z": 0}
+      ]
+    }
+  ]
+}

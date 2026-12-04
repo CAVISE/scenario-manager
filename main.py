@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -18,8 +18,15 @@ from app.database import (
 )
 from app.log_config import get_logger
 from app.rate_limit import limiter
-from app.routers import auth_router, scenarios_router, simulation_router
+from app.routers import (
+    auth_router,
+    scenario_configs_router,
+    scenarios_router,
+    simulation_router,
+    sumo_networks_router,
+)
 from app.routers.simulation import cleanup_old_results
+from app.services.scenario_documents import RevisionMismatchError, ScenarioNotFoundError
 
 log = get_logger(__name__)
 
@@ -64,7 +71,24 @@ def create_app() -> FastAPI:
                 content={"detail": "Invalid authentication request"},
             )
 
-        return await request_validation_exception_handler(request, exc)
+        # The rejected input is left out: it can be megabytes of OpenDRIVE or a
+        # number JSON cannot hold (1e999), which would turn the 422 into a 500.
+        errors = [
+            {key: value for key, value in error.items() if key != "input"}
+            for error in exc.errors()
+        ]
+        return JSONResponse(
+            status_code=422, content={"detail": jsonable_encoder(errors)}
+        )
+
+    # Raised wherever a saved scenario revision is read.
+    @app.exception_handler(ScenarioNotFoundError)
+    async def scenario_not_found(request: Request, exc: ScenarioNotFoundError):
+        return JSONResponse(status_code=404, content={"detail": str(exc)})
+
+    @app.exception_handler(RevisionMismatchError)
+    async def revision_mismatch(request: Request, exc: RevisionMismatchError):
+        return JSONResponse(status_code=409, content={"detail": str(exc)})
 
     app.state.limiter = limiter
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
@@ -75,11 +99,15 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        # Config downloads name the file and report skipped generators here.
+        expose_headers=["Content-Disposition", "X-Skipped-Generators"],
     )
 
     app.include_router(auth_router, prefix="/api")
     app.include_router(simulation_router, prefix="/api", tags=["simulation"])
     app.include_router(scenarios_router, prefix="/api", tags=["scenarios"])
+    app.include_router(scenario_configs_router, prefix="/api")
+    app.include_router(sumo_networks_router, prefix="/api")
 
     @app.get("/health")
     async def health():
