@@ -20,7 +20,7 @@ class IScenarioRepository(ABC):
     @abstractmethod
     def list_versions(
         self, scenario_id: str, offset: int, limit: int
-    ) -> tuple[Sequence[Mapping[str, Any]], int, int | None] | None:
+    ) -> tuple[Sequence[Mapping[str, Any]], int, int | None, int | None] | None:
         pass
 
     @abstractmethod
@@ -55,7 +55,11 @@ class IScenarioRepository(ABC):
 
     @abstractmethod
     def get_version(
-        self, scenario_id: int, number: int | None = None
+        self,
+        scenario_id: int,
+        number: int | None = None,
+        *,
+        version_id: int | None = None,
     ) -> ScenarioVersion | None:
         pass
 
@@ -70,6 +74,7 @@ class IScenarioRepository(ABC):
         version: ScenarioVersion,
         *,
         source_version_id: int | None = None,
+        advance_default: bool = False,
     ) -> int:
         pass
 

@@ -33,9 +33,16 @@ def test_alembic_upgrade_creates_scenarios_table(tmp_path):
         "created_at",
         "updated_at",
         "owner_id",
+        "default_version_id",
         "is_archived",
     }
     assert scenario_columns["owner_id"]["nullable"] is False
+    assert any(
+        key["constrained_columns"] == ["id", "default_version_id"]
+        and key["referred_table"] == "scenario_versions"
+        and key["referred_columns"] == ["scenario_id", "id"]
+        for key in inspector.get_foreign_keys("scenarios")
+    )
     assert any(
         key["constrained_columns"] == ["owner_id"]
         and key["referred_table"] == "users"
@@ -105,7 +112,8 @@ def test_migration_preserves_and_reports_legacy_content(
         versions = connection.execute(
             text(
                 """
-                SELECT s.id, s.scenario_id, s.owner_id, v.author_id,
+                SELECT s.id, s.scenario_id, s.owner_id, s.default_version_id,
+                    v.id AS version_id, v.author_id,
                     v.iid, v.content, v.legacy_scenario_text
                 FROM scenarios s JOIN scenario_versions v ON v.scenario_id = s.id
                 ORDER BY s.id
@@ -117,6 +125,7 @@ def test_migration_preserves_and_reports_legacy_content(
         ).one()
     engine.dispose()
     assert all(row.owner_id == owner.id and row.author_id is None for row in versions)
+    assert all(row.default_version_id == row.version_id for row in versions)
     if bootstrap_admin is None:
         assert owner.login == DEVELOPMENT_USER_LOGIN and not owner.is_active
     else:

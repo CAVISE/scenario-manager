@@ -286,6 +286,9 @@ def upgrade() -> None:
     with op.batch_alter_table("scenarios") as batch_op:
         batch_op.add_column(sa.Column("owner_id", sa.Integer(), nullable=True))
         batch_op.add_column(
+            sa.Column("default_version_id", sa.Integer(), nullable=True)
+        )
+        batch_op.add_column(
             sa.Column(
                 "is_archived",
                 sa.Boolean(),
@@ -302,7 +305,28 @@ def upgrade() -> None:
     _assign_legacy_owners()
     _copy_existing_scenarios(versions)
 
+    scenarios = sa.table(
+        "scenarios",
+        sa.column("id", sa.Integer),
+        sa.column("default_version_id", sa.Integer),
+    )
+    default_version = (
+        sa.select(versions.c.id)
+        .where(versions.c.scenario_id == scenarios.c.id)
+        .order_by(versions.c.iid.desc())
+        .limit(1)
+        .scalar_subquery()
+    )
+    op.get_bind().execute(scenarios.update().values(default_version_id=default_version))
+
     with op.batch_alter_table("scenarios") as batch_op:
+        batch_op.create_foreign_key(
+            "fk_scenarios_default_version",
+            "scenario_versions",
+            ["id", "default_version_id"],
+            ["scenario_id", "id"],
+            use_alter=True,
+        )
         batch_op.alter_column("owner_id", existing_type=sa.Integer(), nullable=False)
         batch_op.drop_column("revision")
         batch_op.drop_column("scenario_text")

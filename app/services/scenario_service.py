@@ -105,13 +105,14 @@ class ScenarioService:
         page = self.repository.list_versions(scenario_id, offset, limit)
         if page is None:
             raise ScenarioNotFoundError("Scenario not found")
-        rows, total, latest_revision = page
+        rows, total, latest_revision, default_version_id = page
         return ScenarioVersionPage(
             items=[ScenarioVersionSummary(**row) for row in rows],
             total=total,
             offset=offset,
             limit=limit,
             latest_revision=latest_revision,
+            default_version_id=default_version_id,
         )
 
     def get_version(self, scenario_id: str, number: int) -> ScenarioVersionDetail:
@@ -196,17 +197,20 @@ class ScenarioService:
                 "Scenario was changed in another session; reload before saving"
             )
 
-        source = previous
-        if (
-            body.source_version_number is not None
-            and body.source_version_number != previous.iid
-        ):
-            restored = self.repository.get_version(
+        if body.source_version_number is not None:
+            source = self.repository.get_version(
                 scenario.id, body.source_version_number
             )
-            if restored is None:
+            if source is None:
                 raise ScenarioNotFoundError("Scenario version not found")
-            source = restored
+        else:
+            if scenario.default_version_id is None:
+                raise MissingScenarioHistoryError("Scenario default version is missing")
+            source = self.repository.get_version(
+                scenario.id, version_id=scenario.default_version_id
+            )
+            if source is None:
+                raise MissingScenarioHistoryError("Scenario default version is missing")
 
         incoming_groups = extract_scenario_groups(body.scenario)
         incoming_is_empty = not incoming_groups or all(
@@ -252,7 +256,7 @@ class ScenarioService:
         version = ScenarioVersion(
             scenario_id=scenario.id,
             iid=iid,
-            previous_version_id=previous.id,
+            previous_version_id=source.id,
             author_id=user_id,
             content=content,
             map=body.map if body.map is not None else source.map,
@@ -267,6 +271,7 @@ class ScenarioService:
             scenario,
             version,
             source_version_id=source.id if body.scenario is None else None,
+            advance_default=source.id == scenario.default_version_id,
         )
         return version_id, iid
 

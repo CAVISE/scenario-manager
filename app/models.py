@@ -39,13 +39,23 @@ class User(Base):
 class Scenario(Base):
     __tablename__ = "scenarios"
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["id", "default_version_id"],
+            ["scenario_versions.scenario_id", "scenario_versions.id"],
+            name="fk_scenarios_default_version",
+            use_alter=True,
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     scenario_id: Mapped[str | None] = mapped_column(String, unique=True)
     name_of_scenario: Mapped[str] = mapped_column(String, nullable=False)
     owner_id: Mapped[int] = mapped_column(
         ForeignKey("users.id", name="fk_scenarios_owner"),
         nullable=False,
     )
+    default_version_id: Mapped[int | None] = mapped_column(nullable=True)
     is_archived: Mapped[bool] = mapped_column(
         default=False,
         server_default=false(),

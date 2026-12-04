@@ -5,6 +5,8 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import func, select
 
+from app.auth import create_access_token
+from app.config import get_settings
 from app.models import Scenario, ScenarioVersion, User
 from app.repositories.development_user import (
     DEVELOPMENT_USER_LOGIN,
@@ -45,6 +47,8 @@ def add_scenario(db_session, **overrides) -> Scenario:
 
     version.scenario_id = scenario.id
     db_session.add(version)
+    db_session.flush()
+    scenario.default_version_id = version.id
     db_session.commit()
     return scenario
 
@@ -66,24 +70,25 @@ def test_list_scenarios_empty(scenario_client):
     assert response.json()["total"] == 0
 
 
-def test_scenario_reads_use_latest_version(scenario_client, db_session):
+def test_scenario_reads_use_default_version(scenario_client, db_session):
     scenario = add_scenario(db_session, map="Town03")
     first_version_id = db_session.execute(
         select(ScenarioVersion.id).where(ScenarioVersion.scenario_id == scenario.id)
     ).scalar_one()
     content = {"scenario_text": []}
     file_content = "<OpenDRIVE><road name='latest'/></OpenDRIVE>"
-    db_session.add(
-        ScenarioVersion(
-            scenario_id=scenario.id,
-            iid=2,
-            previous_version_id=first_version_id,
-            content=content,
-            preview="latest-preview",
-            map="Town05",
-            file_=file_content,
-        )
+    default_version = ScenarioVersion(
+        scenario_id=scenario.id,
+        iid=2,
+        previous_version_id=first_version_id,
+        content=content,
+        preview="latest-preview",
+        map="Town05",
+        file_=file_content,
     )
+    db_session.add(default_version)
+    db_session.flush()
+    scenario.default_version_id = default_version.id
     db_session.commit()
     add_scenario(db_session, scenario_id="sc-2", revision=3, preview="other-preview")
 
@@ -96,6 +101,7 @@ def test_scenario_reads_use_latest_version(scenario_client, db_session):
     assert data["annotation"] == "note"
     assert data["scenario_text"] == content
     assert data["revision"] == 2
+    assert data["default_version_id"] == default_version.id
     assert data["preview"] == "latest-preview"
     assert data["map"] == "Town05"
     assert data["file_"] == file_content
@@ -187,6 +193,12 @@ def test_create_scenario_success(scenario_client, db_session):
     assert response.status_code == 201
     assert response.json()["status"] == "success"
     assert response.json()["revision"] == 1
+    scenario = db_session.scalar(
+        select(Scenario).where(Scenario.scenario_id == "sc-new")
+    )
+    assert scenario.default_version_id is not None
+    version = db_session.get(ScenarioVersion, scenario.default_version_id)
+    assert version.scenario_id == scenario.id and version.iid == 1
     assert (
         db_session.scalar(
             select(Scenario.name_of_scenario).where(Scenario.scenario_id == "sc-new")
@@ -397,6 +409,164 @@ def test_update_scenario_rejects_stale_revision(scenario_client, db_session):
     assert "changed in another session" in response.json()["detail"]
 
 
+def test_two_editors_save_children_of_the_same_version(
+    scenario_client, db_session, monkeypatch
+):
+    scenario = add_scenario(
+        db_session, revision=3, scenario_text='{"scenario_text":[]}'
+    )
+    owner_id = scenario.owner_id
+    parent = scenario_client.get("/api/v1/scenarios/sc-1/versions/3").json()
+    add_scenario(db_session, scenario_id="other", revision=8)
+    users = [
+        User(login=login, password_hash="unused", role="operator")
+        for login in ("editor_one", "editor_two")
+    ]
+    db_session.add_all(users)
+    db_session.commit()
+    monkeypatch.setenv("APP_ENVIRONMENT", "development")
+    monkeypatch.setenv("AUTH_JWT_SECRET", "a" * 32)
+    get_settings.cache_clear()
+    url = "/api/v1/scenarios/sc-1"
+    requests = [
+        (
+            {
+                "scenario_id": "sc-1",
+                "source_version_number": 3,
+                "scenario": {
+                    "scenario_text": [
+                        {"vehicle": "car", "path": [{"x": i, "y": 0, "z": 0}]}
+                    ]
+                },
+                "preview": f"editor-{i}",
+            },
+            {
+                "Authorization": f"Bearer {create_access_token(user)}",
+                "Idempotency-Key": str(uuid4()),
+            },
+        )
+        for i, user in enumerate(users, start=1)
+    ]
+    try:
+        saved = [
+            scenario_client.patch(url, json=body, headers=headers)
+            for body, headers in requests
+        ]
+        assert [response.status_code for response in saved] == [200, 200]
+        assert [response.json()["revision"] for response in saved] == [4, 5]
+        assert saved[0].json()["version_id"] != saved[1].json()["version_id"]
+        for number, user, (body, headers), response in zip(
+            (4, 5), users, requests, saved, strict=True
+        ):
+            version = scenario_client.get(
+                f"{url}/versions/{number}", headers=headers
+            ).json()
+            assert version["previous_version_id"] == parent["id"]
+            assert version["author_id"] == user.id
+            assert version["content"] == body["scenario"]
+            assert version["preview"] == body["preview"]
+            replay = scenario_client.patch(url, json=body, headers=headers)
+            assert replay.json() == response.json()
+        graph = scenario_client.get(f"{url}/versions", headers=requests[0][1]).json()
+        assert graph["total"] == 3
+        assert [item["number"] for item in graph["items"]] == [5, 4, 3]
+        assert graph["default_version_id"] == saved[0].json()["version_id"]
+        default = scenario_client.get(url, headers=requests[0][1]).json()
+        assert default["revision"] == 4
+        assert default["scenario_text"] == requests[0][0]["scenario"]
+        assert default["preview"] == requests[0][0]["preview"]
+        assert (
+            scenario_client.get(f"{url}/versions/3", headers=requests[0][1]).json()[
+                "content"
+            ]
+            == parent["content"]
+        )
+        assert db_session.get(Scenario, scenario.id).owner_id == owner_id
+
+        branch_child = scenario_client.patch(
+            url,
+            json={"scenario_id": "sc-1", "source_version_number": 5},
+            headers=requests[1][1] | {"Idempotency-Key": str(uuid4())},
+        )
+        assert branch_child.status_code == 200
+        assert branch_child.json()["revision"] == 6
+        branch_version = scenario_client.get(
+            f"{url}/versions/6", headers=requests[1][1]
+        ).json()
+        assert branch_version["previous_version_id"] == saved[1].json()["version_id"]
+        assert branch_version["content"] == requests[1][0]["scenario"]
+        assert branch_version["default_version_id"] == saved[0].json()["version_id"]
+        assert scenario_client.get(url, headers=requests[1][1]).json()["revision"] == 4
+        library = scenario_client.get(
+            "/api/v1/scenarios", headers=requests[1][1]
+        ).json()
+        assert (
+            next(
+                item["preview"]
+                for item in library["items"]
+                if item["scenario_id"] == "sc-1"
+            )
+            == requests[0][0]["preview"]
+        )
+
+        child = scenario_client.patch(
+            url,
+            json={"scenario_id": "sc-1", "source_version_number": 4},
+            headers=requests[0][1] | {"Idempotency-Key": str(uuid4())},
+        )
+        assert child.status_code == 200
+        assert child.json()["revision"] == 7
+        child_version = scenario_client.get(
+            f"{url}/versions/7", headers=requests[0][1]
+        ).json()
+        assert child_version["previous_version_id"] == saved[0].json()["version_id"]
+        assert child_version["content"] == requests[0][0]["scenario"]
+        assert child_version["preview"] == requests[0][0]["preview"]
+        assert child_version["default_version_id"] == child.json()["version_id"]
+        assert (
+            scenario_client.patch(
+                url, json=requests[0][0], headers=requests[0][1]
+            ).json()
+            == saved[0].json()
+        )
+        assert scenario_client.get(url, headers=requests[0][1]).json()["revision"] == 7
+    finally:
+        get_settings.cache_clear()
+
+
+def test_save_without_source_continues_default_even_if_another_branch_is_newer(
+    scenario_client, db_session
+):
+    add_scenario(db_session, scenario_text='{"scenario_text":[]}')
+    url = "/api/v1/scenarios/sc-1"
+    first = scenario_client.patch(
+        url,
+        json={"scenario_id": "sc-1", "source_version_number": 1, "preview": "default"},
+    )
+    assert first.status_code == 200
+    branch = scenario_client.patch(
+        url,
+        json={"scenario_id": "sc-1", "source_version_number": 1, "preview": "branch"},
+    )
+    assert branch.status_code == 200
+    invalid = scenario_client.patch(
+        url, json={"scenario_id": "sc-1", "source_version_number": 100}
+    )
+    assert invalid.status_code == 404
+    assert scenario_client.get(url).json()["revision"] == 2
+    assert scenario_client.get(f"{url}/versions").json()["total"] == 3
+
+    saved = scenario_client.patch(
+        url, json={"scenario_id": "sc-1", "annotation": "note"}
+    )
+    assert saved.status_code == 200
+    assert saved.json()["revision"] == 4
+    version = scenario_client.get(f"{url}/versions/4").json()
+    assert version["previous_version_id"] == first.json()["version_id"]
+    assert version["preview"] == "default"
+    assert version["default_version_id"] == saved.json()["version_id"]
+
+
 def test_restore_scenario_appends_copy_of_selected_version(scenario_client, db_session):
     content = {"scenario_text": []}
     scenario = add_scenario(
@@ -417,6 +587,8 @@ def test_restore_scenario_appends_copy_of_selected_version(scenario_client, db_s
         preview="new-preview",
     )
     db_session.add(head)
+    db_session.flush()
+    scenario.default_version_id = head.id
     db_session.commit()
 
     url = "/api/v1/scenarios/sc-1"
@@ -434,7 +606,7 @@ def test_restore_scenario_appends_copy_of_selected_version(scenario_client, db_s
     original = scenario_client.get(f"{url}/versions/3").json()
     restored = scenario_client.get(f"{url}/versions/9").json()
     assert restored["id"] == response.json()["version_id"]
-    assert restored["previous_version_id"] == head.id
+    assert restored["previous_version_id"] == original["id"]
     assert original["content"] == restored["content"] == content
     assert original["map"] == restored["map"] == "Town03"
     assert original["file_"] == restored["file_"] == "<OpenDRIVE></OpenDRIVE>"
@@ -442,7 +614,7 @@ def test_restore_scenario_appends_copy_of_selected_version(scenario_client, db_s
     assert scenario_client.get(f"{url}/versions/8").json()["preview"] == "new-preview"
 
 
-def test_restore_scenario_validates_source_and_expected_revision(
+def test_restore_scenario_rejects_source_from_another_scenario(
     scenario_client, db_session
 ):
     add_scenario(db_session)
@@ -450,8 +622,7 @@ def test_restore_scenario_validates_source_and_expected_revision(
     url = "/api/v1/scenarios/sc-1"
     restore = {"scenario_id": "sc-1", "source_version_number": 3}
 
-    assert scenario_client.patch(url, json=restore).status_code == 422
-    response = scenario_client.patch(url, json={**restore, "expected_revision": 1})
+    response = scenario_client.patch(url, json=restore)
     assert response.status_code == 404
     assert scenario_client.get(f"{url}/versions").json()["total"] == 1
 
