@@ -1,4 +1,5 @@
 import { useEditorStore } from '@/store';
+import { defaultSimConfig } from '@scenario-export';
 import { DEFAULT_SCENARIO } from '../constants/StartPage.constants';
 import { useCallback } from 'react';
 
@@ -22,7 +23,13 @@ export const useStoreReset = () => {
     store.removeAllRSUs();
     store.selectObjects([]);
     store.updateScenario(DEFAULT_SCENARIO);
-    store.updateSimConfigCarla({ weather_preset: 'ClearNoon' });
+    // Settings belong to a scenario; a new one starts from the defaults.
+    useEditorStore.setState({
+      simConfig: {
+        ...defaultSimConfig,
+        carla: { ...defaultSimConfig.carla, map: store.simConfig.carla.map },
+      },
+    });
     store.markScenarioClean?.();
   }, []);
 };

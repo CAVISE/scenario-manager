@@ -1,26 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import {
-  scenarioGroupsFromPayload,
   toUpdateScenarioBody,
   toUploadScenarioBody,
   normalizeLoadedScenario,
 } from '../scenarioRequest';
 import { ScenarioPayload, ScenarioApiDetail } from '../types/IScenarioTypes';
+import {
+  sampleScene,
+  scenarioContent as content,
+} from './scenarioContentFixture';
 
 describe('toUploadScenarioBody', () => {
-  it('wraps scenario groups for upload', () => {
+  it('sends the scenario content as it is', () => {
+    const scenario = content();
     const payload: ScenarioPayload = {
       scenario_id: 'sc-1',
       name_of_scenario: 'My scenario',
       description: 'note',
       preview: null,
       file_: null,
-      scenario: [
-        {
-          vehicle: 'car',
-          path: [{ x: 0, y: 0, z: 0 }],
-        },
-      ],
+      scenario,
     };
 
     expect(toUploadScenarioBody(payload)).toEqual({
@@ -29,9 +28,7 @@ describe('toUploadScenarioBody', () => {
       description: 'note',
       preview: undefined,
       file_: undefined,
-      scenario: {
-        scenario_text: [{ vehicle: 'car', path: [{ x: 0, y: 0, z: 0 }] }],
-      },
+      scenario,
     });
   });
 
@@ -42,7 +39,7 @@ describe('toUploadScenarioBody', () => {
       description: null,
       preview: null,
       file_: null,
-      scenario: [],
+      scenario: content(),
     };
     expect(() => toUploadScenarioBody(payload)).toThrow(/name/i);
   });
@@ -54,7 +51,7 @@ describe('toUploadScenarioBody', () => {
       description: null,
       preview: null,
       file_: null,
-      scenario: [],
+      scenario: content(),
     };
 
     const body = toUploadScenarioBody(payload, 'explicit-id');
@@ -67,7 +64,7 @@ describe('toUploadScenarioBody', () => {
       scenario_id: 'sc-1',
       name_of_scenario: 'Scenario',
       file_: null,
-      scenario: [],
+      scenario: content(),
       map: 'Town05',
     });
 
@@ -81,7 +78,7 @@ describe('toUploadScenarioBody', () => {
       description: null,
       preview: null,
       file_: null,
-      scenario: [],
+      scenario: content(),
     };
 
     const body = toUploadScenarioBody(payload);
@@ -96,20 +93,12 @@ describe('toUploadScenarioBody', () => {
       description: null,
       preview: null,
       file_: null,
-      scenario: [],
+      scenario: content(),
     };
 
     const body = toUploadScenarioBody(payload);
 
     expect(body.scenario_id).toBeUndefined();
-  });
-
-  it('reads groups from stored json shape', () => {
-    const groups = scenarioGroupsFromPayload({
-      scenario_text: [{ vehicle: 'RSU', path: [{ x: 1, y: 2, z: 3 }] }],
-    });
-    expect(groups).toHaveLength(1);
-    expect(groups[0]?.vehicle).toBe('RSU');
   });
 });
 
@@ -120,7 +109,7 @@ describe('toUpdateScenarioBody', () => {
       toUpdateScenarioBody({
         scenario_id: 'sc-1',
         file_: file,
-        scenario: [],
+        scenario: content(),
       })
     ).toEqual({
       scenario_id: 'sc-1',
@@ -128,7 +117,7 @@ describe('toUpdateScenarioBody', () => {
       annotation: undefined,
       preview: undefined,
       file_: file,
-      scenario: { scenario_text: [] },
+      scenario: content(),
       map: undefined,
       explicit_clear: false,
     });
@@ -136,7 +125,11 @@ describe('toUpdateScenarioBody', () => {
 
   it('throws with the validation message when scenario_id is empty', () => {
     expect(() =>
-      toUpdateScenarioBody({ scenario_id: '', file_: null, scenario: [] })
+      toUpdateScenarioBody({
+        scenario_id: '',
+        file_: null,
+        scenario: content(),
+      })
     ).toThrow('Scenario ID is required.');
   });
 
@@ -169,100 +162,22 @@ describe('toUpdateScenarioBody', () => {
   });
 });
 
-describe('scenarioGroupsFromPayload', () => {
-  it('returns an empty array for undefined input', () => {
-    expect(scenarioGroupsFromPayload(undefined)).toEqual([]);
-  });
-
-  it('returns the array as-is when scenario is already an array', () => {
-    const groups = [{ vehicle: 'car' as const, path: [{ x: 0, y: 0, z: 0 }] }];
-
-    expect(scenarioGroupsFromPayload(groups)).toBe(groups);
-  });
-
-  it('returns an empty array for an object that has no scenario_text key', () => {
-    expect(scenarioGroupsFromPayload({} as never)).toEqual([]);
-  });
-
-  it('returns an empty array when scenario_text is present but not an array', () => {
-    expect(
-      scenarioGroupsFromPayload({ scenario_text: 'not an array' } as never)
-    ).toEqual([]);
-  });
-});
-
 describe('normalizeLoadedScenario', () => {
   const baseRow: ScenarioApiDetail = {
     id: 1,
     revision: 1,
     scenario_id: 'sc-1',
     name_of_scenario: 'My Scenario',
+    content: content(),
   };
 
-  it('reads groups when scenario_text is a flat array', () => {
-    const result = normalizeLoadedScenario({
-      ...baseRow,
-      scenario_text: [{ vehicle: 'car', path: [{ x: 0, y: 0, z: 0 }] }],
-    });
+  it('reads the scenario content the backend returns', () => {
+    const scenario = content(sampleScene());
 
-    expect(result.scenario).toEqual({
-      scenario_text: [{ vehicle: 'car', path: [{ x: 0, y: 0, z: 0 }] }],
-    });
-  });
-
-  it('reads groups when scenario_text is wrapped in a nested { scenario_text: [...] } object (double-nested legacy shape)', () => {
-    const result = normalizeLoadedScenario({
-      ...baseRow,
-      scenario_text: {
-        scenario_text: [{ vehicle: 'RSU', path: [{ x: 1, y: 2, z: 3 }] }],
-      },
-    });
-
-    expect(result.scenario).toEqual({
-      scenario_text: [{ vehicle: 'RSU', path: [{ x: 1, y: 2, z: 3 }] }],
-    });
-  });
-
-  it('sets scenario to undefined when there are no groups (empty array)', () => {
-    const result = normalizeLoadedScenario({
-      ...baseRow,
-      scenario_text: [],
-    });
-
-    expect(result.scenario).toBeUndefined();
-  });
-
-  it('sets scenario to undefined when scenario_text is null', () => {
-    const result = normalizeLoadedScenario({
-      ...baseRow,
-      scenario_text: null,
-    });
-
-    expect(result.scenario).toBeUndefined();
-  });
-
-  it('sets scenario to undefined when scenario_text is missing entirely', () => {
-    const result = normalizeLoadedScenario({ ...baseRow });
-
-    expect(result.scenario).toBeUndefined();
-  });
-
-  it('sets scenario to undefined when scenario_text is an object without a nested scenario_text array', () => {
-    const result = normalizeLoadedScenario({
-      ...baseRow,
-      scenario_text: { some_other_key: 'value' },
-    });
-
-    expect(result.scenario).toBeUndefined();
-  });
-
-  it('sets scenario to undefined when the nested scenario_text is present but not an array', () => {
-    const result = normalizeLoadedScenario({
-      ...baseRow,
-      scenario_text: { scenario_text: 'not an array' },
-    });
-
-    expect(result.scenario).toBeUndefined();
+    expect(normalizeLoadedScenario(baseRow).content).toEqual(content());
+    expect(
+      normalizeLoadedScenario({ ...baseRow, content: scenario }).content
+    ).toBe(scenario);
   });
 
   it('passes through id, name, description, preview, and file_ with null fallbacks', () => {
@@ -271,6 +186,7 @@ describe('normalizeLoadedScenario', () => {
       revision: 1,
       scenario_id: 'sc-1',
       name_of_scenario: 'My Scenario',
+      content: content(),
       annotation: undefined,
       preview: undefined,
       file_: undefined,
