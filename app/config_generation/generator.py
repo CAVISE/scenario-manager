@@ -43,8 +43,8 @@ class ConfigGenerator(ABC):
     needs_map_offsets: ClassVar[bool] = False
     """Whether generate() may need map offsets computed from the saved OpenDRIVE
     (up to 32 MB) when the scenario was saved without them."""
-    needs_sumo_network: ClassVar[bool] = False
-    """Whether generate() reads document.sumo_network (filled in only on request)."""
+    needs_opendrive: ClassVar[bool] = False
+    """Whether generate() reads document.opendrive (filled in only on request)."""
 
     def generate_file(self, document: ScenarioDocument, key: str) -> GeneratedFile:
         """One of the files; override when it is cheaper than all of them."""

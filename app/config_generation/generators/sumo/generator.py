@@ -1,12 +1,14 @@
 """SUMO config, routes, polygons and network, ported from the editor's
 exporters/ui/sumo.ts and sumoNetwork.ts.
 
-Routes come from the scenario's SUMO network exactly as the editor builds
-them. Deliberate differences: file names come from settings.sumo.scenario_name
-(sanitized), attribute values are escaped, a DOCTYPE in the network is
-refused, and map offsets are required only when a vehicle or building needs
-them.
+The network is converted from the scenario's saved OpenDRIVE map by
+netconvert; routes come from it exactly as the editor built them. Deliberate
+differences: file names come from settings.sumo.scenario_name (sanitized),
+attribute values are escaped, a DOCTYPE in the network is refused, and map
+offsets are required only when a vehicle or building needs them.
 """
+
+from collections.abc import Callable
 
 from app.config_generation.document import ScenarioDocument
 from app.config_generation.generator import (
@@ -18,7 +20,6 @@ from app.config_generation.generator import (
 from app.config_generation.generators.sumo.errors import (
     MAP_OFFSETS_MISSING,
     NETWORK_MISSING,
-    NETWORK_NOT_FOUND,
 )
 from app.config_generation.generators.sumo.files import (
     artifact_base_name,
@@ -28,12 +29,14 @@ from app.config_generation.generators.sumo.files import (
     sumo_net_filename,
 )
 from app.config_generation.generators.sumo.geometry import Point
+from app.config_generation.generators.sumo.netconvert import network_from_opendrive
 from app.config_generation.generators.sumo.network import (
     SumoNetwork,
     coordinate_offsets,
     parse_network,
 )
 from app.config_generation.generators.sumo.routing import build_sumo_routes
+from app.maps.catalog import has_own_carla_opendrive
 
 XML = "application/xml"
 
@@ -48,7 +51,13 @@ class SumoGenerator(ConfigGenerator):
         ConfigFileSpec("network", "Network"),
     )
     needs_map_offsets = True
-    needs_sumo_network = True
+    needs_opendrive = True
+
+    def __init__(
+        self, network_of_map: Callable[[str], str] = network_from_opendrive
+    ) -> None:
+        """`network_of_map` turns an OpenDRIVE text into a .net.xml text."""
+        self._network_of_map = network_of_map
 
     def generate(self, document: ScenarioDocument) -> list[GeneratedFile]:
         return [self.generate_file(document, spec.key) for spec in self.files]
@@ -61,7 +70,7 @@ class SumoGenerator(ConfigGenerator):
         if key == "config":
             config = render_sumocfg(document.settings, net_file, base)
             return GeneratedFile("config", f"{base}.sumocfg", config, XML)
-        net_xml = _network_text(document, net_file)
+        net_xml = self._network_text(document)
         if key == "network":
             return GeneratedFile("network", net_file, net_xml, XML)
         network = parse_network(net_xml)
@@ -71,21 +80,20 @@ class SumoGenerator(ConfigGenerator):
         polygons = _polygons(document, network)
         return GeneratedFile("polygons", f"{base}.poly.xml", polygons, XML)
 
-
-def _network_text(document: ScenarioDocument, net_file: str) -> str:
-    if document.sumo_network is not None:
-        return document.sumo_network
-    uploaded = document.settings.sumo.network
-    if uploaded is not None:
-        raise GenerationError(
-            f"Uploaded SUMO network {uploaded.file_name} is not on the server;"
-            " load it again in SUMO settings",
-            code=NETWORK_NOT_FOUND,
-        )
-    raise GenerationError(
-        f"SUMO network {net_file} is unavailable; load it in SUMO settings",
-        code=NETWORK_MISSING,
-    )
+    def _network_text(self, document: ScenarioDocument) -> str:
+        if has_own_carla_opendrive(document.map):
+            raise GenerationError(
+                f"CARLA loads {document.map} from its own OpenDRIVE file, which the"
+                " backend does not have, so the SUMO network cannot be built",
+                code=NETWORK_MISSING,
+            )
+        if not document.opendrive:
+            raise GenerationError(
+                "The scenario has no saved OpenDRIVE map to build the SUMO network"
+                " from; open it in the editor and save it",
+                code=NETWORK_MISSING,
+            )
+        return self._network_of_map(document.opendrive)
 
 
 def _map_offsets(document: ScenarioDocument) -> Point:

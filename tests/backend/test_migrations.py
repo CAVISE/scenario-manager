@@ -28,11 +28,6 @@ def test_alembic_upgrade_creates_scenarios_table(tmp_path):
         "updated_at",
     }
     assert "users" in inspector.get_table_names()
-    assert {column["name"] for column in inspector.get_columns("sumo_networks")} == {
-        "sha256",
-        "content",
-        "created_at",
-    }
     engine.dispose()
 
 

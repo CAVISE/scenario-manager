@@ -2,7 +2,8 @@
 
 Goldens: fixtures/config_generation/golden (the editor's generators on the
 inputs in README.golden.ts.txt) and fixtures/config_generation/sumo (the
-editor's code on town01.json with the bundled Town01 network).
+editor's code on town01.json with the Town01 network). The network itself
+comes from netconvert (test_sumo_netconvert.py); here it is given.
 """
 
 import json
@@ -31,14 +32,8 @@ from app.scenario_format.settings import SimulationSettings
 FIXTURES = Path(__file__).parent / "fixtures" / "config_generation"
 GOLDEN = FIXTURES / "golden"
 SUMO = FIXTURES / "sumo"
-TOWN01 = (
-    Path(__file__).parents[2]
-    / "app"
-    / "config_generation"
-    / "data"
-    / "sumo_networks"
-    / "Town01.net.xml"
-)
+TOWN01 = SUMO / "Town01.net.xml"
+MAP = "<OpenDRIVE/>"
 DEFAULTS = SimulationSettings()
 NET_XML = """<?xml version="1.0" encoding="UTF-8"?>
 <net>
@@ -62,24 +57,30 @@ def _anchor(edge: str, index: int, pos: float) -> RouteAnchor:
 
 
 def _document(**fields) -> ScenarioDocument:
-    return ScenarioDocument(sumo_network=NET_XML, **fields)
+    return ScenarioDocument(**{"opendrive": MAP, **fields})
 
 
-def _files(document: ScenarioDocument) -> dict[str, tuple[str, str]]:
-    return {f.key: (f.name, f.content) for f in SumoGenerator().generate(document)}
+def _generator(network: str = NET_XML) -> SumoGenerator:
+    return SumoGenerator(lambda opendrive: network)
+
+
+def _files(
+    document: ScenarioDocument, network: str = NET_XML
+) -> dict[str, tuple[str, str]]:
+    return {f.key: (f.name, f.content) for f in _generator(network).generate(document)}
 
 
 def _town01_document() -> ScenarioDocument:
     blob = json.loads((SUMO / "town01.json").read_text())
     document = ScenarioDocument.from_content(read_scenario_content(blob))
-    return document.model_copy(update={"sumo_network": TOWN01.read_text()})
+    return document.model_copy(update={"opendrive": MAP})
 
 
 # Goldens -------------------------------------------------------------------
 
 
 def test_town01_files_match_the_editor():
-    files = _files(_town01_document())
+    files = _files(_town01_document(), TOWN01.read_text())
 
     assert files == {
         "config": ("town01_demo.sumocfg", (SUMO / "town01.sumocfg").read_text()),
@@ -251,7 +252,7 @@ def test_drops_generated_anchors_when_manual_edges_are_spaced_differently():
 
 
 def test_declares_its_files_in_order():
-    generator = SumoGenerator()
+    generator = _generator()
 
     files = generator.generate(_document())
 
@@ -307,21 +308,39 @@ def test_escapes_attribute_values_the_editor_wrote_raw():
     assert 'id="A &quot;&amp;&quot; B"' in polygon
 
 
-def test_requires_the_sumo_network():
-    document = ScenarioDocument()
+def test_network_is_converted_from_the_saved_map():
+    converted = []
+    generator = SumoGenerator(lambda opendrive: converted.append(opendrive) or NET_XML)
 
+    network = generator.generate_file(_document(opendrive="<OpenDRIVE>1"), "network")
+
+    assert converted == ["<OpenDRIVE>1"]
+    assert network.content == NET_XML
+
+
+def test_requires_the_saved_map():
     with pytest.raises(GenerationError) as error:
-        SumoGenerator().generate(document)
+        _generator().generate(ScenarioDocument())
 
     assert error.value.code == "sumo.network_missing"
-    assert "SUMO network Town03.net.xml is unavailable" in str(error.value)
+    assert "no saved OpenDRIVE map" in str(error.value)
+
+
+def test_maps_with_their_own_carla_opendrive_have_no_network():
+    settings = _settings(carla={"map": "strogino-smoke-certified.viewer"})
+
+    with pytest.raises(GenerationError) as error:
+        _generator().generate(_document(settings=settings))
+
+    assert error.value.code == "sumo.network_missing"
+    assert "its own OpenDRIVE file" in str(error.value)
 
 
 def test_reports_an_invalid_network():
     network = "not valid xml"
 
     with pytest.raises(GenerationError) as error:
-        SumoGenerator().generate(ScenarioDocument(sumo_network=network))
+        _generator(network).generate(_document())
 
     assert (str(error.value), error.value.code) == (
         "SUMO network contains invalid XML",
@@ -338,7 +357,7 @@ def test_reports_an_invalid_network():
 )
 def test_requires_map_offsets_to_place_vehicles_and_buildings(scene):
     with pytest.raises(GenerationError) as error:
-        SumoGenerator().generate(_document(**scene))
+        _generator().generate(_document(**scene))
 
     assert error.value.code == "sumo.map_offsets_missing"
 

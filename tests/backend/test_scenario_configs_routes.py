@@ -1,11 +1,14 @@
 import io
 import zipfile
+from pathlib import Path
 
 import yaml
 
 
 CAR_GROUP = {"vehicle": "car", "path": [{"x": 1, "y": 2, "z": 0}]}
 OPENCDA = "/api/v1/scenarios/sc-1/configs/opencda/config"
+SUMO = "/api/v1/scenarios/sc-1/configs/sumo"
+STRAIGHT_ROAD = Path(__file__).parent / "fixtures/config_generation/sumo/straight.xodr"
 
 
 def test_catalog_lists_generators_and_their_files(scenario_client):
@@ -80,3 +83,56 @@ def test_numbers_out_of_range_are_reported_not_crashed(scenario_client, saved_sc
     assert response.status_code == 422
     (issue,) = response.json()["detail"]["issues"]
     assert issue["code"] == "generation.number_out_of_range"
+
+
+def test_sumo_network_is_built_from_the_saved_map(scenario_client, saved_scenario):
+    saved_scenario(map_name="Town01", opendrive=STRAIGHT_ROAD.read_text())
+
+    response = scenario_client.get(f"{SUMO}/network")
+
+    assert response.status_code == 200
+    assert 'filename="Town01.net.xml"' in response.headers["content-disposition"]
+    assert '<edge id="-1" from="1.begin" to="1.end"' in response.text
+
+
+def test_archive_holds_the_sumo_files_of_a_saved_map(scenario_client, saved_scenario):
+    saved_scenario(map_name="Town01", opendrive=STRAIGHT_ROAD.read_text())
+
+    response = scenario_client.get("/api/v1/scenarios/sc-1/configs.zip")
+
+    assert "x-skipped-generators" not in response.headers
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        assert "sumo/Town01.net.xml" in archive.namelist()
+
+
+def test_maps_with_their_own_carla_opendrive_get_no_sumo_network(
+    scenario_client, saved_scenario
+):
+    saved_scenario(
+        map_name="strogino-smoke-certified.viewer",
+        opendrive=STRAIGHT_ROAD.read_text(),
+    )
+
+    response = scenario_client.get(f"{SUMO}/routes")
+
+    assert response.status_code == 422
+    (issue,) = response.json()["detail"]["issues"]
+    assert issue["code"] == "sumo.network_missing"
+
+
+def test_archive_without_a_saved_map_leaves_out_sumo(scenario_client, saved_scenario):
+    saved_scenario()
+
+    response = scenario_client.get("/api/v1/scenarios/sc-1/configs.zip")
+
+    assert response.status_code == 200
+    assert response.headers["x-skipped-generators"] == "sumo"
+
+
+def test_sumo_config_needs_no_network(scenario_client, saved_scenario):
+    saved_scenario()
+
+    response = scenario_client.get(f"{SUMO}/config")
+
+    assert response.status_code == 200
+    assert './Town05.net.xml"' in response.text

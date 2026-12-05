@@ -11,9 +11,7 @@ from app.config_generation.generator import (
     GeneratedFile,
     GenerationError,
 )
-from app.config_generation.sumo_networks import built_in_sumo_network
 from app.repositories.scenario_reader_interface import IScenarioReader
-from app.repositories.sumo_network_repository_interface import ISumoNetworkRepository
 from app.services.scenario_documents import editor_map_offsets_of, load_scenario
 
 
@@ -51,11 +49,9 @@ class ScenarioConfigService:
         self,
         reader: IScenarioReader,
         generators: Mapping[str, ConfigGenerator],
-        sumo_networks: ISumoNetworkRepository,
     ):
         self._reader = reader
         self._generators = generators
-        self._sumo_networks = sumo_networks
 
     def file(
         self,
@@ -112,22 +108,21 @@ class ScenarioConfigService:
         revision: int | None,
     ) -> tuple[ScenarioDocument, int]:
         """The saved revision with the inputs these generators ask for."""
-        offsets = any(generator.needs_map_offsets for generator in generators)
+        needs_offsets = any(generator.needs_map_offsets for generator in generators)
+        needs_map = any(generator.needs_opendrive for generator in generators)
         loaded = load_scenario(
-            self._reader, scenario_id, revision, with_opendrive=offsets
+            self._reader,
+            scenario_id,
+            revision,
+            with_opendrive=needs_offsets or needs_map,
         )
         document = loaded.document
+        opendrive = loaded.stored.opendrive
         updates: dict[str, object] = {}
-        if offsets:
-            opendrive = loaded.stored.opendrive
+        if needs_offsets:
             updates["map_offsets"] = editor_map_offsets_of(document, opendrive)
-        if any(generator.needs_sumo_network for generator in generators):
-            uploaded = document.settings.sumo.network
-            updates["sumo_network"] = (
-                self._sumo_networks.get(uploaded.sha256)
-                if uploaded is not None
-                else built_in_sumo_network(document.map)
-            )
+        if needs_map:
+            updates["opendrive"] = opendrive
         return document.model_copy(update=updates), loaded.stored.revision
 
     def _generator(self, key: str) -> ConfigGenerator:

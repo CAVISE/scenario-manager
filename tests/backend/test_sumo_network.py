@@ -20,7 +20,6 @@ from app.config_generation.generators.sumo.js import (
     js_words,
 )
 from app.config_generation.generators.sumo.network import (
-    has_net_root,
     parse_network,
 )
 from app.config_generation.generators.sumo.routing import (
@@ -29,11 +28,8 @@ from app.config_generation.generators.sumo.routing import (
 )
 from app.scenario_format.entities import Car
 
-ROOT = Path(__file__).parents[2]
 FIXTURES = Path(__file__).parent / "fixtures" / "config_generation" / "sumo"
-TOWN01 = (
-    ROOT / "app" / "config_generation" / "data" / "sumo_networks" / "Town01.net.xml"
-)
+TOWN01 = FIXTURES / "Town01.net.xml"
 TOWN01_OFFSETS = Point(212.0030762188958, -123.08861225209964)
 NO_OFFSETS = Point(0, 0)
 
@@ -449,12 +445,6 @@ def test_net_offset_comes_from_the_first_location_in_any_namespace():
 
 def test_a_parsed_network_is_cached():
     assert parse_network(NET_XML) is parse_network(NET_XML)
-
-
-def test_recognizes_the_root_of_sumo_network_files():
-    assert has_net_root(NET_XML)
-    assert not has_net_root("not xml")
-    assert not has_net_root("<network/>")
 
 
 @pytest.mark.parametrize(

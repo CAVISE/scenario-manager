@@ -4,7 +4,7 @@ from app.scenario_format.entities import Car
 NETWORK_MISSING = "sumo.network_missing"
 NETWORK_INVALID = "sumo.network_invalid"
 MAP_OFFSETS_MISSING = "sumo.map_offsets_missing"
-NETWORK_NOT_FOUND = "sumo.network_not_found"
+NETWORK_BUILD_FAILED = "sumo.network_build_failed"
 VEHICLE_INVALID = "sumo.vehicle_invalid"
 
 

@@ -63,15 +63,3 @@ class SimulationRun(Base):
         onupdate=func.now(),
         nullable=False,
     )
-
-
-class SumoNetwork(Base):
-    """An uploaded SUMO network (.net.xml), stored once per content hash."""
-
-    __tablename__ = "sumo_networks"
-
-    sha256: Mapped[str] = mapped_column(String(64), primary_key=True)
-    content: Mapped[str] = mapped_column(Text, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
-    )

@@ -10,9 +10,6 @@ from app.config_generation.generator import (
     GeneratedFile,
     GenerationError,
 )
-from app.repositories.sumo_network_repository_interface import (
-    ISumoNetworkRepository,
-)
 from app.services.scenario_config_service import (
     ScenarioConfigService,
     UnknownConfigError,
@@ -51,20 +48,6 @@ class FailingGenerator(ConfigGenerator):
         raise GenerationError(f"{self.key} cannot run", code=f"{self.key}.failed")
 
 
-class MemoryNetworks(ISumoNetworkRepository):
-    def __init__(self, **networks: str):
-        self.networks = networks
-
-    def exists(self, sha256):
-        return sha256 in self.networks
-
-    def get(self, sha256):
-        return self.networks.get(sha256)
-
-    def add(self, sha256, content):
-        self.networks.setdefault(sha256, content)
-
-
 class InputsGenerator(ConfigGenerator):
     """Reports the inputs the service filled in."""
 
@@ -72,11 +55,11 @@ class InputsGenerator(ConfigGenerator):
     title = "Inputs"
     files = (ConfigFileSpec("inputs", "Inputs"),)
     needs_map_offsets = True
-    needs_sumo_network = True
+    needs_opendrive = True
 
     def generate(self, document: ScenarioDocument) -> list[GeneratedFile]:
         offsets = document.map_offsets
-        text = f"{offsets and (offsets.x, offsets.y)} {document.sumo_network}"
+        text = f"{offsets and (offsets.x, offsets.y)} {document.opendrive}"
         return [GeneratedFile("inputs", "inputs.txt", text)]
 
 
@@ -89,8 +72,7 @@ def service(fake_scenario_reader):
             blob, revision=3, map_name=map_name, opendrive=opendrive
         )
         chosen = generators or (SummaryGenerator(),)
-        networks = MemoryNetworks(**{"a" * 64: "<net uploaded/>"})
-        return ScenarioConfigService(reader, {g.key: g for g in chosen}, networks)
+        return ScenarioConfigService(reader, {g.key: g for g in chosen})
 
     return build
 
@@ -147,17 +129,8 @@ def test_inputs_a_generator_needs_are_filled_in(service):
     elsewhere = service(InputsGenerator(), map_name="Town05")
 
     town01 = on_town01.file("sc-1", "inputs", "inputs").content
-    assert town01.startswith("(4.0, -2.0) <?xml")
+    assert town01 == f"(4.0, -2.0) {opendrive}"
     assert elsewhere.file("sc-1", "inputs", "inputs").content == "None None"
-
-
-def test_an_uploaded_network_comes_from_the_repository(service):
-    network = {"sha256": "a" * 64, "file_name": "mine.net.xml"}
-    blob = {**BLOB, "settings": {"sumo": {"network": network}}}
-
-    download = service(InputsGenerator(), blob=blob).file("sc-1", "inputs", "inputs")
-
-    assert download.content == "None <net uploaded/>"
 
 
 def test_default_archive_skips_failing_generators_and_says_why(service):

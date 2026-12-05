@@ -24,8 +24,8 @@ class ScenarioDocument(StrictModel):
     buildings: tuple[Building, ...] = ()
     settings: SimulationSettings = Field(default_factory=SimulationSettings)
     map_offsets: EditorMapOffsets | None = None
-    sumo_network: str | None = None
-    """The .net.xml text, when a generator asked for it."""
+    opendrive: str | None = None
+    """The saved OpenDRIVE map (up to 40 MB), when a generator asked for it."""
 
     @property
     def map(self) -> str:

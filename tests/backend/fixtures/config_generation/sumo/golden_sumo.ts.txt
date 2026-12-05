@@ -4,7 +4,7 @@
 // DOMParser comes from the frontend's jsdom (vitest environment):
 //   JSDOM_FROM=<repo>/frontend/package.json node golden_sumo.ts \
 //     <repo>/tests/backend/fixtures/config_generation/sumo \
-//     <repo>/app/config_generation/data/sumo_networks/Town01.net.xml
+//     <repo>/tests/backend/fixtures/config_generation/sumo/Town01.net.xml
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
 

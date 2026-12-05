@@ -375,12 +375,13 @@ def saved_scenario(db_session):
 
     from app.models import Scenario
 
-    def save(*groups, scenario_id="sc-1", map_name="Town05", **blob):
+    def save(*groups, scenario_id="sc-1", map_name="Town05", opendrive=None, **blob):
         row = Scenario(
             scenario_id=scenario_id,
             name_of_scenario="Saved",
             map=map_name,
             scenario_text=json.dumps({"scenario_text": list(groups), **blob}),
+            file_=opendrive,
         )
         db_session.add(row)
         db_session.commit()

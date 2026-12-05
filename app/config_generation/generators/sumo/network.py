@@ -1,7 +1,6 @@
 """The passenger road graph of a SUMO network (parseNetwork in sumoNetwork.ts)."""
 
 import math
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
@@ -9,7 +8,6 @@ from functools import lru_cache
 from app.config_generation.generators.sumo.errors import network_error
 from app.config_generation.generators.sumo.geometry import Point, polyline_length
 from app.config_generation.generators.sumo.js import (
-    WHITESPACE,
     js_split_whitespace,
     js_to_number,
     js_trim,
@@ -23,7 +21,6 @@ from app.config_generation.generators.sumo.net_xml import (
 NON_DRIVING_LANE_TYPES = frozenset(
     {"biking", "border", "bus_stop", "parking", "shoulder", "sidewalk", "walking"}
 )
-_NET_ROOT = re.compile(f"<{WHITESPACE}*net(?:{WHITESPACE}|>)", re.I | re.ASCII)
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,12 +61,6 @@ class SumoNetwork:
     connections: tuple[LaneConnection, ...]
     edge_lengths: Mapping[str, float]  # longest passenger lane, in document order
     successors: Mapping[str, tuple[str, ...]]
-
-
-def has_net_root(text: str) -> bool:
-    """Whether the file starts like a SUMO network (isSumoNetXml without the
-    parse, which parse_network does anyway)."""
-    return bool(_NET_ROOT.search(text))
 
 
 # A parsed 50 MB network takes a few hundred MB; keep only the last two.

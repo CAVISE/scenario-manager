@@ -53,19 +53,10 @@ def _default_vehicle_types() -> list[SumoVehicleType]:
     ]
 
 
-class SumoNetworkRef(StrictModel):
-    """An uploaded SUMO network (.net.xml), stored by content hash."""
-
-    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
-    file_name: SingleLine
-
-
 class SumoSettings(StrictModel):
     scenario_name: SingleLine = "scenario"
     full_output: bool = False
     vtypes: list[SumoVehicleType] = Field(default_factory=_default_vehicle_types)
-    network: SumoNetworkRef | None = None
-    """None: the map's built-in network, if the backend has one."""
 
 
 class SionnaSettings(StrictModel):

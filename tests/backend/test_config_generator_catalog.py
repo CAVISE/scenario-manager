@@ -1,9 +1,12 @@
 """What every registered generator promises the API and the editor."""
 
+from pathlib import Path
+
 import pytest
 
 from app.config_generation.catalog import default_generators
-from app.config_generation.sumo_networks import built_in_sumo_network
+
+STRAIGHT_ROAD = Path(__file__).parent / "fixtures/config_generation/sumo/straight.xodr"
 
 # File names are part of the API: the editor downloads them under these names.
 FILES = {
@@ -35,9 +38,9 @@ def test_catalog_offers_every_ported_generator():
 def test_generator_returns_its_declared_files(key, scenario_document):
     generator = default_generators()[key]
     document = scenario_document(map_name="Town01")
-    if generator.needs_sumo_network:
-        network = built_in_sumo_network("Town01")
-        document = document.model_copy(update={"sumo_network": network})
+    if generator.needs_opendrive:
+        opendrive = STRAIGHT_ROAD.read_text()
+        document = document.model_copy(update={"opendrive": opendrive})
 
     generated = generator.generate(document)
 
