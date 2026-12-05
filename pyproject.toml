@@ -4,6 +4,9 @@ version = "0.1.0"
 requires-python = ">=3.11,<3.13"
 dependencies = [
     "alembic>=1.16",
+    # netconvert builds SUMO networks; pinned because the networks it writes
+    # differ between versions.
+    "eclipse-sumo==1.27.0",
     "fastapi>=0.139.0",
     "omegaconf>=2.3.1",
     "psycopg[binary]>=3.2",

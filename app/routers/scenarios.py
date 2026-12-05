@@ -1,9 +1,11 @@
 import json
 import uuid
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select
+from fastapi.exceptions import RequestValidationError
+from pydantic import ValidationError
+from sqlalchemy import CursorResult, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -11,6 +13,11 @@ from app.database import get_session
 from app.auth import require_roles
 from app.log_config import get_logger
 from app.models import Scenario
+from app.scenario_format.content import (
+    OlderFormatError,
+    prepare_scenario_blob,
+    read_scenario_content,
+)
 from app.scenario_validation import extract_scenario_groups, normalize_optional_str
 from app.schemas import (
     ScenarioDetail,
@@ -29,16 +36,32 @@ log = get_logger(__name__)
 DatabaseSession = Annotated[Session, Depends(get_session)]
 
 
-def _normalize_scenario_blob(scenario) -> dict:
-    if scenario is None:
-        return {}
-    if isinstance(scenario, list):
-        return {"scenario_text": scenario}
-    if isinstance(scenario, dict):
-        if "scenario_text" in scenario:
-            return scenario
-        return {"scenario_text": [scenario]}
-    return {}
+def _prepare_blob(
+    scenario: dict | list | None,
+    previous_text: str | None = None,
+    keep_offsets: bool = True,
+) -> dict[str, Any]:
+    previous = _parse_json(previous_text)
+    if isinstance(previous, dict) and not keep_offsets:
+        previous.pop("map_offsets", None)
+    try:
+        return prepare_scenario_blob(scenario, previous=previous)
+    except OlderFormatError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValidationError as exc:
+        errors = exc.errors(include_url=False, include_context=False)
+        raise RequestValidationError(
+            [{**error, "loc": ("body", "scenario", *error["loc"])} for error in errors]
+        ) from exc
+
+
+def _parse_json(text: str | None) -> Any:
+    if not text:
+        return None
+    try:
+        return json.loads(text)
+    except (TypeError, ValueError):
+        return None
 
 
 def _scenario_text_has_content(scenario_text: str | None) -> bool:
@@ -157,6 +180,7 @@ def _get_scenario_detail(scenario_id: str, session: DatabaseSession) -> Scenario
         annotation=row.annotation,
         file_=row.file_,
         map=row.map,
+        content=read_scenario_content(scenario_text),
     )
 
 
@@ -179,7 +203,7 @@ def _create_scenario(
     row = Scenario(
         scenario_id=scenario_id,
         name_of_scenario=body.name_of_scenario,
-        scenario_text=json.dumps(_normalize_scenario_blob(body.scenario)),
+        scenario_text=json.dumps(_prepare_blob(body.scenario)),
         preview=body.preview,
         annotation=body.description,
         file_=body.file_,
@@ -258,10 +282,15 @@ def _update_scenario(
             ),
         )
 
+    if body.scenario is not None:
+        # Offsets belong to the stored map; a new map or OpenDRIVE drops them.
+        same_map = not map_changed and body.file_ in (None, row.file_)
+        blob = _prepare_blob(
+            body.scenario, previous_text=row.scenario_text, keep_offsets=same_map
+        )
+        row.scenario_text = json.dumps(blob)
     if body.scenario_name is not None:
         row.name_of_scenario = body.scenario_name
-    if body.scenario is not None:
-        row.scenario_text = json.dumps(_normalize_scenario_blob(body.scenario))
     if "preview" in body.model_fields_set:
         row.preview = body.preview
     if body.annotation is not None:
@@ -270,7 +299,20 @@ def _update_scenario(
         row.file_ = body.file_
     if body.map is not None:
         row.map = body.map
-    row.revision += 1
+    # Bump only the revision this request read: a concurrent save that got
+    # there first makes this one a conflict instead of overwriting it.
+    bumped: CursorResult[Any] = session.execute(  # type: ignore[assignment]
+        update(Scenario)
+        .where(Scenario.id == row.id, Scenario.revision == row.revision)
+        .values(revision=Scenario.revision + 1)
+        .execution_options(synchronize_session="fetch")
+    )
+    if bumped.rowcount != 1:
+        session.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Scenario was changed in another session; reload before saving",
+        )
     session.commit()
 
     return ScenarioMutationResponse(

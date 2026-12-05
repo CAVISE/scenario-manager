@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<configuration>
+  <input>
+    <net-file value="./Town01.net.xml"/>
+    <route-files value="./My Run.rou.xml"/>
+    <additional-files value="./My Run.poly.xml"/>
+  </input>
+  <output>
+    <full-output value="sumo_full_output.xml"/>
+  </output>
+  <time>
+    <step-length value="0.1"/>
+  </time>
+  <num-clients value="1"/>
+</configuration>

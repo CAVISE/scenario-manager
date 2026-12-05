@@ -1,0 +1,117 @@
+world:
+  town: osm-area.viewer
+  weather: WetSunset
+  sync_mode: false
+  fixed_delta_seconds: 0.025
+  client_port: 2005
+  seed: 0
+  simulation_time: 12.5
+
+traffic_manager:
+  port: 8005
+  num_vehicles: 3
+  num_pedestrians: 0
+
+scenario:
+  single_cav_list:
+    - id: 0
+      model: vehicle.tesla.model3
+      color: "0x0000f0"
+      spawn_position:
+        - [1.25, -2.50, 0.30, 0.0, 90.0, 0.0]
+      destination:
+        - [5.13, 6.00, 0.00]
+      v2x:
+        communication_range: 1234.5
+
+    - id: 1
+      model: vehicle.audi.a2
+      color: "0xff00ff"
+      spawn_position:
+        - [10.00, 20.00, 0.00, 0.0, 0.0, 0.0]
+      destination:
+        - [30.00, 20.00, 0.00]
+      v2x:
+        communication_range: 1234.5
+
+    - id: 2
+      model: vehicle.mini.cooper_s
+      color: "0xABCDEF"
+      spawn_position:
+        - [-3.13, 7.78, 0.01, 0.0, -28.6, 0.0]
+      destination:
+        - [1.00, 2.00, 0.00]
+        - [-4.00, 8.13, 0.50]
+      v2x:
+        communication_range: 1234.5
+
+  rsu_list:
+    - id: 0
+      name: "RSU A"
+      spawn_position:
+        - [1.25, 2.75, 3.00, 0.0, 45.0, 0.0]
+      v2x:
+        communication_range: 300
+        tx_power: 23
+        frequency: 5900000000
+        protocol: ITS-G5
+        network_protocol: GeoNetworking
+        cam_interval: 100
+      antenna:
+        type: isotropic
+        height: 5
+        gain: 0
+        polarization: vertical
+
+    - id: 1
+      spawn_position:
+        - [0.00, 0.00, 0.00, 0.0, 0.0, 0.0]
+      v2x:
+        communication_range: 500
+        tx_power: 20
+        frequency: 5900000000
+        protocol: C-V2X
+        network_protocol: GeoNetworking
+        cam_interval: 100
+      antenna:
+        type: isotropic
+        height: 5
+        gain: 0
+        polarization: vertical
+
+    - id: 2
+      name: "Junction-2: east"
+      spawn_position:
+        - [-12.35, 1000.05, 0.05, 0.0, -30.3, 0.0]
+      v2x:
+        communication_range: 750
+        tx_power: 30.5
+        frequency: 5890000000
+        protocol: DSRC
+        network_protocol: BTP
+        cam_interval: 250
+      antenna:
+        type: dipole
+        height: 12.5
+        gain: 3
+        polarization: horizontal
+
+sensor:
+  lidar:
+    - name: lidar
+      channels: 64
+      range: 120.5
+      points_per_second: 100000
+      rotation_frequency: 20
+      spawn_point: [0.0, 0.0, 2.5, 0.0, 0.0, 0.0]
+
+  radar:
+    - name: radar
+      horizontal_fov: 30
+      vertical_fov: 10
+      range: 100
+      spawn_point: [2.0, 0.0, 1.0, 0.0, 0.0, 0.0]
+
+  imu:
+    - name: imu
+      spawn_point: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
