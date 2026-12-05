@@ -4,18 +4,25 @@ import { useEditorStore } from '@/store';
 import { useScenarioControls } from './useScenarioControls';
 
 const mocks = vi.hoisted(() => ({
-  create: vi.fn(),
-  patch: vi.fn(),
-  remove: vi.fn(),
+  save: vi.fn(),
+  deleteScenario: vi.fn(),
   run: vi.fn(),
+  validate: vi.fn(),
+  download: vi.fn(),
   mutation: { isPending: false },
 }));
 
 vi.mock('../Handlers', () => ({
-  handleCreate: mocks.create,
-  handlePatch: mocks.patch,
-  handleDelete: mocks.remove,
+  saveScenario: mocks.save,
   handleRunSimulation: mocks.run,
+  savedRunRequest: async (revision: number) => ({ revision }),
+}));
+vi.mock('@/api/simulation', () => ({
+  simulationApi: { validate: mocks.validate },
+}));
+vi.mock('@scenario-export', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@scenario-export')>()),
+  downloadConfigs: mocks.download,
 }));
 vi.mock('@editor/context', () => ({
   useEditorRefs: () => ({
@@ -25,7 +32,7 @@ vi.mock('@editor/context', () => ({
 vi.mock('@editor/hooks/useApiHooks/useScenarioQueries', () => ({
   useScenarioCreateMutation: () => mocks.mutation,
   useScenarioPatchMutation: () => mocks.mutation,
-  useScenarioDeleteMutation: () => mocks.mutation,
+  useScenarioDeleteMutation: () => ({ mutateAsync: mocks.deleteScenario }),
 }));
 vi.mock('@editor/hooks/useApiHooks/useSimulationMutation', () => ({
   useStartSimulationMutation: () => mocks.mutation,
@@ -43,52 +50,39 @@ describe('scenario run workflow', () => {
     vi.resetAllMocks();
     mocks.mutation.isPending = false;
     useEditorStore.setState(useEditorStore.getInitialState(), true);
-    useEditorStore.getState().updateScenario({ id: '', name: 'City center' });
-    mocks.create.mockImplementation(async () => {
-      useEditorStore.getState().updateScenario({ id: 'saved-id' });
-      return true;
-    });
-    mocks.patch.mockResolvedValue(true);
+    useEditorStore
+      .getState()
+      .updateScenario({ id: 'draft-1', name: 'City center' });
+    mocks.save.mockResolvedValue({ id: 'saved-id', revision: 1 });
     mocks.run.mockResolvedValue(undefined);
   });
 
-  it('saves a local draft before running with its server ID and map offsets', async () => {
+  it('saves before running with the map offsets and runs what was saved', async () => {
     const { result } = renderHook(() => useScenarioControls());
     await act(() => result.current.run());
-    expect(mocks.create).toHaveBeenCalledOnce();
-    expect(mocks.patch).not.toHaveBeenCalled();
+    expect(mocks.save).toHaveBeenCalledWith(
+      expect.objectContaining({ mapOffsets: { x: 100, y: 200 } })
+    );
     expect(mocks.run).toHaveBeenCalledWith(
       expect.any(Function),
-      'saved-id',
-      mocks.mutation,
-      { x: 100, y: -200 }
-    );
-    expect(mocks.create.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.run.mock.invocationCallOrder[0]
+      { id: 'saved-id', revision: 1 },
+      mocks.mutation
     );
   });
 
-  it('saves changes to an existing scenario and cancels the run if saving fails', async () => {
-    useEditorStore.getState().updateScenario({ id: 'existing-id' });
-    mocks.patch.mockResolvedValue(false);
+  it('cancels the run if saving fails', async () => {
+    mocks.save.mockResolvedValue(null);
     const { result } = renderHook(() => useScenarioControls());
     await act(() => result.current.run());
-    expect(mocks.patch).toHaveBeenCalledWith(
-      expect.any(Function),
-      'existing-id',
-      true,
-      mocks.mutation
-    );
-    expect(mocks.create).not.toHaveBeenCalled();
     expect(mocks.run).not.toHaveBeenCalled();
     expect(result.current.isBusy).toBe(false);
   });
 
   it('blocks duplicate actions throughout asynchronous saving', async () => {
-    let finishSave!: (saved: boolean) => void;
-    mocks.create.mockReturnValue(
-      new Promise<boolean>((resolve) => {
-        finishSave = resolve;
+    let finishSave!: () => void;
+    mocks.save.mockReturnValue(
+      new Promise((resolve) => {
+        finishSave = () => resolve({ id: 'saved-id', revision: 1 });
       })
     );
     const { result } = renderHook(() => useScenarioControls());
@@ -102,10 +96,10 @@ describe('scenario run workflow', () => {
       await result.current.save();
       await result.current.remove();
     });
-    expect(mocks.create).toHaveBeenCalledOnce();
-    expect(mocks.remove).not.toHaveBeenCalled();
+    expect(mocks.save).toHaveBeenCalledOnce();
+    expect(mocks.deleteScenario).not.toHaveBeenCalled();
     await act(async () => {
-      finishSave(true);
+      finishSave();
       await run;
     });
     expect(mocks.run).toHaveBeenCalledOnce();
@@ -121,6 +115,70 @@ describe('scenario run workflow', () => {
     expect(mocks.run).toHaveBeenCalledTimes(2);
   });
 
+  it('uses a saved scenario without unsaved changes as it is', async () => {
+    useEditorStore.getState().updateScenario({ id: 'sc-1', revision: 7 });
+    useEditorStore.getState().markScenarioClean();
+    mocks.validate.mockResolvedValue({ valid: true, issues: [] });
+    const { result } = renderHook(() => useScenarioControls());
+
+    await act(() => result.current.validate());
+    await act(() => result.current.exportConfigs('all'));
+
+    expect(mocks.save).not.toHaveBeenCalled();
+    expect(mocks.validate).toHaveBeenCalledWith('sc-1', { revision: 7 });
+    expect(result.current.preflight).toEqual({ valid: true, issues: [] });
+    expect(mocks.download).toHaveBeenCalledWith(
+      { id: 'sc-1', revision: 7 },
+      'all'
+    );
+  });
+
+  it('exports nothing when saving fails', async () => {
+    mocks.save.mockResolvedValue(null);
+    const { result } = renderHook(() => useScenarioControls());
+
+    await act(() => result.current.exportConfigs('all'));
+
+    expect(mocks.download).not.toHaveBeenCalled();
+  });
+
+  it('says which generators an archive left out', async () => {
+    mocks.download.mockResolvedValue(['sumo']);
+    const { result } = renderHook(() => useScenarioControls());
+
+    await act(() => result.current.exportConfigs('all'));
+
+    expect(result.current.notice).toBe(
+      'Not exported: sumo. See SKIPPED.txt in the archive.'
+    );
+  });
+
+  it('does not save during a simulation to check or export changes', async () => {
+    useEditorStore.getState().updateSimulationSession({ phase: 'running' });
+    const { result } = renderHook(() => useScenarioControls());
+
+    await act(() => result.current.exportConfigs('all'));
+
+    expect(mocks.save).not.toHaveBeenCalled();
+    expect(mocks.download).not.toHaveBeenCalled();
+    expect(result.current.notice).toBe(
+      'Save the scenario after the simulation finishes.'
+    );
+  });
+
+  it('clears the previous check when a new one cannot run', async () => {
+    useEditorStore.getState().updateScenario({ id: 'sc-1', revision: 7 });
+    useEditorStore.getState().markScenarioClean();
+    mocks.validate.mockResolvedValue({ valid: true, issues: [] });
+    const { result } = renderHook(() => useScenarioControls());
+    await act(() => result.current.validate());
+
+    mocks.validate.mockRejectedValue(new Error('gone'));
+    await act(() => result.current.validate());
+
+    expect(result.current.preflight).toBeNull();
+  });
+
   it('prevents scene writes and another run while simulation is running', async () => {
     useEditorStore.getState().updateSimulationSession({ phase: 'running' });
     const { result } = renderHook(() => useScenarioControls());
@@ -129,8 +187,37 @@ describe('scenario run workflow', () => {
       await result.current.remove();
       await result.current.run();
     });
-    expect(mocks.create).not.toHaveBeenCalled();
-    expect(mocks.remove).not.toHaveBeenCalled();
+    expect(mocks.save).not.toHaveBeenCalled();
+    expect(mocks.deleteScenario).not.toHaveBeenCalled();
     expect(mocks.run).not.toHaveBeenCalled();
+  });
+
+  it('deletes the open scenario and says so', async () => {
+    useEditorStore.getState().updateScenario({ id: ' sc-1 ' });
+    const { result } = renderHook(() => useScenarioControls());
+
+    await act(() => result.current.remove());
+
+    expect(mocks.deleteScenario).toHaveBeenCalledWith({ id: 'sc-1' });
+    expect(result.current.notice).toBe('The scenario has been deleted.');
+  });
+
+  it('deletes nothing without a scenario id', async () => {
+    useEditorStore.getState().updateScenario({ id: '' });
+    const { result } = renderHook(() => useScenarioControls());
+
+    await act(() => result.current.remove());
+
+    expect(mocks.deleteScenario).not.toHaveBeenCalled();
+  });
+
+  it('reports a failed delete', async () => {
+    useEditorStore.getState().updateScenario({ id: 'sc-1' });
+    mocks.deleteScenario.mockRejectedValue(new Error('gone'));
+    const { result } = renderHook(() => useScenarioControls());
+
+    await act(() => result.current.remove());
+
+    expect(result.current.notice).toBe('Failed to delete scenario.');
   });
 });

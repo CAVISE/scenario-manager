@@ -5,10 +5,8 @@ import {
   getStoredXodrName,
   fetchXodrText,
   resolveXodrTextForSimulation,
-  resolveRuntimeXodrTextForSimulation,
+  fetchCarlaOnlyXodr,
   DEFAULT_XODR,
-  getRuntimeXodrName,
-  getTargetXodrName,
   normalizeMapName,
   CARLA_MAPS,
 } from './xodrRepository';
@@ -478,57 +476,50 @@ describe('resolveXodrTextForSimulation', () => {
   });
 });
 
-describe('editor/runtime OpenDRIVE pairs', () => {
-  it('uses the CARLA asset for the Strogino viewer map', () => {
-    expect(getRuntimeXodrName('strogino_modified_viewer.xodr')).toBe(
-      'strogino_modified.xodr'
-    );
-  });
-
-  it.each([
-    'strogino-smoke-certified',
-    'strogino-smoke-certified.viewer',
-    'strogino-smoke-certified.viewer.xodr',
-  ])('uses the certified runtime asset for %s', (editorMap) => {
-    expect(getRuntimeXodrName(editorMap)).toBe('strogino-smoke-certified.xodr');
-  });
-  it.each([
-    ['osm-area.viewer.xodr', 'osm-area.xodr'],
-    ['osm-area-20261021.viewer.xodr', 'osm-area-20261021.xodr'],
-  ])('uses the configured CARLA asset for %s', (editorMap, runtimeMap) => {
-    expect(getTargetXodrName(editorMap, 'carla')).toBe(runtimeMap);
-  });
-
-  it('keeps a one-file map unchanged for an unconfigured target', () => {
-    expect(getTargetXodrName('Town01.xodr', 'sumo')).toBe('Town01.xodr');
-  });
-
-  it('does not reuse cached viewer content for the Strogino CARLA run', async () => {
+describe('fetchCarlaOnlyXodr', () => {
+  it('sends the CARLA file of a map CARLA loads from another file, not the cached viewer map', async () => {
     localStorageMock.setItem('cached_xodr', VALID_OPENDRIVE);
     fetchMock.mockResolvedValue(
       okResponse('<OpenDRIVE><header /></OpenDRIVE>') as never
     );
 
-    const result = await resolveRuntimeXodrTextForSimulation(
-      'strogino_modified_viewer.xodr'
-    );
+    const result = await fetchCarlaOnlyXodr('strogino_modified_viewer');
 
     expect(result).toBe('<OpenDRIVE><header /></OpenDRIVE>');
     expect(fetchMock).toHaveBeenCalledWith('./strogino_modified.xodr');
   });
 
-  it('fails instead of falling back to another map when the runtime asset is absent', async () => {
+  it.each([
+    ['osm-area.viewer', './osm-area.xodr'],
+    ['osm-area-20261021.viewer', './osm-area-20261021.xodr'],
+    [
+      'osm-area-20261030-certified.viewer',
+      './osm-area-20261030-certified.xodr',
+    ],
+    ['strogino-smoke-certified.viewer', './strogino-smoke-certified.xodr'],
+  ])('fetches the CARLA file of %s', async (editorMap, carlaFile) => {
+    fetchMock.mockResolvedValue(okResponse(VALID_OPENDRIVE) as never);
+
+    expect(await fetchCarlaOnlyXodr(editorMap)).toBe(VALID_OPENDRIVE);
+    expect(fetchMock).toHaveBeenCalledWith(carlaFile);
+  });
+
+  it('sends nothing for maps whose OpenDRIVE the backend has', async () => {
+    expect(await fetchCarlaOnlyXodr('Town01')).toBeUndefined();
+    expect(
+      await fetchCarlaOnlyXodr('strogino_modified_viewer.xodr')
+    ).toBeUndefined();
+    expect(await fetchCarlaOnlyXodr('constructor')).toBeUndefined();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('fails instead of falling back to another map when the CARLA file is absent', async () => {
     fetchMock.mockResolvedValue(notFound() as never);
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    const result = await resolveRuntimeXodrTextForSimulation(
-      'strogino_modified_viewer.xodr'
-    );
-
-    expect(result).toBeUndefined();
+    await expect(
+      fetchCarlaOnlyXodr('strogino_modified_viewer')
+    ).rejects.toThrow('strogino_modified.xodr');
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith('./strogino_modified.xodr');
-    errorSpy.mockRestore();
   });
 });
 

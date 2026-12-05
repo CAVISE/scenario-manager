@@ -2,8 +2,6 @@ import { useCallback, useRef, type Dispatch, type SetStateAction } from 'react';
 import { fetchXodrText } from '@editor/hooks/useThreeScene/hooks/useOdrLoader/utils/xodrRepository';
 import { beginMapLoadRequest } from '@editor/lib/mapLoadRequest';
 import { getApiErrorMessage } from '@/api/errors';
-import { clearLoadedSumoNetwork } from '@scenario-export';
-import { invalidatePreviewCache } from '@right-panel/components/ScenarioControlWidget/Handlers/utils/scenarioPreview';
 import { useEditorStore } from '@/store';
 
 type EditorState = ReturnType<typeof useEditorStore.getState>;
@@ -58,7 +56,6 @@ export function useMapSelection({
       try {
         const xodrText = await fetchXodrText(mapName);
         if (requestId !== requestRef.current) return false;
-        clearLoadedSumoNetwork();
         if ((await loadFile(xodrText, true, mapName)) === false) {
           throw new Error(`Failed to load map ${mapName}.`);
         }
@@ -71,7 +68,6 @@ export function useMapSelection({
           description: '',
           file_: null,
         });
-        invalidatePreviewCache();
         setSceneExplicitlyCleared(false);
         useEditorStore.getState().clearHistory();
         useEditorStore.getState().clearDeletionHistory();

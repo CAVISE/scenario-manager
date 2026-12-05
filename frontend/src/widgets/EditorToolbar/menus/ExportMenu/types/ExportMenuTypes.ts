@@ -1,8 +1,8 @@
+import type { ConfigExportTarget } from '@scenario-export';
+
 export interface ExportMenuProps {
   anchorEl: HTMLElement | null;
+  disabled: boolean;
   onClose: () => void;
-  openExportDialog: (
-    filename: string,
-    getContent: (filename: string) => string
-  ) => void;
+  onExport: (target: ConfigExportTarget) => void;
 }
