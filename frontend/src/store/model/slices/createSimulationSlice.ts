@@ -48,7 +48,6 @@ type SimulationSlice = Pick<
   | 'errorLog'
   | 'sceneExplicitlyCleared'
   | 'isMapLoading'
-  | 'isViewerMode'
   | 'savedScenarioFingerprint'
   | 'setError'
   | 'logError'
@@ -68,7 +67,6 @@ type SimulationSlice = Pick<
   | 'setChangePanelMode'
   | 'setSceneExplicitlyCleared'
   | 'setMapLoading'
-  | 'setViewerMode'
   | 'markScenarioClean'
 >;
 
@@ -86,7 +84,6 @@ export const createSimulationSlice: StateCreator<
   Scenario: initialScenario,
   sceneExplicitlyCleared: false,
   isMapLoading: false,
-  isViewerMode: false,
   savedScenarioFingerprint: initialScenarioFingerprint,
 
   updateScenario: (props) =>
@@ -94,9 +91,10 @@ export const createSimulationSlice: StateCreator<
   setSceneExplicitlyCleared: (value) => set({ sceneExplicitlyCleared: value }),
   setMapLoading: (value) => set({ isMapLoading: value }),
   setViewerMode: (value) => set({ isViewerMode: value }),
-  markScenarioClean: () =>
+  markScenarioClean: (fingerprint) =>
     set((state) => ({
-      savedScenarioFingerprint: getScenarioDraftFingerprint(state),
+      savedScenarioFingerprint:
+        fingerprint ?? getScenarioDraftFingerprint(state),
     })),
   updateSimConfig: (props) =>
     set((state) => ({

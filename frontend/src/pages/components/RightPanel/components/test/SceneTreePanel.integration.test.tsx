@@ -80,6 +80,7 @@ function Workspace({
         run: mocks.run,
         remove: mocks.remove,
         validate: vi.fn(),
+        exportConfigs: vi.fn(),
       }}
     />
   );

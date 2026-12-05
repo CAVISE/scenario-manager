@@ -1,62 +1,31 @@
-import { validateStartSimulationPayload } from '@/api/scenarioValidation';
 import { getApiErrorMessage } from '@/api/errors';
-import { buildOpenCDAArtifact } from '@scenario-export';
+import type { SavedRunRequest } from '@/api/types/simulationTypes';
 import { useStartSimulationMutation } from '@editor/hooks/useApiHooks/useSimulationMutation';
-import type { StartSimulationPayload } from '@editor/hooks/useApiHooks/useSimulationMutation/types/useSimulationMutationTypes';
-import {
-  getRuntimeXodrName,
-  resolveRuntimeXodrTextForSimulation,
-} from '@editor/hooks/useThreeScene/hooks/useOdrLoader/utils/xodrRepository';
+import { fetchCarlaOnlyXodr } from '@editor/hooks/useThreeScene/hooks/useOdrLoader/utils/xodrRepository';
 import { useEditorStore } from '@/store';
-import type { ScenarioGroup as ApiScenarioGroup } from '@/api/types/IScenarioTypes';
+import type { SavedScenarioRevision } from '@/entities/scenario';
+import type { Notify } from '@/shared/ui/AppToast';
 
-import { buildScenarioPayload } from './scenario.load.handler';
-import type { SetNotice } from '../types/scenario.load.handlerTypes';
-
-export const buildStartSimulationPayload = async (
-  scenarioIdInput: string,
-  mapOffsets?: { x: number; y: number }
-): Promise<StartSimulationPayload> => {
-  const state = useEditorStore.getState();
-  const scenario = state.Scenario;
-  const editorMap = state.simConfig?.carla?.map || 'Town10HD';
-  const map = getRuntimeXodrName(editorMap);
-  const xodr = await resolveRuntimeXodrTextForSimulation(editorMap);
-  return {
-    scenario_id: scenario.id || scenarioIdInput.trim() || '',
-    scenario_name: scenario.name || 'Scenario',
-    scenario: buildScenarioPayload().scenario as ApiScenarioGroup[],
-    description: scenario.description || '',
-    opencda_config_yaml: buildOpenCDAArtifact(state),
-    map,
-    xodr,
-    max_ticks: useEditorStore.getState().simConfig?.max_ticks ?? 2000,
-    map_offsets: mapOffsets,
-    attacks: useEditorStore.getState().simConfig?.attacks ?? [],
-  };
+/** What a run or a preflight of the saved revision sends to the backend. */
+export const savedRunRequest = async (
+  revision: number
+): Promise<SavedRunRequest> => {
+  const xodr = await fetchCarlaOnlyXodr(
+    useEditorStore.getState().simConfig.carla.map
+  );
+  return xodr ? { revision, xodr } : { revision };
 };
 
 export const handleRunSimulation = async (
-  setNotice: SetNotice,
-  scenarioIdInput: string,
-  startMutation: ReturnType<typeof useStartSimulationMutation>,
-  mapOffsets?: { x: number; y: number }
+  notify: Notify,
+  saved: SavedScenarioRevision,
+  startMutation: ReturnType<typeof useStartSimulationMutation>
 ) => {
-  const payload = await buildStartSimulationPayload(
-    scenarioIdInput,
-    mapOffsets
-  );
-  const validation = validateStartSimulationPayload(payload);
-  if (!validation.ok) {
-    setNotice(validation.message, 'warning');
-    return;
-  }
-
-  const updateSession = useEditorStore.getState().updateSimulationSession;
-  const alreadyRunning =
-    useEditorStore.getState().simulationSession.phase === 'running';
-  if (!alreadyRunning && typeof updateSession === 'function') {
-    updateSession({
+  const request = await savedRunRequest(saved.revision);
+  const { simulationSession, updateSimulationSession } =
+    useEditorStore.getState();
+  if (simulationSession.phase !== 'running') {
+    updateSimulationSession({
       phase: 'running',
       runId: null,
       status: 'running',
@@ -68,34 +37,35 @@ export const handleRunSimulation = async (
     });
   }
 
-  startMutation.mutate(payload, {
-    onSuccess: (response) => {
-      if (
-        response?.status !== 'queued' &&
-        typeof updateSession === 'function'
-      ) {
-        updateSession({
-          runId: response?.run_id ?? null,
-          status: response?.status ?? 'running',
+  startMutation.mutate(
+    { scenarioId: saved.id, request },
+    {
+      onSuccess: (response) => {
+        if (response.status === 'queued') {
+          notify(
+            'The simulation is queued and will start after the active run.'
+          );
+          return;
+        }
+        updateSimulationSession({
+          runId: response.run_id,
+          status: response.status,
         });
-      }
-      setNotice(
-        response?.status === 'queued'
-          ? 'The simulation is queued and will start after the active run.'
-          : 'The simulation has started.',
-        'success'
-      );
-    },
-    onError: async (err) => {
-      console.error(err);
-      const message = await getApiErrorMessage(
-        err,
-        'Failed to start simulation.'
-      );
-      if (typeof updateSession === 'function') {
-        updateSession({ phase: 'error', status: 'error', error: message });
-      }
-      setNotice(message, 'error');
-    },
-  });
+        notify('The simulation has started.');
+      },
+      onError: async (err) => {
+        console.error(err);
+        const message = await getApiErrorMessage(
+          err,
+          'Failed to start simulation.'
+        );
+        updateSimulationSession({
+          phase: 'error',
+          status: 'error',
+          error: message,
+        });
+        notify(message, 'error');
+      },
+    }
+  );
 };

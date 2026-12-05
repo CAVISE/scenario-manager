@@ -116,68 +116,80 @@ const mockScenarioApi = async (page: Page) => {
         revision: 1,
         scenario_id: 'mock-1',
         name_of_scenario: 'Mock scenario',
-        scenario_text: [
-          {
-            vehicle: 'car',
-            path: [
-              {
-                x: 10,
-                y: 20,
-                z: 0,
-                model: 'car',
-                color: 65280,
-                points: [],
-                lidars: [],
-              },
-            ],
-          },
-          {
-            vehicle: 'RSU',
-            path: [
-              {
-                x: 15,
-                y: 25,
-                z: 0,
-                tx_power: 10,
-                frequency: 5.9e9,
-                range: 100,
-                protocol: 'ITS-G5',
-              },
-            ],
-          },
-          {
-            vehicle: 'pedestrian',
-            path: [
-              {
-                x: 12,
-                y: 22,
-                z: 0,
-                speed: 1.2,
-                cross_factor: 0.5,
-                is_invincible: false,
-                tx_power: 10,
-                frequency: 5.9e9,
-                protocol: 'DSRC',
-                beacon_interval: 1000,
-              },
-            ],
-          },
-          {
-            vehicle: 'building',
-            path: [
-              {
-                id: 'mock-building-1',
-                x: 30,
-                y: 10,
-                z: 0,
-                height: 20,
-                material: 'concrete',
-                scale: 0.5,
-                rotation: 0,
-              },
-            ],
-          },
-        ],
+        content: {
+          format_version: 2,
+          settings: {},
+          scenario_text: [
+            {
+              vehicle: 'car',
+              path: [
+                {
+                  x: 10,
+                  y: 20,
+                  z: 0,
+                  model: 'car',
+                  color: '00ff00',
+                  scale: 1,
+                  rotation: 0,
+                  speed: 60,
+                  points: [],
+                  lidars: [],
+                },
+              ],
+            },
+            {
+              vehicle: 'RSU',
+              path: [
+                {
+                  x: 15,
+                  y: 25,
+                  z: 0,
+                  name: 'rsu_1',
+                  model: 'hydrant',
+                  tx_power: 10,
+                  frequency: 5.9e9,
+                  range: 100,
+                  protocol: 'ITS-G5',
+                },
+              ],
+            },
+            {
+              vehicle: 'pedestrian',
+              path: [
+                {
+                  x: 12,
+                  y: 22,
+                  z: 0,
+                  speed: 1.2,
+                  cross_factor: 0.5,
+                  is_invincible: false,
+                  tx_power: 10,
+                  frequency: 5.9e9,
+                  protocol: 'DSRC',
+                  beacon_interval: 1000,
+                },
+              ],
+            },
+            {
+              vehicle: 'building',
+              path: [
+                {
+                  id: 'mock-building-1',
+                  name: '',
+                  x: 30,
+                  y: 10,
+                  z: 0,
+                  width: 20,
+                  depth: 20,
+                  height: 20,
+                  material: 'concrete',
+                  scale: 0.5,
+                  rotation: 0,
+                },
+              ],
+            },
+          ],
+        },
       }),
     });
   });

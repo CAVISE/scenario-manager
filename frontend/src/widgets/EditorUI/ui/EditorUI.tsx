@@ -102,6 +102,8 @@ export function EditorUI() {
           viewerMode={isViewer}
           onWorkspaceChange={setActiveTab}
           onSave={controls.save}
+          onExport={controls.exportConfigs}
+          exportDisabled={controls.isBusy || isMapLoading}
           onToggleScene={() =>
             preferences.update({ sceneGraphOpen: !preferences.sceneGraphOpen })
           }

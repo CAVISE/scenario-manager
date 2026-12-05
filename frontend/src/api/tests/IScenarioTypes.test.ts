@@ -5,7 +5,6 @@ import {
   MAX_DESCRIPTION_LEN,
   MAX_PREVIEW_LEN,
   MAX_OPENDRIVE_LEN,
-  ALLOWED_VEHICLES,
 } from '../constants/scenarioConstants';
 import type { ValidationIssue } from '../types/IScenarioTypes';
 import { formatApiDetail } from '../utils/formatApiDetail';
@@ -33,22 +32,7 @@ describe('IScenarioTypes', () => {
       expect(MAX_NAME_LEN).toBe(200);
       expect(MAX_DESCRIPTION_LEN).toBe(4000);
       expect(MAX_PREVIEW_LEN).toBe(10_000_000);
-      expect(MAX_OPENDRIVE_LEN).toBe(64_000_000);
-    });
-  });
-
-  describe('ALLOWED_VEHICLES', () => {
-    it('contains all allowed vehicle types', () => {
-      expect(ALLOWED_VEHICLES.has('car')).toBe(true);
-      expect(ALLOWED_VEHICLES.has('RSU')).toBe(true);
-      expect(ALLOWED_VEHICLES.has('building')).toBe(true);
-      expect(ALLOWED_VEHICLES.has('pedestrian')).toBe(true);
-    });
-
-    it('does not contain disallowed vehicle types', () => {
-      expect(ALLOWED_VEHICLES.has('truck')).toBe(false);
-      expect(ALLOWED_VEHICLES.has('bicycle')).toBe(false);
-      expect(ALLOWED_VEHICLES.has('motorcycle')).toBe(false);
+      expect(MAX_OPENDRIVE_LEN).toBe(40_000_000);
     });
   });
 
@@ -80,6 +64,18 @@ describe('IScenarioTypes', () => {
       expect(formatApiDetail(issues)).toBe(
         'name: Required field; age: Invalid value'
       );
+    });
+
+    it('joins the messages of issues from config generation and runs', () => {
+      expect(
+        formatApiDetail({
+          issues: [
+            { message: 'Car 1 has no route' },
+            { message: 'No network' },
+          ],
+        })
+      ).toBe('Car 1 has no route; No network');
+      expect(formatApiDetail({ issues: [] })).toBeNull();
     });
 
     it('filters out body from loc path', () => {

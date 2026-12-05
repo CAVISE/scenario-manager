@@ -1,3 +1,4 @@
+import dataclasses
 import os
 import sys
 import types
@@ -9,6 +10,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
+
+from app.repositories.scenario_reader_interface import IScenarioReader, StoredScenario
 
 os.environ.setdefault("DB_NAME", "scenario_manager_test")
 os.environ.setdefault("DB_USER", "scenario_manager_test")
@@ -320,3 +323,81 @@ def open_cda_config_factory():
 @pytest.fixture
 def open_cda_yaml(open_cda_config_factory):
     return yaml.safe_dump(open_cda_config_factory(), sort_keys=False)
+
+
+class FakeScenarioReader(IScenarioReader):
+    """An in-memory IScenarioReader with one saved scenario."""
+
+    def __init__(
+        self, blob, *, scenario_id="sc-1", revision=1, map_name=None, opendrive=None
+    ):
+        self.stored = StoredScenario(
+            scenario_id, revision, "Saved", map_name, blob, opendrive
+        )
+
+    def get(self, scenario_id, *, with_opendrive=False):
+        if scenario_id != self.stored.scenario_id:
+            return None
+        if with_opendrive:
+            return self.stored
+        return dataclasses.replace(self.stored, opendrive=None)
+
+
+@pytest.fixture
+def fake_scenario_reader():
+    """Factory: fake_scenario_reader(blob, revision=..., map_name=..., opendrive=...)."""
+    return FakeScenarioReader
+
+
+@pytest.fixture
+def scenario_document():
+    """Factory: a ScenarioDocument from format-2 groups and settings."""
+    from app.config_generation.document import ScenarioDocument
+    from app.scenario_format.content import read_scenario_content
+
+    def build(*groups, map_name=None, **settings):
+        blob = {
+            "format_version": 2,
+            "scenario_text": list(groups),
+            "settings": settings,
+        }
+        return ScenarioDocument.from_content(
+            read_scenario_content(blob), map_name=map_name
+        )
+
+    return build
+
+
+@pytest.fixture
+def saved_scenario(db_session):
+    """Factory: store a scenario row (format-1 groups by default) and return it."""
+    import json
+
+    from app.models import Scenario
+
+    def save(*groups, scenario_id="sc-1", map_name="Town05", opendrive=None, **blob):
+        row = Scenario(
+            scenario_id=scenario_id,
+            name_of_scenario="Saved",
+            map=map_name,
+            scenario_text=json.dumps({"scenario_text": list(groups), **blob}),
+            file_=opendrive,
+        )
+        db_session.add(row)
+        db_session.commit()
+        return row
+
+    return save
+
+
+@pytest.fixture
+def run_output(monkeypatch, tmp_path):
+    """Send run metadata and uploaded maps to a temporary directory."""
+    from types import SimpleNamespace
+
+    from app.routers import simulation
+
+    settings = SimpleNamespace(eval_dir=tmp_path, xodr_dir=tmp_path / "xodrs")
+    monkeypatch.setattr(simulation, "get_settings", lambda: settings)
+    monkeypatch.setattr("app.run_results.get_settings", lambda: settings)
+    return tmp_path
