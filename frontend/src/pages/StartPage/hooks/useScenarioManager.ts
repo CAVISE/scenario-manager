@@ -1,13 +1,5 @@
 import { ScenarioListItem } from '@/api/types/IScenarioTypes';
-import {
-  handlePatch,
-  handleCreate,
-} from '@right-panel/components/ScenarioControlWidget/Handlers';
-import {
-  useScenariosListQuery,
-  useScenarioCreateMutation,
-  useScenarioPatchMutation,
-} from '@editor/hooks/useApiHooks/useScenarioQueries';
+import { useScenariosListQuery } from '@editor/hooks/useApiHooks/useScenarioQueries';
 import { useEditorStore } from '@/store';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '../constants/StartPage.constants';
@@ -27,25 +19,10 @@ export const useScenarioManager = () => {
     error,
     refetch,
   } = useScenariosListQuery(true);
-  const createMutation = useScenarioCreateMutation();
-  const patchMutation = useScenarioPatchMutation();
 
   const handleCreateNew = () => {
     resetStore();
     navigate(ROUTES.EDITOR);
-  };
-
-  const handleSave = (notice: (msg: string) => void) => {
-    if (!scenario.name.trim()) {
-      notice('Scenario name is required.');
-      return;
-    }
-
-    if (scenario.id) {
-      handlePatch(notice, scenario.id, true, patchMutation);
-    } else {
-      handleCreate(notice, createMutation);
-    }
   };
 
   const handleOpen = (item: ScenarioListItem) => {
@@ -62,9 +39,7 @@ export const useScenarioManager = () => {
     isError,
     error,
     refetch,
-    isSaving: createMutation.isPending || patchMutation.isPending,
     handleCreateNew,
-    handleSave,
     handleOpen,
     updateScenario,
   };
