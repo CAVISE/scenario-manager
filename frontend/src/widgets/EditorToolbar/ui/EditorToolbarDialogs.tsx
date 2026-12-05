@@ -2,8 +2,6 @@ import AttackConfigModal from '@/features/attack-config';
 import ErrorLogModal from '@/features/error-log';
 import UploadScenariosModal from '@/features/scenario-upload';
 import SimConfigModal from '@/features/simulation-config';
-import ExportDialog from '../dialogs';
-import type { PendingExport } from '../types/EditorToolbarTypes';
 
 interface EditorToolbarDialogsProps {
   readOnly: boolean;
@@ -11,15 +9,10 @@ interface EditorToolbarDialogsProps {
   simConfigOpen: boolean;
   attackConfigOpen: boolean;
   errorLogOpen: boolean;
-  pendingExport: PendingExport | null;
-  exportFilename: string;
   onCloseUpload: () => void;
   onCloseSimConfig: () => void;
   onCloseAttackConfig: () => void;
   onCloseErrorLog: () => void;
-  onFilenameChange: (filename: string) => void;
-  onConfirmExport: () => void;
-  onCloseExport: () => void;
 }
 
 export function EditorToolbarDialogs({
@@ -28,15 +21,10 @@ export function EditorToolbarDialogs({
   simConfigOpen,
   attackConfigOpen,
   errorLogOpen,
-  pendingExport,
-  exportFilename,
   onCloseUpload,
   onCloseSimConfig,
   onCloseAttackConfig,
   onCloseErrorLog,
-  onFilenameChange,
-  onConfirmExport,
-  onCloseExport,
 }: EditorToolbarDialogsProps) {
   return (
     <>
@@ -53,13 +41,6 @@ export function EditorToolbarDialogs({
         onClose={onCloseAttackConfig}
       />
       <ErrorLogModal open={errorLogOpen} onClose={onCloseErrorLog} />
-      <ExportDialog
-        open={Boolean(pendingExport)}
-        filename={exportFilename}
-        onFilenameChange={onFilenameChange}
-        onConfirm={onConfirmExport}
-        onClose={onCloseExport}
-      />
     </>
   );
 }

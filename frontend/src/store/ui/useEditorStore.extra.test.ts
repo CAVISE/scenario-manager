@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { hasUnsavedScenarioChanges } from '@/shared/lib/scenarioDraftFingerprint';
 import { useEditorStore } from './useEditorStore';
 import { act } from '@testing-library/react';
 import { DEFAULT_COLOR } from '@editor/hooks/useThreeScene/constants/openDriveConstants';
@@ -304,6 +305,52 @@ describe('useEditorStore — additional branch coverage', () => {
         freshStore.getState().simConfig.opencda.local_planner.debug_trajectory
       ).toBe(true);
     });
+  });
+  describe('persist migration to settings in the fingerprint', () => {
+    const draft = {
+      cars: [],
+      RSUs: [],
+      lidars: [],
+      points: [],
+      buildings: [],
+      pedestrians: [],
+      selectedIds: [],
+      selectedObjects: [],
+      Scenario: { id: 'sc-1', name: 'S', weather: '', description: '' },
+      simConfig: { carla: { map: 'Town05' } },
+    };
+    const legacyFingerprint = JSON.stringify({
+      scenario: { name: 'S', weather: '', description: '' },
+      map: 'Town05',
+      cars: [],
+      rsus: [],
+      lidars: [],
+      points: [],
+      buildings: [],
+      pedestrians: [],
+    });
+
+    it.each([
+      [legacyFingerprint, false],
+      ['{"stale":true}', true],
+    ])(
+      'keeps a draft saved under the old fingerprint clean',
+      async (savedScenarioFingerprint, unsaved) => {
+        vi.resetModules();
+        localStorage.setItem(
+          'editor-scenario-cache',
+          JSON.stringify({
+            state: { ...draft, savedScenarioFingerprint },
+            version: 2,
+          })
+        );
+
+        const { useEditorStore: freshStore } = await import('./useEditorStore');
+        await freshStore.persist.rehydrate();
+
+        expect(hasUnsavedScenarioChanges(freshStore.getState())).toBe(unsaved);
+      }
+    );
   });
   describe('branch coverage: no-op updates with non-existent id', () => {
     it('updateCar with wrong id leaves cars unchanged', () => {

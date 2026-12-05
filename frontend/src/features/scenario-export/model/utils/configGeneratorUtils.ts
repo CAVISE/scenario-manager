@@ -16,11 +16,11 @@ const VALID_ATTACK_TYPES: readonly AttackStageType[] = [
 
 const VALID_CARLA_MAPS = new Set<string>(CARLA_MAPS);
 
-export function isValidAttackType(type: string): type is AttackStageType {
+function isValidAttackType(type: string): type is AttackStageType {
   return VALID_ATTACK_TYPES.includes(type as AttackStageType);
 }
 
-export function normalizeAttackType(type: string): AttackStageTypeWithCustom {
+function normalizeAttackType(type: string): AttackStageTypeWithCustom {
   const normalized = type.toLowerCase();
   return isValidAttackType(normalized)
     ? normalized

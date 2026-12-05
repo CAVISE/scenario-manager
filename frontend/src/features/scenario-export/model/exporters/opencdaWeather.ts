@@ -1,5 +1,16 @@
 import type { CarlaWeather } from '@/entities/scenario';
-import type { OpenCDAWeatherParams } from '../types/exporterTypes';
+
+export type OpenCDAWeatherParams = {
+  sun_altitude_angle: number;
+  cloudiness: number;
+  precipitation: number;
+  precipitation_deposits: number;
+  wind_intensity: number;
+  fog_density: number;
+  fog_distance: number;
+  fog_falloff: number;
+  wetness: number;
+};
 
 const CLEAR_NOON: OpenCDAWeatherParams = {
   sun_altitude_angle: 75,
@@ -13,7 +24,7 @@ const CLEAR_NOON: OpenCDAWeatherParams = {
   wetness: 0,
 };
 
-export const WEATHER_BY_PRESET: Record<CarlaWeather, OpenCDAWeatherParams> = {
+const WEATHER_BY_PRESET: Record<CarlaWeather, OpenCDAWeatherParams> = {
   ClearNoon: CLEAR_NOON,
   CloudyNoon: { ...CLEAR_NOON, sun_altitude_angle: 60, cloudiness: 70 },
   WetNoon: {
