@@ -71,6 +71,7 @@ class Car(Position):
     id: SingleLine | None = None
     color: str = Field(default="00ff00", pattern=r"^[0-9a-fA-F]{1,6}$")
     model: SingleLine = "car"
+    visual_model: Literal["legacy", "car2"] = "legacy"
     scale: float = 1
     rotation: float = 0
     speed: float = 60

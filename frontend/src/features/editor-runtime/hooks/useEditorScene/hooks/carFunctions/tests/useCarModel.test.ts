@@ -3,31 +3,32 @@ import { renderHook, waitFor } from '@testing-library/react';
 import * as THREE from 'three';
 import { useCarModel } from '../ui/useCarModel';
 
-const mockLoad = vi.fn();
+const { ensureCarModelMock, getCarModelMock } = vi.hoisted(() => ({
+  ensureCarModelMock: vi.fn(),
+  getCarModelMock: vi.fn(),
+}));
 
-vi.mock('three-stdlib', () => ({
-  OBJLoader: vi.fn().mockImplementation(function () {
-    return {
-      load: mockLoad,
-    };
-  }),
+vi.mock('../utils/CarModelUtils', () => ({
+  ensureCarModel: ensureCarModelMock,
+  getCarModel: getCarModelMock,
 }));
 
 describe('useCarModel', () => {
-  let mockObj: THREE.Group;
+  let mockScene: THREE.Group;
 
   beforeEach(() => {
-    mockLoad.mockReset();
-    mockObj = new THREE.Group();
+    mockScene = new THREE.Group();
+    getCarModelMock.mockReset();
+    getCarModelMock.mockReturnValue(null);
+    ensureCarModelMock.mockReset();
+    ensureCarModelMock.mockResolvedValue(false);
   });
 
-  it('should load model and set rotation.x to PI/2', async () => {
-    mockLoad.mockImplementation(
-      (url: string, onLoad: (obj: THREE.Object3D) => void) => {
-        expect(url).toBe('/Car.obj');
-        onLoad(mockObj);
-      }
-    );
+  it('loads the shared GLB model and exposes it after loading', async () => {
+    ensureCarModelMock.mockImplementation(async () => {
+      getCarModelMock.mockReturnValue(mockScene);
+      return true;
+    });
 
     const { result } = renderHook(() => useCarModel());
 
@@ -35,102 +36,41 @@ describe('useCarModel', () => {
       expect(result.current.modelLoaded).toBe(true);
     });
 
-    expect(result.current.carModelRef.current).toBe(mockObj);
-    expect(mockObj.rotation.x).toBe(Math.PI / 2);
+    expect(result.current.carModelRef.current).toBe(mockScene);
+    expect(ensureCarModelMock).toHaveBeenCalledTimes(1);
   });
 
-  it('should call load only once on mount', () => {
-    const { rerender } = renderHook(() => useCarModel());
+  it('does not reload an already cached model', async () => {
+    getCarModelMock.mockReturnValue(mockScene);
 
+    const { result, rerender } = renderHook(() => useCarModel());
     rerender();
 
-    expect(mockLoad).toHaveBeenCalledTimes(1);
-  });
-
-  it('should handle load error', async () => {
-    const consoleErrorSpy = vi
-      .spyOn(console, 'error')
-      .mockImplementation(() => {});
-    const mockError = new Error('Failed to load');
-
-    mockLoad.mockImplementation(
-      (
-        _url: string,
-        _onLoad: (obj: THREE.Object3D) => void,
-        _onProgress?: (event: ProgressEvent) => void,
-        onError?: (error: unknown) => void
-      ) => {
-        if (onError) {
-          onError(mockError);
-        }
-      }
-    );
-
-    renderHook(() => useCarModel());
-
-    await waitFor(() => {
-      expect(consoleErrorSpy).toHaveBeenCalledWith(
-        'OBJ load error:',
-        mockError
-      );
-    });
-
-    consoleErrorSpy.mockRestore();
-  });
-
-  it('should handle progress callback', async () => {
-    const mockProgress = { loaded: 100, total: 200 };
-
-    mockLoad.mockImplementation(
-      (
-        _url: string,
-        onLoad: (obj: THREE.Object3D) => void,
-        onProgress?: (event: ProgressEvent) => void
-      ) => {
-        if (onProgress) {
-          onProgress(mockProgress as ProgressEvent);
-        }
-        onLoad(mockObj);
-      }
-    );
-
-    const { result } = renderHook(() => useCarModel());
-
     await waitFor(() => {
       expect(result.current.modelLoaded).toBe(true);
     });
 
-    expect(result.current.carModelRef.current).toBe(mockObj);
+    expect(result.current.carModelRef.current).toBe(mockScene);
+    expect(ensureCarModelMock).not.toHaveBeenCalled();
   });
 
-  it('should return null for carModelRef before load', () => {
-    mockLoad.mockImplementation(() => {});
-
+  it('keeps the model unavailable when loading fails', async () => {
     const { result } = renderHook(() => useCarModel());
+
+    await waitFor(() => {
+      expect(ensureCarModelMock).toHaveBeenCalledTimes(1);
+    });
 
     expect(result.current.carModelRef.current).toBeNull();
     expect(result.current.modelLoaded).toBe(false);
   });
 
-  it('should work with different model types', async () => {
-    const mockMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(1, 1, 1),
-      new THREE.MeshBasicMaterial()
-    );
-
-    mockLoad.mockImplementation(
-      (_url: string, onLoad: (obj: THREE.Object3D) => void) => {
-        onLoad(mockMesh);
-      }
-    );
+  it('returns null before the shared model is loaded', () => {
+    ensureCarModelMock.mockReturnValue(new Promise<boolean>(() => {}));
 
     const { result } = renderHook(() => useCarModel());
 
-    await waitFor(() => {
-      expect(result.current.modelLoaded).toBe(true);
-    });
-
-    expect(result.current.carModelRef.current).toBe(mockMesh);
-    expect(mockMesh.rotation.x).toBe(Math.PI / 2);
+    expect(result.current.carModelRef.current).toBeNull();
+    expect(result.current.modelLoaded).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import type { SimulationConfig } from '@scenario-export';
 import type { SelectedObject, Vec3 } from '@/shared/types/sceneTypes';
-import type { Car, Lidar, Point } from '@/entities/vehicle';
+import type { Car, CarVisualModel, Lidar, Point } from '@/entities/vehicle';
 import type { Building } from '@/entities/building';
 import type { RSU, RsuModel } from '@/entities/roadside-unit';
 import type { Pedestrian } from '@/entities/pedestrian';
@@ -88,6 +88,8 @@ export type SimulationSession = {
 
 export type EditorState = {
   cars: Car[];
+  selectedCarVisualModel: CarVisualModel;
+  setSelectedCarVisualModel: (model: CarVisualModel) => void;
   RSUs: RSU[];
   selectedRsuModel: RsuModel;
   setSelectedRsuModel: (model: RsuModel) => void;

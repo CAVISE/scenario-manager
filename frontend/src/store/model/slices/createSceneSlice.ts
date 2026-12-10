@@ -34,6 +34,8 @@ import type { EditorState } from '../../types/useEditorStoreTypes';
 type SceneSlice = Pick<
   EditorState,
   | 'cars'
+  | 'selectedCarVisualModel'
+  | 'setSelectedCarVisualModel'
   | 'RSUs'
   | 'selectedRsuModel'
   | 'setSelectedRsuModel'
@@ -87,6 +89,9 @@ export const createSceneSlice: StateCreator<EditorState, [], [], SceneSlice> = (
   get
 ) => ({
   cars: [],
+  selectedCarVisualModel: 'legacy',
+  setSelectedCarVisualModel: (selectedCarVisualModel) =>
+    set({ selectedCarVisualModel }),
   pedestrians: [],
   points: [],
   buildings: [],
@@ -136,7 +141,19 @@ export const createSceneSlice: StateCreator<EditorState, [], [], SceneSlice> = (
   addCar: (x, y, z, model, color, speed = 50) => {
     const id = nanoid();
     set((state) => ({
-      cars: [...state.cars, createCar({ id, x, y, z, model, color, speed })],
+      cars: [
+        ...state.cars,
+        createCar({
+          id,
+          x,
+          y,
+          z,
+          model,
+          color,
+          speed,
+          visual_model: state.selectedCarVisualModel,
+        }),
+      ],
       selectedIds: [id],
       isBuildingMode: false,
     }));

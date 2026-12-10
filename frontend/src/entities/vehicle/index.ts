@@ -16,6 +16,7 @@ export type {
   AIMClientService,
   BehaviorServiceType,
   Car,
+  CarVisualModel,
   CavBehaviorService,
   CavV2X,
   CreateCarParams,

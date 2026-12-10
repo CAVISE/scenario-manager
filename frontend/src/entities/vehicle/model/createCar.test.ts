@@ -22,6 +22,7 @@ describe('createCar', () => {
       z: 30,
       model: 'vehicle.tesla.model3',
       color: 'ffffff',
+      visual_model: 'legacy',
       speed: 50,
       scale: 1,
       rotation: 0,

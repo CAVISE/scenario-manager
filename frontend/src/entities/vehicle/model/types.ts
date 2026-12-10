@@ -29,6 +29,8 @@ export type CavV2X = {
   communication_range?: number;
 };
 
+export type CarVisualModel = 'legacy' | 'car2';
+
 export type Car = {
   id: string;
   x: number;
@@ -36,6 +38,7 @@ export type Car = {
   z: number;
   color: string;
   model: string;
+  visual_model?: CarVisualModel;
   scale: number;
   rotation: number;
   speed: number;
@@ -93,6 +96,7 @@ export type CreateCarParams = Pick<
   Car,
   'id' | 'x' | 'y' | 'z' | 'model' | 'color'
 > & {
+  visual_model?: CarVisualModel;
   speed?: number;
 };
 

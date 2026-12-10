@@ -1,24 +1,40 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { OBJLoader } from 'three-stdlib';
+import {
+  ensureCarModel,
+  getCarModel,
+} from '../utils/CarModelUtils';
 
 export function useCarModel() {
   const carModelRef = useRef<THREE.Object3D | null>(null);
-  const loaderRef = useRef(new OBJLoader());
-  const [modelLoaded, setModelLoaded] = useState(false);
+  const [modelLoaded, setModelLoaded] = useState(() => Boolean(getCarModel()));
 
   useEffect(() => {
-    loaderRef.current.load(
-      '/Car.obj',
-      (obj) => {
-        obj.rotation.x = Math.PI / 2;
-        carModelRef.current = obj;
-        setModelLoaded(true);
-      },
-      undefined,
-      (err) => console.error('OBJ load error:', err)
-    );
+    let active = true;
+
+    const cachedModel = getCarModel('legacy');
+    if (cachedModel) {
+      carModelRef.current = cachedModel;
+      return () => {
+        active = false;
+      };
+    }
+
+    void ensureCarModel('legacy').then((loaded) => {
+      if (!active) return;
+      carModelRef.current = getCarModel('legacy');
+      setModelLoaded(loaded && Boolean(carModelRef.current));
+    });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  return { carModelRef, modelLoaded };
+  return {
+    carModelRef,
+    modelLoaded,
+    ensureModel: ensureCarModel,
+    getModel: getCarModel,
+  };
 }
