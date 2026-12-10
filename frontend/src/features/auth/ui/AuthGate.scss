@@ -5,14 +5,13 @@
   padding: 24px;
   box-sizing: border-box;
   background:
-    radial-gradient(
-      circle at top right,
-      rgb(147 242 200 / 22%),
-      transparent 36%
-    ),
-    var(--workspace-chrome);
-  color: var(--workspace-on-accent);
+    radial-gradient(circle at 85% 8%, rgb(59 229 255 / 10%), transparent 26%),
+    radial-gradient(circle at 15% 92%, rgb(92 219 149 / 12%), transparent 32%),
+    linear-gradient(145deg, var(--cavise-navy-900) 0%, var(--workspace-chrome) 58%, var(--cavise-ink-950) 100%);
+  color: var(--workspace-on-chrome);
   font: 16px/1.5 var(--font-sans);
+  cursor: default;
+  user-select: none;
 
   ::selection {
     background: var(--workspace-accent);
@@ -25,10 +24,12 @@
   width: min(100%, 400px);
   gap: 16px;
   padding: 32px;
-  border: 1px solid rgb(147 242 200 / 26%);
-  border-radius: 12px;
-  background: rgb(18 59 57 / 88%);
-  box-shadow: 0 24px 64px rgb(0 0 0 / 24%);
+  border: 1px solid color-mix(in srgb, var(--cavise-green-500) 24%, transparent);
+  border-radius: var(--workspace-radius-panel);
+  background:
+    linear-gradient(180deg, rgb(23 48 58 / 78%), rgb(9 22 27 / 90%)),
+    var(--workspace-chrome);
+  box-shadow: var(--workspace-shadow-floating);
 }
 
 .auth-card h1,
@@ -59,13 +60,20 @@
   box-sizing: border-box;
   padding: 9px 12px;
   border: 1px solid var(--workspace-border);
-  border-radius: 7px;
+  border-radius: var(--workspace-radius-md);
   background: rgb(255 255 255 / 9%);
-  color: var(--workspace-on-accent);
+  color: var(--workspace-on-chrome);
+  caret-color: var(--workspace-focus);
+  cursor: text;
+  user-select: text;
+}
+
+.auth-card input::placeholder {
+  color: color-mix(in srgb, var(--workspace-chrome-text) 72%, transparent);
 }
 
 .auth-card input:focus-visible {
-  outline: 2px solid var(--workspace-accent);
+  outline: 3px solid rgb(147 242 200 / 32%);
   outline-offset: 2px;
 }
 
@@ -94,7 +102,7 @@
 .auth-card button {
   min-height: 42px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--workspace-radius-md);
   background: var(--workspace-primary-action);
   color: var(--workspace-on-accent);
   font: inherit;
@@ -110,4 +118,35 @@
 .auth-card__error {
   color: #ffc6c2 !important;
   font-size: 14px;
+}
+
+:root[data-theme='light'] .auth-page {
+  background: var(--surface-canvas);
+  color: var(--workspace-text);
+}
+
+:root[data-theme='light'] .auth-card {
+  border-color: var(--workspace-border-subtle);
+  background: var(--surface-panel);
+  color: var(--workspace-text);
+  box-shadow: var(--elevation-floating);
+}
+
+:root[data-theme='light'] .auth-card > p,
+:root[data-theme='light'] .auth-card label {
+  color: var(--workspace-muted);
+}
+
+:root[data-theme='light'] .auth-card input {
+  border-color: var(--workspace-border);
+  background: var(--workspace-surface-inset);
+  color: var(--workspace-text);
+}
+
+:root[data-theme='light'] .auth-card input::placeholder {
+  color: var(--workspace-subtle-text);
+}
+
+:root[data-theme='light'] .auth-card__error {
+  color: var(--workspace-danger) !important;
 }

@@ -1,11 +1,42 @@
 .right-panel-property-label {
   margin-bottom: 4px !important;
-  font-size: 13px !important;
+  color: var(--workspace-muted) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+}
+
+.rp-root .MuiFormLabel-root {
+  color: var(--workspace-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.rp-root .MuiInputBase-root {
+  color: var(--workspace-text);
+  font-family: var(--font-sans);
+}
+
+.rp-root .MuiInputBase-input {
+  font-variant-numeric: tabular-nums;
+}
+
+.rp-root .MuiInput-underline::before {
+  border-bottom-color: var(--workspace-border);
+}
+
+.rp-root .MuiInput-underline:hover:not(.Mui-disabled)::before {
+  border-bottom-color: var(--workspace-border-strong);
+}
+
+.rp-root .MuiInput-underline::after {
+  border-bottom-color: var(--workspace-focus);
 }
 
 .right-panel-property-heading {
   color: var(--workspace-text) !important;
-  font-weight: 600 !important;
+  font-family: var(--font-heading) !important;
+  font-weight: 650 !important;
+  letter-spacing: -0.005em !important;
 }
 
 .right-panel-property-toggle-group {
@@ -24,7 +55,8 @@
 }
 
 .right-panel-property-subheading {
-  font-weight: 600 !important;
+  font-size: 13px !important;
+  font-weight: 650 !important;
 }
 
 .right-panel-property-warning-panel {
@@ -56,7 +88,7 @@
 
 .right-panel-property-eyebrow {
   font-weight: 600 !important;
-  letter-spacing: 0.5px !important;
+  letter-spacing: 0.05em !important;
   text-transform: uppercase;
 }
 
@@ -71,6 +103,13 @@
   background: var(--workspace-chrome);
   border: 1px solid var(--workspace-border);
   border-radius: 4px;
+}
+
+.rp-root input[type='number'],
+.rp-root input[inputmode='decimal'] {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
 }
 
 .numeric-input__error {

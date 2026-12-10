@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { API_URL } from '@/VARS';
+import { CaviseIcon } from '@/shared/ui/Iconography';
 import ResultChart from '../ui/ResultChart';
 import type { RunDetailsProps } from '../types/results';
 
@@ -186,7 +187,7 @@ export function RunDetails({ run, response, category }: RunDetailsProps) {
               rel="noreferrer"
             >
               {file.filename}
-              <span aria-hidden="true">↗</span>
+              <CaviseIcon name="openInNew" size="sm" />
             </a>
           ))}
         </div>

@@ -11,6 +11,50 @@
   font-family: 'Courier New', Courier, monospace;
 }
 
+.nf-root {
+  background:
+    radial-gradient(circle at 50% 0%, rgb(59 229 255 / 7%), transparent 28%),
+    linear-gradient(145deg, var(--cavise-navy-900) 0%, var(--workspace-chrome) 58%, var(--cavise-ink-950) 100%);
+}
+
+.nf-btn-primary {
+  color: var(--workspace-accent);
+  background: color-mix(in srgb, var(--workspace-accent) 10%, transparent);
+  outline-color: color-mix(in srgb, var(--workspace-accent) 32%, transparent);
+}
+
+.nf-btn-primary:hover {
+  background: color-mix(in srgb, var(--workspace-accent) 18%, transparent);
+  outline-color: var(--workspace-accent);
+  text-shadow: none;
+}
+
+.nf-btn-secondary {
+  color: var(--workspace-chrome-text);
+  outline-color: color-mix(in srgb, var(--workspace-chrome-text) 20%, transparent);
+}
+
+.nf-btn-secondary:hover {
+  color: var(--workspace-on-chrome);
+  outline-color: var(--workspace-chrome-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nf-grid,
+  .nf-scan,
+  .nf-card,
+  .nf-terminal,
+  .nf-actions,
+  .nf-log-row,
+  .nf-code,
+  .nf-code::before,
+  .nf-code::after,
+  .nf-terminal-dot,
+  .nf-skel::after {
+    animation: none;
+  }
+}
+
 .nf-grid {
   position: absolute;
   inset: 0;
@@ -361,6 +405,50 @@
   }
 }
 
+/* CAVISE error/skeleton state: reuse the same semantic diagnostic palette. */
+.nf-root {
+  background: var(--workspace-chrome);
+  color: var(--workspace-on-chrome);
+}
+
+.nf-grid {
+  background-image:
+    linear-gradient(
+      color-mix(in srgb, var(--cavise-green-500) 12%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--cavise-green-500) 12%, transparent) 1px,
+      transparent 1px
+    );
+}
+
+.nf-scan {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--cavise-cyan-500) 55%, transparent),
+    transparent
+  );
+}
+
+.nf-subtitle,
+.nf-terminal-dot,
+.nf-terminal-label,
+.nf-skel::after {
+  color: var(--cavise-green-500);
+}
+
+.nf-code {
+  color: var(--workspace-on-chrome);
+  text-shadow: 0 0 18px color-mix(in srgb, var(--cavise-cyan-500) 25%, transparent);
+}
+
+.nf-skel {
+  background: color-mix(in srgb, var(--workspace-on-chrome) 7%, transparent);
+}
+
 @keyframes nf-fade-in {
   to {
     opacity: 1;
@@ -387,6 +475,51 @@
 
   100% {
     left: 110%;
+  }
+}
+
+/* Final semantic overlay for diagnostic/not-found surfaces. */
+.nf-root {
+  background:
+    radial-gradient(circle at 50% 0%, rgb(59 229 255 / 7%), transparent 28%),
+    linear-gradient(145deg, var(--cavise-navy-900) 0%, var(--workspace-chrome) 58%, var(--cavise-ink-950) 100%);
+}
+
+.nf-btn-primary {
+  color: var(--workspace-accent);
+  background: color-mix(in srgb, var(--workspace-accent) 10%, transparent);
+  outline-color: color-mix(in srgb, var(--workspace-accent) 32%, transparent);
+}
+
+.nf-btn-primary:hover {
+  background: color-mix(in srgb, var(--workspace-accent) 18%, transparent);
+  outline-color: var(--workspace-accent);
+  text-shadow: none;
+}
+
+.nf-btn-secondary {
+  color: var(--workspace-chrome-text);
+  outline-color: color-mix(in srgb, var(--workspace-chrome-text) 20%, transparent);
+}
+
+.nf-btn-secondary:hover {
+  color: var(--workspace-on-chrome);
+  outline-color: var(--workspace-chrome-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nf-grid,
+  .nf-scan,
+  .nf-card,
+  .nf-terminal,
+  .nf-actions,
+  .nf-log-row,
+  .nf-code,
+  .nf-code::before,
+  .nf-code::after,
+  .nf-terminal-dot,
+  .nf-skel::after {
+    animation: none;
   }
 }
 
@@ -456,4 +589,9 @@
     transform: translate(0);
     opacity: 0;
   }
+}
+
+:root[data-theme='light'] .nf-root {
+  background: var(--surface-canvas);
+  color: var(--workspace-text);
 }

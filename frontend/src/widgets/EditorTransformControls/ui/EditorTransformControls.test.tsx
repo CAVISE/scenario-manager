@@ -3,14 +3,17 @@ import { expect, it, vi } from 'vitest';
 import { useEditorStore } from '@/store';
 import { EditorTransformControls } from './EditorTransformControls';
 
-const { handleAddRSU } = vi.hoisted(() => ({ handleAddRSU: vi.fn() }));
+const { handleAddCar, handleAddRSU } = vi.hoisted(() => ({
+  handleAddCar: vi.fn(),
+  handleAddRSU: vi.fn(),
+}));
 
 vi.mock('@editor/context', () => ({
   useEditorRefs: () => ({
     transformControlsRef: { current: null },
     threeRef: { current: null },
   }),
-  useHooks: () => ({ handleAddRSU }),
+  useHooks: () => ({ handleAddCar, handleAddRSU }),
 }));
 vi.mock('@editor/hooks/useEditorEngine/useTransformMode', () => ({
   useTransformMode: () => ({
@@ -45,6 +48,31 @@ it('opens RSU choices without placing an object and changes only future placemen
     ]);
   } finally {
     unmount();
-    useEditorStore.setState({ RSUs: [], selectedRsuModel: 'hydrant' });
+    useEditorStore.setState({
+      RSUs: [],
+      selectedRsuModel: 'hydrant',
+      selectedCarVisualModel: 'legacy',
+    });
+  }
+});
+
+it('opens vehicle choices and selects the new car model for future placements', () => {
+  useEditorStore.setState({ selectedCarVisualModel: 'legacy' });
+  const { unmount } = render(<EditorTransformControls />);
+
+  try {
+    fireEvent.click(screen.getByRole('button', { name: 'Add object' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Vehicle' }));
+    expect(
+      screen.getByRole('menuitem', { name: 'Detailed vehicle' })
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Detailed vehicle' }));
+
+    expect(handleAddCar).toHaveBeenCalledTimes(1);
+    expect(useEditorStore.getState().selectedCarVisualModel).toBe('car2');
+  } finally {
+    unmount();
+    handleAddCar.mockClear();
+    useEditorStore.setState({ selectedCarVisualModel: 'legacy' });
   }
 });

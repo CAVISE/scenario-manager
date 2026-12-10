@@ -9,6 +9,8 @@ import {
   UserActionDialog,
   type UserAction,
 } from './components/UserActionDialog';
+import { WorkspacePageHeading } from './components/WorkspacePageHeading';
+import { CaviseIcon } from '@/shared/ui/Iconography';
 import './styles/UserManagement.scss';
 
 export default function UsersPage() {
@@ -60,22 +62,25 @@ export default function UsersPage() {
         : 'Viewer';
   return (
     <section>
-      <div className="workspace-page-heading">
-        <div>
-          <span className="workspace-kicker">ACCESS CONTROL</span>
-          <h1>Users</h1>
-          <p>Manage workspace access and account security.</p>
-        </div>
+      <WorkspacePageHeading
+        icon="users"
+        variant="management"
+        kicker="ACCESS CONTROL"
+        title="Users"
+        description="Manage workspace access and account security."
+      >
         <button
           type="button"
+          className="workspace-button workspace-button--primary workspace-button--compact"
           onClick={() => {
             setMessage('');
             setAction({ kind: 'create' });
           }}
         >
+          <CaviseIcon name="add" size="sm" />
           Create user
         </button>
-      </div>
+      </WorkspacePageHeading>
       {!user.authentication_enabled && (
         <p className="user-management-notice">
           Authentication is disabled. Account changes will apply when
@@ -93,7 +98,7 @@ export default function UsersPage() {
             onClick={() => setMessage('')}
             aria-label="Dismiss notification"
           >
-            ×
+            <CaviseIcon name="close" size="sm" />
           </button>
         </div>
       )}
@@ -102,10 +107,11 @@ export default function UsersPage() {
           <h2>Workspace accounts</h2>
           <button
             type="button"
-            className="workspace-secondary"
+            className="workspace-button workspace-button--secondary workspace-button--compact"
             disabled={users.isFetching}
             onClick={() => void users.refetch()}
           >
+            <CaviseIcon name="refresh" size="sm" />
             {users.isFetching ? 'Refreshing…' : 'Refresh'}
           </button>
         </div>
@@ -147,11 +153,29 @@ export default function UsersPage() {
                         {entry.login}
                         {self && <small> (you)</small>}
                       </th>
-                      <td>{roleLabel(entry.role)}</td>
+                      <td>
+                        <span className="user-management-role">
+                          <CaviseIcon
+                            name={
+                              entry.role === 'admin'
+                                ? 'security'
+                                : entry.role === 'operator'
+                                  ? 'account'
+                                  : 'visibility'
+                            }
+                            size="sm"
+                          />
+                          {roleLabel(entry.role)}
+                        </span>
+                      </td>
                       <td>
                         <span
                           className={`user-management-status${entry.is_active ? '' : ' user-management-status--disabled'}`}
                         >
+                          <CaviseIcon
+                            name={entry.is_active ? 'check' : 'pause'}
+                            size="xs"
+                          />
                           {entry.is_active ? 'Active' : 'Disabled'}
                         </span>
                       </td>
@@ -159,7 +183,7 @@ export default function UsersPage() {
                         <div className="user-management-actions">
                           <button
                             type="button"
-                            className="workspace-secondary"
+                            className="workspace-button workspace-button--secondary workspace-button--compact"
                             onClick={() => {
                               setMessage('');
                               setAction({
@@ -173,36 +197,43 @@ export default function UsersPage() {
                           >
                             Edit
                           </button>
-                          <button
-                            type="button"
-                            className="workspace-secondary"
-                            onClick={() => {
-                              setMessage('');
-                              setAction({ kind: 'reset', user: entry });
-                            }}
-                            aria-label={`Reset password for ${entry.login}`}
-                          >
-                            Reset password
-                          </button>
-                          <button
-                            type="button"
-                            className="workspace-secondary"
-                            disabled={self || lastAdmin}
-                            title={
-                              self
-                                ? 'You cannot disable your own account here.'
-                                : lastAdmin
-                                  ? 'The last active administrator cannot be disabled.'
-                                  : undefined
-                            }
-                            onClick={() => {
-                              setMessage('');
-                              setAction({ kind: 'status', user: entry });
-                            }}
-                            aria-label={`${entry.is_active ? 'Disable' : 'Enable'} ${entry.login}`}
-                          >
-                            {entry.is_active ? 'Disable' : 'Enable'}
-                          </button>
+                          <details className="user-management-more">
+                            <summary
+                              aria-label={`More actions for ${entry.login}`}
+                            >
+                              <CaviseIcon name="more" size="sm" />
+                            </summary>
+                            <div className="user-management-more__menu">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setMessage('');
+                                  setAction({ kind: 'reset', user: entry });
+                                }}
+                              >
+                                Reset password
+                              </button>
+                              <button
+                                type="button"
+                                disabled={self || lastAdmin}
+                                title={
+                                  self
+                                    ? 'You cannot disable your own account here.'
+                                    : lastAdmin
+                                      ? 'The last active administrator cannot be disabled.'
+                                      : undefined
+                                }
+                                onClick={() => {
+                                  setMessage('');
+                                  setAction({ kind: 'status', user: entry });
+                                }}
+                              >
+                                {entry.is_active
+                                  ? 'Disable user'
+                                  : 'Enable user'}
+                              </button>
+                            </div>
+                          </details>
                         </div>
                         {(self || lastAdmin) && (
                           <small className="user-management-hint">

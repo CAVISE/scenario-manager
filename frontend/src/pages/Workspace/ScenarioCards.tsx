@@ -1,9 +1,12 @@
-import { FolderOpenOutlined } from '@mui/icons-material';
 import { getApiErrorMessageSync } from '@/api/errors';
+import { CaviseIcon } from '@/shared/ui/Iconography';
+import { WorkspaceEmptyState } from '@/shared/ui/WorkspaceEmptyState';
 import type { ScenarioCardsProps } from './types/WorkspaceTypes';
 
 export function ScenarioCards({
   items,
+  filtered = false,
+  onClearFilter,
   onOpen,
   onCreate,
   isLoading,
@@ -13,50 +16,66 @@ export function ScenarioCards({
 }: ScenarioCardsProps) {
   if (isLoading)
     return (
-      <div className="workspace-empty workspace-empty--loading" role="status">
-        <span className="workspace-empty__icon" aria-hidden="true">
-          <FolderOpenOutlined />
-        </span>
-        <strong>Loading scenarios</strong>
-        <p>Preparing your scenario library…</p>
-      </div>
+      <WorkspaceEmptyState
+        icon="scenarios"
+        status="loading"
+        title="Loading scenarios…"
+        description="Preparing your scenario library…"
+      />
     );
   if (error)
     return (
-      <div className="workspace-empty" role="alert">
-        <span className="workspace-empty__icon" aria-hidden="true">
-          <FolderOpenOutlined />
-        </span>
-        <strong>Could not load scenarios</strong>
-        <p>
-          {getApiErrorMessageSync(
-            error,
-            'The scenario service is unavailable.'
-          )}
-        </p>
-        <button type="button" className="workspace-secondary" onClick={onRetry}>
-          Try again
-        </button>
-      </div>
+      <WorkspaceEmptyState
+        icon="scenarios"
+        status="error"
+        title="Could not load scenarios"
+        description={getApiErrorMessageSync(
+          error,
+          'The scenario service is unavailable.'
+        )}
+        action={
+          <button
+            type="button"
+            className="workspace-button workspace-button--secondary workspace-button--compact"
+            onClick={onRetry}
+          >
+            Try again
+          </button>
+        }
+      />
     );
   if (!items.length)
     return (
-      <div className="workspace-empty">
-        <span className="workspace-empty__icon" aria-hidden="true">
-          <FolderOpenOutlined />
-        </span>
-        <strong>Your scenario library is empty</strong>
-        <p>Create a scenario to add vehicles, roadside units and routes.</p>
-        {onCreate && (
-          <button
-            type="button"
-            className="workspace-primary"
-            onClick={onCreate}
-          >
-            Create scenario
-          </button>
-        )}
-      </div>
+      <WorkspaceEmptyState
+        icon="scenarios"
+        title={
+          filtered ? 'No matching scenarios' : 'Your scenario library is empty'
+        }
+        description={
+          filtered
+            ? 'Try another name or clear the search to see all scenarios.'
+            : 'Create a scenario to add vehicles, roadside units and routes.'
+        }
+        action={
+          filtered && onClearFilter ? (
+            <button
+              type="button"
+              className="workspace-button workspace-button--secondary workspace-button--compact"
+              onClick={onClearFilter}
+            >
+              Clear search
+            </button>
+          ) : !filtered && onCreate ? (
+            <button
+              type="button"
+              className="workspace-button workspace-button--primary workspace-button--default"
+              onClick={onCreate}
+            >
+              Create scenario
+            </button>
+          ) : undefined
+        }
+      />
     );
   return (
     <ul className="workspace-scenario-list">
@@ -74,10 +93,16 @@ export function ScenarioCards({
               onClick={() => onOpen(item)}
             >
               {preview ? (
-                <img src={preview} alt="" loading="lazy" />
+                <img
+                  src={preview}
+                  alt=""
+                  width={64}
+                  height={44}
+                  loading="lazy"
+                />
               ) : (
                 <span className="workspace-map-placeholder" aria-hidden="true">
-                  ▦
+                  <CaviseIcon name="map" size="lg" />
                 </span>
               )}
               <span className="workspace-scenario-copy">
@@ -87,7 +112,9 @@ export function ScenarioCards({
               {currentId === item.scenario_id && (
                 <span className="workspace-badge">Current</span>
               )}
-              <span className="workspace-open-label">Open →</span>
+              <span className="workspace-open-label">
+                Open <CaviseIcon name="arrowForward" size="sm" />
+              </span>
             </button>
           </li>
         );

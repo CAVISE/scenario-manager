@@ -19,7 +19,9 @@ FROM python:3.11-slim-bookworm AS runtime-base
 ARG APP_UID=10001
 ARG APP_GID=10001
 
+# libatomic1: SUMO's netconvert (eclipse-sumo) needs it to build SUMO networks.
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    libatomic1 \
     libgl1 \
     libglib2.0-0 \
     libgomp1 \

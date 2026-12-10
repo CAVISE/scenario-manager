@@ -1,0 +1,142 @@
+.workspace-button {
+  display: inline-flex;
+  min-height: var(
+    --workspace-control-height,
+    var(--density-standard-control-height)
+  );
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 13px;
+  border: 1px solid transparent;
+  border-radius: var(--workspace-radius-control);
+  color: var(--workspace-text);
+  cursor: pointer;
+  font: 600 var(--type-label-size) / 1.2 var(--font-sans);
+  letter-spacing: 0;
+  text-decoration: none;
+  transition:
+    transform var(--motion-fast) var(--motion-ease-emphasized),
+    background-color var(--motion-fast) ease,
+    background-image var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease,
+    color var(--motion-fast) ease,
+    opacity var(--motion-fast) ease;
+
+  &:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(0) scale(0.98);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--workspace-focus);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.52;
+  }
+
+  .cavise-icon {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.workspace-button--compact {
+  min-height: var(--density-compact-control-height);
+  padding: 6px 10px;
+  font-size: 0.75rem;
+}
+
+.workspace-button--large {
+  min-height: var(--density-comfortable-control-height);
+  padding: 10px 16px;
+  font-size: 0.875rem;
+}
+
+.workspace-button--primary {
+  border-color: var(--workspace-primary-action);
+  background: var(--workspace-gradient-primary-action);
+  color: var(--workspace-on-accent);
+  box-shadow: 0 1px 0 rgb(9 22 27 / 12%);
+
+  &:hover:not(:disabled) {
+    border-color: var(--workspace-primary-action-hover);
+    background: var(--workspace-primary-action-hover);
+    box-shadow: var(--elevation-raised);
+  }
+}
+
+.workspace-button--secondary,
+.workspace-button--outline {
+  border-color: var(--workspace-border);
+  background: var(--workspace-surface-raised);
+  color: var(--workspace-text);
+  box-shadow: 0 1px 0 rgb(9 22 27 / 5%);
+
+  &:hover:not(:disabled) {
+    border-color: var(--workspace-accent);
+    background: var(--workspace-hover);
+    box-shadow: var(--elevation-card);
+  }
+}
+
+.workspace-button--ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--workspace-muted);
+
+  &:hover:not(:disabled) {
+    background: var(--workspace-hover);
+    color: var(--workspace-text);
+  }
+}
+
+.workspace-button--danger {
+  border-color: var(--workspace-danger);
+  background: var(--workspace-danger);
+  color: var(--workspace-on-danger);
+
+  &:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--workspace-danger) 88%, black);
+  }
+}
+
+/* Workspace links carry the same action primitive as buttons; the shell's
+   generic anchor color must not override their semantic foreground. */
+.workspace-shell a.workspace-button--primary {
+  color: var(--workspace-on-accent);
+}
+
+.workspace-shell a.workspace-button--secondary,
+.workspace-shell a.workspace-button--outline {
+  color: var(--workspace-text);
+}
+
+.workspace-button__spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentcolor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: workspace-button-spin 700ms linear infinite;
+}
+
+@keyframes workspace-button-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-button__spinner {
+    animation: none;
+  }
+}

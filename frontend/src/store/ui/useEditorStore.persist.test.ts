@@ -205,6 +205,39 @@ describe('addRSU', () => {
     });
     expect(useEditorStore.getState().RSUs[1].name).toBe('rsu_2');
   });
+
+  it('gives the first free name after a delete', () => {
+    act(() => {
+      const store = useEditorStore.getState();
+      store.addRSU(0, 0, 0);
+      store.addRSU(1, 1, 1);
+      store.addRSU(2, 2, 2);
+      useEditorStore.getState().removeRSU(0);
+      useEditorStore.getState().addRSU(3, 3, 3);
+      useEditorStore.getState().addRSU(4, 4, 4);
+    });
+    expect(useEditorStore.getState().RSUs.map((rsu) => rsu.name)).toEqual([
+      'rsu_2',
+      'rsu_3',
+      'rsu_1',
+      'rsu_4',
+    ]);
+  });
+});
+
+describe('addRSUsBatch', () => {
+  it('names each added RSU with a free name instead of the given one', () => {
+    act(() => useEditorStore.getState().addRSU(0, 0, 0));
+    const [rsu] = useEditorStore.getState().RSUs;
+    act(() => {
+      useEditorStore.getState().addRSUsBatch([rsu, rsu]);
+    });
+    expect(useEditorStore.getState().RSUs.map((item) => item.name)).toEqual([
+      'rsu_1',
+      'rsu_2',
+      'rsu_3',
+    ]);
+  });
 });
 
 describe('updateRSU', () => {

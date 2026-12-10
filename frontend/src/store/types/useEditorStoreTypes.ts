@@ -1,6 +1,6 @@
 import type { SimulationConfig } from '@scenario-export';
 import type { SelectedObject, Vec3 } from '@/shared/types/sceneTypes';
-import type { Car, Lidar, Point } from '@/entities/vehicle';
+import type { Car, CarVisualModel, Lidar, Point } from '@/entities/vehicle';
 import type { Building } from '@/entities/building';
 import type { RSU, RsuModel } from '@/entities/roadside-unit';
 import type { Pedestrian } from '@/entities/pedestrian';
@@ -88,6 +88,8 @@ export type SimulationSession = {
 
 export type EditorState = {
   cars: Car[];
+  selectedCarVisualModel: CarVisualModel;
+  setSelectedCarVisualModel: (model: CarVisualModel) => void;
   RSUs: RSU[];
   selectedRsuModel: RsuModel;
   setSelectedRsuModel: (model: RsuModel) => void;
@@ -105,8 +107,11 @@ export type EditorState = {
   setSceneExplicitlyCleared: (value: boolean) => void;
   isMapLoading: boolean;
   setMapLoading: (value: boolean) => void;
+  isViewerMode: boolean;
+  setViewerMode: (value: boolean) => void;
   savedScenarioFingerprint: string | null;
-  markScenarioClean: () => void;
+  /** Marks the given snapshot (default: the current state) as saved. */
+  markScenarioClean: (fingerprint?: string) => void;
   pedestrians: Pedestrian[];
   isPanelOpen: boolean;
   setError: (err: Error | null) => void;
@@ -149,8 +154,16 @@ export type EditorState = {
   ) => void;
   removePedestrian: (id: string) => void;
   removeAllPedestrians: () => void;
+  /** Replaces every scene object at once and clears the selection. */
+  replaceScene: (
+    scene: Pick<
+      EditorState,
+      'cars' | 'points' | 'lidars' | 'RSUs' | 'buildings' | 'pedestrians'
+    >
+  ) => void;
   addRSU: (x: number, y: number, z: number) => string;
-  addRSUsBatch: (rsus: Omit<RSU, 'id'>[]) => string[];
+  /** Adds copies of the RSUs, each named with the first free `rsu_N`. */
+  addRSUsBatch: (rsus: Omit<RSU, 'id' | 'name'>[]) => string[];
   removeRSU: (index: number) => void;
   removeAllRSUs: () => void;
   updateRSU: (id: string, props: Partial<Omit<RSU, 'id'>>) => void;

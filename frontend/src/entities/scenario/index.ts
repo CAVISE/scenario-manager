@@ -1,1 +1,5 @@
-export type { CarlaWeather, Scenario } from './model/types';
+export type {
+  CarlaWeather,
+  SavedScenarioRevision,
+  Scenario,
+} from './model/types';

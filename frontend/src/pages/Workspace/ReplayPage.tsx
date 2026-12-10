@@ -1,6 +1,7 @@
-import { HistoryOutlined, PlayCircleOutlined } from '@mui/icons-material';
 import { Link } from 'react-router-dom';
 import { useSimulationRuns } from '@/features/simulation-runs';
+import { CaviseIcon } from '@/shared/ui/Iconography';
+import { WorkspacePageHeading } from './components/WorkspacePageHeading';
 
 const formatDate = (value?: number | null) =>
   value ? new Date(value * 1000).toLocaleString() : 'Recently completed';
@@ -10,19 +11,16 @@ export default function ReplayPage() {
   const completedRuns = runs.filter((run) => run.status === 'finished');
 
   return (
-    <section className="workspace-research-page">
-      <div className="workspace-page-heading">
-        <div>
-          <span className="workspace-kicker">SIMULATION EVIDENCE</span>
-          <h1>Replay</h1>
-          <p>
-            Replay-ready runs will join trajectories, events and metrics in one
-            investigation surface.
-          </p>
-        </div>
-      </div>
+    <section className="workspace-research-page workspace-research-page--replay">
+      <WorkspacePageHeading
+        icon="replay"
+        variant="research"
+        kicker="SIMULATION EVIDENCE"
+        title="Replay"
+        description="Replay-ready runs will join trajectories, events and metrics in one investigation surface."
+      />
       <div className="workspace-replay-stage">
-        <HistoryOutlined aria-hidden="true" />
+        <CaviseIcon name="replay" size="xl" />
         <div>
           <span className="workspace-kicker">NEXT CAPABILITY</span>
           <h2>Time-indexed 3D playback</h2>
@@ -38,7 +36,9 @@ export default function ReplayPage() {
           <span className="workspace-kicker">AVAILABLE NOW</span>
           <h2>Completed runs</h2>
         </div>
-        <Link to="/runs">View all runs →</Link>
+        <Link to="/runs">
+          View all runs <CaviseIcon name="arrowForward" size="sm" />
+        </Link>
       </div>
       {isLoading ? (
         <div className="workspace-empty workspace-empty--loading" role="status">
@@ -47,7 +47,7 @@ export default function ReplayPage() {
       ) : !completedRuns.length ? (
         <div className="workspace-empty">
           <span className="workspace-empty__icon" aria-hidden="true">
-            <PlayCircleOutlined />
+            <CaviseIcon name="play" size="xl" />
           </span>
           <strong>No completed runs</strong>
           <p>

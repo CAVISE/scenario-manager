@@ -9,19 +9,27 @@
     min-width: 0;
     padding: 8px;
     border: 1px solid var(--workspace-border);
-    border-radius: 5px;
-    background: var(--workspace-bg);
+    border-radius: var(--workspace-radius-md);
+    background: var(--workspace-surface-inset);
     color: var(--workspace-text);
     font-size: 14px;
   }
 
   .stp-menu-button {
+    display: grid;
+    width: 32px;
+    min-height: 32px;
+    place-items: center;
     border: 0;
     background: transparent;
     color: var(--workspace-muted);
     cursor: pointer;
-    font-size: 20px;
-    padding: 0 5px;
+    padding: 0;
+
+    &:hover {
+      background: var(--workspace-hover);
+      color: var(--workspace-text);
+    }
   }
 
   .stp-header-count {
@@ -43,7 +51,7 @@
   .stp-selection-hint {
     margin: 0;
     padding: 10px;
-    border-top: 1px solid var(--workspace-border);
+    border-top: 1px solid var(--workspace-border-subtle);
     color: var(--workspace-muted);
     font-size: 13px;
     line-height: 1.5;

@@ -1,9 +1,10 @@
-import { RefreshOutlined } from '@mui/icons-material';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { simulationRunsApi } from '@/features/simulation-runs/api/simulationRunsApi';
 import type { SimulationRunStatus } from '@/features/simulation-runs';
+import { CaviseIcon } from '@/shared/ui/Iconography';
 import { RunArtifactList } from './components/RunArtifactList';
+import { WorkspacePageHeading } from './components/WorkspacePageHeading';
 import './styles/RunsPage.scss';
 
 const statusLabel: Record<SimulationRunStatus, string> = {
@@ -63,21 +64,20 @@ export default function RunDetailsPage() {
 
   return (
     <section className="workspace-run-details">
-      <div className="workspace-page-heading">
-        <div>
-          <span className="workspace-kicker">RUN DETAILS</span>
-          <h1>{run.scenario_name || 'Untitled scenario'}</h1>
-          <p>
-            {run.map || 'Map not specified'} · {run.run_id}
-          </p>
-        </div>
+      <WorkspacePageHeading
+        icon="results"
+        variant="engineering"
+        kicker="RUN DETAILS"
+        title={run.scenario_name || 'Untitled scenario'}
+        description={`${run.map || 'Map not specified'} · ${run.run_id}`}
+      >
         <div className="workspace-run-detail-actions">
           <button
             type="button"
             className="workspace-secondary"
             onClick={() => void detail.refetch()}
           >
-            <RefreshOutlined /> Refresh
+            <CaviseIcon name="refresh" size="sm" /> Refresh
           </button>
           {run.status === 'finished' && run.has_results ? (
             <Link
@@ -88,7 +88,7 @@ export default function RunDetailsPage() {
             </Link>
           ) : null}
         </div>
-      </div>
+      </WorkspacePageHeading>
 
       <div className="workspace-run-detail-summary">
         <div>

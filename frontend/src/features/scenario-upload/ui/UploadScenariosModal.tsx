@@ -79,11 +79,12 @@ const UploadScenariosModal: React.FC<UploadScenariosModalProps> = ({
           ? { ...prev, annotation: description }
           : prev
       );
-      setNoticeWithToast('Description saved');
+      setNoticeWithToast('Description saved', 'success');
       refetch();
     } catch (err) {
       setNoticeWithToast(
-        getApiErrorMessageSync(err, 'Failed to save description')
+        getApiErrorMessageSync(err, 'Failed to save description'),
+        'error'
       );
     }
   }, [

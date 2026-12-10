@@ -3,15 +3,15 @@ import { useScenarioManager } from '../hooks/useScenarioManager';
 import { useWorkspacePreferences } from '@/store/ui/useWorkspacePreferences';
 import { ScenarioCards } from '../../Workspace/ScenarioCards';
 import { WorkspaceDashboard } from '@/widgets/WorkspaceDashboard';
-import {
-  AddCircleOutlined,
-  FolderOpenOutlined,
-  MapOutlined,
-  ViewInArOutlined,
-} from '@mui/icons-material';
+import { useAuth } from '@/features/auth';
+import { CaviseIcon } from '@/shared/ui/Iconography';
+import { WorkspacePageHeading } from '../../Workspace/components/WorkspacePageHeading';
+import './StartPage.scss';
 
 export default function StartPage() {
+  const { user } = useAuth();
   const manager = useScenarioManager();
+  const canEdit = user.role !== 'viewer';
   const recentIds = useWorkspacePreferences((state) => state.recentScenarioIds);
   const recent = [...manager.scenarios]
     .sort((a, b) => {
@@ -25,52 +25,55 @@ export default function StartPage() {
     })
     .slice(0, 5);
   return (
-    <section>
-      <div className="workspace-page-heading">
-        <div>
-          <span className="workspace-kicker">RESEARCH WORKSPACE</span>
-          <h1>Dashboard</h1>
-          <p>
-            Track scenarios, simulation capacity and evidence from every run.
-          </p>
-        </div>
-      </div>
+    <section className="dashboard-page">
+      <WorkspacePageHeading
+        icon="dashboard"
+        variant="workspace"
+        title="Dashboard"
+        description="Continue your work or start a new simulation scenario."
+      >
+        {canEdit && (
+          <button
+            className="workspace-button workspace-button--primary workspace-button--default dashboard-create"
+            type="button"
+            onClick={manager.handleCreateNew}
+          >
+            <CaviseIcon name="add" size="sm" />
+            Create scenario
+          </button>
+        )}
+      </WorkspacePageHeading>
       <WorkspaceDashboard
         scenarioName={manager.scenario.name}
         scenariosCount={manager.scenarios.length}
         scenariosLoading={manager.isLoading}
       />
-      <div className="workspace-action-grid">
-        <button type="button" onClick={manager.handleCreateNew}>
-          <AddCircleOutlined />
-          <strong>Create scenario</strong>
-          <span>Start with an empty scene</span>
-        </button>
+      <nav className="dashboard-shortcuts" aria-label="Scenario shortcuts">
         <Link to="/scenarios">
-          <FolderOpenOutlined />
-          <strong>Open scenario</strong>
-          <span>Browse saved scenarios</span>
+          <CaviseIcon name="scenarios" size="md" />
+          Browse scenarios
         </Link>
-        <Link to="/editor?mapPicker=1">
-          <MapOutlined />
-          <strong>Choose map</strong>
-          <span>Choose a CARLA road network</span>
-        </Link>
-        <Link to="/editor" data-testid="open-editor">
-          <ViewInArOutlined />
-          <strong>Continue editing</strong>
-          <span>{manager.scenario.name || 'Current draft'}</span>
-        </Link>
-      </div>
+        {canEdit && (
+          <Link to="/editor?mapPicker=1">
+            <CaviseIcon name="map" size="md" />
+            Choose a map
+          </Link>
+        )}
+      </nav>
       <div className="workspace-section-heading">
-        <h2>Recent scenarios</h2>
-        <Link to="/scenarios">View all →</Link>
+        <div>
+          <h2>Recent scenarios</h2>
+          <p>Your most recently opened scenes.</p>
+        </div>
+        <Link to="/scenarios">
+          Open library <CaviseIcon name="arrowForward" size="sm" />
+        </Link>
       </div>
       <ScenarioCards
         items={recent}
         currentId={manager.scenario.id}
         onOpen={manager.handleOpen}
-        onCreate={manager.handleCreateNew}
+        onCreate={canEdit ? manager.handleCreateNew : undefined}
         isLoading={manager.isLoading}
         error={manager.error}
         onRetry={manager.refetch}

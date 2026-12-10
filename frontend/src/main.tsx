@@ -12,13 +12,10 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './api/queryClient';
 import { AppToastProvider } from './shared/ui/AppToast';
 import { AppThemeProvider } from './theme/AppThemeProvider';
-import '@fontsource/inter/cyrillic-400.css';
-import '@fontsource/inter/cyrillic-500.css';
-import '@fontsource/inter/cyrillic-600.css';
-import '@fontsource/inter/cyrillic-700.css';
-import '@fontsource/inter/latin-400.css';
-import '@fontsource/inter/latin-500.css';
-import '@fontsource/inter/latin-600.css';
+import '@fontsource-variable/onest/wght.css';
+import '@fontsource-variable/manrope/wght.css';
+import '@fontsource-variable/source-sans-3/wght.css';
+// Route markers are painted onto a canvas with Inter.
 import '@fontsource/inter/latin-700.css';
 import '@fontsource/jetbrains-mono/cyrillic-400.css';
 import '@fontsource/jetbrains-mono/cyrillic-500.css';

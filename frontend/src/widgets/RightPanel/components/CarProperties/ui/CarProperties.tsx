@@ -8,9 +8,12 @@ import {
   Grid,
   Divider,
   Typography,
+  MenuItem,
+  Select,
 } from '@mui/material';
 import { HexColorPicker } from 'react-colorful';
 import { useEditorStore } from '@/store';
+import type { CarVisualModel } from '@/entities/vehicle';
 import CarLidarList from '../../CarLidarList';
 import NumericInput from '../../NumericInput';
 import CarOpenCDASection from './CarOpenCDASection';
@@ -42,6 +45,22 @@ export default function CarProperties({
             updateCar(car.id, { model: e.target.value });
           }}
         />
+      </FormControl>
+
+      <FormControl>
+        <FormLabel>Visual model</FormLabel>
+        <Select
+          value={car.visual_model ?? 'legacy'}
+          onChange={(e) =>
+            updateCar(car.id, {
+              visual_model: e.target.value as CarVisualModel,
+            })
+          }
+          size="small"
+        >
+          <MenuItem value="legacy">Legacy vehicle</MenuItem>
+          <MenuItem value="car2">Detailed vehicle</MenuItem>
+        </Select>
       </FormControl>
 
       <FormLabel>Position</FormLabel>

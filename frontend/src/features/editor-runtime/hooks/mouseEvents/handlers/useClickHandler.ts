@@ -4,6 +4,7 @@ import { useEditorStore } from '@/store';
 import { resolveSelection } from '@/store/utils/sceneEntities';
 import type { SharedMouseContext } from '../types/IMouseEventsTypes';
 import { useEditorRefs } from '@editor/context';
+import { resolveRoadPlacement } from '../utils/resolveRoadPlacement';
 
 export function useClickHandler(ctx: SharedMouseContext) {
   const {
@@ -30,17 +31,17 @@ export function useClickHandler(ctx: SharedMouseContext) {
     ctx.setMouse(event);
     ctx.raycaster.setFromCamera(ctx.mouse, camera);
     const state = useEditorStore.getState();
-    const readOnly = state.simulationSession.phase === 'running';
+    const readOnly =
+      state.simulationSession.phase === 'running' || state.isViewerMode;
     const additive = event.shiftKey || event.ctrlKey || event.metaKey;
     const road = roadMeshRef.current;
     const mode = modeRef.current;
 
     if (mode.isAddCarModeActive && !readOnly && road) {
-      const [roadHit] = ctx.raycaster.intersectObject(road, true);
-      if (roadHit) {
+      const point = resolveRoadPlacement(ctx.raycaster, road);
+      if (point) {
         if (!currentCarRef.current)
           currentCarRef.current = 'car_' + Math.floor(Math.random() * 1000);
-        const point = roadHit.point;
         state.addCar(
           point.x,
           point.y,

@@ -1,0 +1,103 @@
+{
+  "format_version": 2,
+  "settings": {
+    "attacks": [
+      {
+        "name": "gnss-spoof",
+        "requirements": {},
+        "targets": {"cav_index": 1},
+        "stages": [
+          {"id": "s1", "type": "spoofer", "params": {"offset": 2.5, "enabled": true, "tags": ["a", "b"]}}
+        ]
+      }
+    ],
+    "carla": {
+      "map": "Town05",
+      "weather_preset": "WetSunset",
+      "weather_override": {"fog_density": 10, "extra_key": 3},
+      "fixed_delta_seconds": 0.1,
+      "seed": 7,
+      "traffic_manager_port": 8005
+    },
+    "opencda": {
+      "export_platoon_base": true,
+      "export_coop_perception": true,
+      "export_metrics": true,
+      "export_vehicle_behavior_services": true,
+      "export_world_client_host": true,
+      "world_client_host": "carla-host",
+      "enable_background_traffic": true,
+      "vehicle_base_color": [10, 20, 30],
+      "bg_spawn_range": {"x_min": 1, "x_max": 2, "y_min": 3, "y_max": 4, "x_step": 5, "y_step": 6},
+      "bg_vehicle_num": 9,
+      "use_multi_class_bp": true,
+      "gnss_noise": {"lat_stddev": 2e-6},
+      "vehicle_cam_num": 3,
+      "vehicle_camera_visualize": 2,
+      "localization_navigation_source": "ground_truth",
+      "v2x_position_source": "ground_truth",
+      "platoon_base": {"leader_speeds_profile": [70, 80]},
+      "controller_pid": {"lat_k_p": 0.8}
+    }
+  },
+  "scenario_text": [
+    {
+      "vehicle": "car",
+      "path": [
+        {
+          "x": 12.3456, "y": -7.891, "z": 0.25, "rotation": 0.5,
+          "points": [{"x": 20, "y": -7.5, "z": 0}, {"x": 40.125, "y": -8.375, "z": 0.1}],
+          "lidars": [{"x": 0, "y": 0, "z": 2, "range": 60, "channels": 64, "rotation_frequency": 15}],
+          "opencda_name": " Lead car ",
+          "opencda_id": 5,
+          "opencda_carla_model": "vehicle.audi.a2",
+          "opencda_color": [1, 2, 3],
+          "opencda_sensing": {"perception_activate": false, "camera_num": 2, "lidar_range": 70},
+          "opencda_max_speed": 30,
+          "opencda_local_planner_debug": false,
+          "opencda_v2x": {"enabled": false, "communication_range": 50},
+          "opencda_behavior_services": [
+            {"type": "self_informer"},
+            {"type": "aim_client", "debug": true},
+            {"type": "movement_controller"}
+          ]
+        },
+        {
+          "x": 3, "y": 4, "z": 0,
+          "opencda_spawn_special": 0.5,
+          "lidars": [{"x": 0, "y": 0, "z": 2}]
+        },
+        {"x": 1.25, "y": -2.75, "z": 0.005, "rotation": -1.2}
+      ]
+    },
+    {
+      "vehicle": "RSU",
+      "path": [
+        {
+          "x": 100.5, "y": 200.25, "z": 5, "protocol": "C-V2X", "range": 450, "tx_power": 21, "beacon_interval": 500,
+          "opencda_name": "Tower A",
+          "opencda_color": [9, 8, 7],
+          "opencda_sensing": {
+            "perception_activate": true,
+            "detection_range": 120,
+            "camera_num": 2,
+            "camera_positions": [[1, 0, 2, 0], [0, 1.5, 2, 90]],
+            "lidar_channels": 16,
+            "lidar_noise_stddev": 0.02,
+            "localization_activate": false,
+            "gnss_noise_alt_stddev": 0.5
+          },
+          "opencda_behavior_services": [
+            {
+              "type": "aim_server", "debug": true, "control_radius": 50,
+              "control_center_location": {"x": 1, "y": 2, "z": 3},
+              "model": "MTP", "underling_model": "GNN_mtl_gnn", "hidden_channels": 128,
+              "weight": "model.pth", "priority": 2
+            }
+          ]
+        },
+        {"x": 0, "y": 0, "z": 0}
+      ]
+    }
+  ]
+}

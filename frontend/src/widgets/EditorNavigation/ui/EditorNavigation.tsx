@@ -1,42 +1,36 @@
 import { Tabs, Tab } from '@mui/material';
 import { NavLink } from 'react-router-dom';
+import type { ReactElement } from 'react';
 import type {
   EditorNavigationProps,
   EditorTab,
 } from '../types/EditorNavigationTypes';
 import { HexLogo } from '@/shared/ui/HexLogo';
+import { CaviseIcon } from '@/shared/ui/Iconography';
 import '../styles/EditorNavigationStyles.scss';
-import {
-  HomeOutlined,
-  FolderOutlined,
-  SettingsOutlined,
-  ViewInArOutlined,
-  PlayArrowRounded,
-  AssessmentOutlined,
-} from '@mui/icons-material';
 const tabs: Array<{
   id: EditorTab;
   label: string;
   hint: string;
-  icon: React.ReactElement;
+  icon: ReactElement;
 }> = [
   {
     id: 'edit',
     label: 'Edit',
     hint: 'Scene and properties',
-    icon: <ViewInArOutlined />,
+    icon: <CaviseIcon name="workspace" size="lg" />,
   },
   {
     id: 'simulation',
     label: 'Simulation',
     hint: 'Run and monitor',
-    icon: <PlayArrowRounded />,
+    icon: <CaviseIcon name="play" size="lg" />,
   },
   {
     id: 'results',
     label: 'Results',
     hint: 'Completed runs',
-    icon: <AssessmentOutlined />,
+    icon: <CaviseIcon name="results" size="lg" />,
   },
 ];
 
@@ -86,7 +80,7 @@ export function EditorNavigation({
             }
           >
             <span className="editor-navigation-footer-icon" aria-hidden="true">
-              <HomeOutlined fontSize="inherit" />
+              <CaviseIcon name="home" size="md" />
             </span>
             <span>Home</span>
           </NavLink>
@@ -99,7 +93,7 @@ export function EditorNavigation({
             }
           >
             <span className="editor-navigation-footer-icon" aria-hidden="true">
-              <FolderOutlined fontSize="inherit" />
+              <CaviseIcon name="scenarios" size="md" />
             </span>
             <span>Scenarios</span>
           </NavLink>
@@ -112,7 +106,7 @@ export function EditorNavigation({
             }
           >
             <span className="editor-navigation-footer-icon" aria-hidden="true">
-              <SettingsOutlined fontSize="inherit" />
+              <CaviseIcon name="settings" size="md" />
             </span>
             <span>Settings</span>
           </NavLink>

@@ -1,4 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  getScenarioDraftFingerprint,
+  hasUnsavedScenarioChanges,
+} from '@/shared/lib/scenarioDraftFingerprint';
 import { DEFAULT_COLOR } from '@editor/hooks/useThreeScene/constants/openDriveConstants';
 import { SimulationConfig, useEditorStore } from './useEditorStore';
 import type { SelectedObject } from '@editor/types/editorTypes';
@@ -57,6 +61,15 @@ describe('useEditorStore', () => {
     expect(next.name).toBe('Updated name');
     expect(next.id).toBe(prev.id);
     expect(next.weather).toBe(prev.weather);
+  });
+
+  it('keeps edits made while a save was running unsaved', () => {
+    const sent = getScenarioDraftFingerprint(useEditorStore.getState());
+    useEditorStore.getState().updateScenario({ name: 'Edited during save' });
+
+    useEditorStore.getState().markScenarioClean(sent);
+
+    expect(hasUnsavedScenarioChanges(useEditorStore.getState())).toBe(true);
   });
 
   it('toggles side panel mode', () => {

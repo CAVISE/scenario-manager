@@ -3,12 +3,14 @@ import { useEditorStore } from '@/store';
 import { useStopSimulationMutation } from '@editor/hooks/useApiHooks/useSimulationMutation';
 import { useNoticeWithToast } from '@/shared/ui/AppToast';
 import { ResultsWorkspace } from '@/features/results';
+import { CaviseIcon } from '@/shared/ui/Iconography';
 import type { WorkspaceContentProps } from '../../../types/PanelTypes';
 
 export function WorkspaceContent({
   tab,
   controls,
   connected,
+  viewerMode = false,
   onOpenContext,
   onOpenResults,
   preferredResultRunId,
@@ -56,7 +58,9 @@ export function WorkspaceContent({
       role="tabpanel"
       aria-label="Simulation workspace"
     >
-      <span className="rp-workspace-kicker">RUN CONTROL</span>
+      <span className="rp-workspace-kicker">
+        {viewerMode ? 'SIMULATION STATUS' : 'RUN CONTROL'}
+      </span>
       <h2>
         {isRunning
           ? session.status === 'stopping'
@@ -130,62 +134,70 @@ export function WorkspaceContent({
       {session.runId && (
         <span className="rp-workspace-note">Run {session.runId}</span>
       )}
-      <div className="rp-simulation-actions">
-        {isRunning ? (
-          <>
+      {!viewerMode && (
+        <div className="rp-simulation-actions">
+          {isRunning ? (
+            <>
+              <button
+                type="button"
+                className="rp-btn rp-btn-danger"
+                disabled={
+                  stopMutation.isPending ||
+                  session.status === 'stopping' ||
+                  controls.isBusy
+                }
+                onClick={stop}
+              >
+                {session.status === 'stopping' ? 'Stopping…' : 'Stop'}
+              </button>
+              <button
+                type="button"
+                className="rp-btn rp-btn-secondary"
+                disabled={controls.isBusy || !scenario.name.trim()}
+                onClick={controls.run}
+              >
+                {controls.operation === 'run'
+                  ? 'Adding…'
+                  : 'Add current scenario to queue'}
+              </button>
+            </>
+          ) : (
             <button
               type="button"
-              className="rp-btn rp-btn-danger"
-              disabled={
-                stopMutation.isPending ||
-                session.status === 'stopping' ||
-                controls.isBusy
-              }
-              onClick={stop}
-            >
-              {session.status === 'stopping' ? 'Stopping…' : 'Stop'}
-            </button>
-            <button
-              type="button"
-              className="rp-btn rp-btn-secondary"
+              className={`rp-btn ${isFinished ? 'rp-btn-secondary' : 'rp-btn-run'}`}
               disabled={controls.isBusy || !scenario.name.trim()}
               onClick={controls.run}
             >
               {controls.operation === 'run'
-                ? 'Adding…'
-                : 'Add current scenario to queue'}
+                ? 'Preparing…'
+                : isFinished
+                  ? 'Run again'
+                  : 'Run simulation'}
             </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            className={`rp-btn ${isFinished ? 'rp-btn-secondary' : 'rp-btn-run'}`}
-            disabled={controls.isBusy || !scenario.name.trim()}
-            onClick={controls.run}
-          >
-            {controls.operation === 'run'
-              ? 'Preparing…'
-              : isFinished
-                ? 'Run again'
-                : 'Run simulation'}
-          </button>
-        )}
-        {isFinished && (
-          <button
-            type="button"
-            className="rp-btn rp-btn-primary"
-            onClick={onOpenResults}
-          >
-            View results
-          </button>
-        )}
-      </div>
-      {!scenario.name.trim() && (
+          )}
+          {isFinished && (
+            <button
+              type="button"
+              className="rp-btn rp-btn-primary"
+              onClick={onOpenResults}
+            >
+              View results
+            </button>
+          )}
+        </div>
+      )}
+      {!viewerMode && !scenario.name.trim() && (
         <p>Give the scenario a name in Context before running.</p>
       )}
-      <button type="button" className="rp-quick-action" onClick={onOpenContext}>
-        Scenario context →
-      </button>
+      {!viewerMode && (
+        <button
+          type="button"
+          className="rp-quick-action"
+          onClick={onOpenContext}
+        >
+          Scenario context <CaviseIcon name="arrowForward" size="sm" />
+        </button>
+      )}
       {!connected && (
         <span className="rp-workspace-note">Status channel reconnecting</span>
       )}

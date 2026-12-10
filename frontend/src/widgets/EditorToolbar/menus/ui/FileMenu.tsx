@@ -13,40 +13,53 @@ export default function FileMenu({
   onClose,
   onUpload,
   readOnly,
+  viewerMode = false,
   onSave,
   onWorkspaceChange,
 }: FileMenuProps) {
   return (
     <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={onClose}>
-      <MenuItem
-        disabled={readOnly}
-        onClick={() => {
-          openMapPicker();
-          onClose();
-        }}
-      >
-        <FolderIcon fontSize="small" className="editor-toolbar__menu-icon" />{' '}
-        Open...
-      </MenuItem>
-      <MenuItem
-        disabled={readOnly}
-        onClick={() => {
-          onSave();
-          onClose();
-        }}
-      >
-        <SaveIcon fontSize="small" className="editor-toolbar__menu-icon" /> Save
-      </MenuItem>
-      <Divider />
-      <MenuItem
-        onClick={() => {
-          onWorkspaceChange('simulation');
-          onClose();
-        }}
-      >
-        <PlayArrowIcon fontSize="small" className="editor-toolbar__menu-icon" />{' '}
-        Run simulation
-      </MenuItem>
+      {!viewerMode && (
+        <>
+          <MenuItem
+            disabled={readOnly}
+            onClick={() => {
+              openMapPicker();
+              onClose();
+            }}
+          >
+            <FolderIcon
+              fontSize="small"
+              className="editor-toolbar__menu-icon"
+            />{' '}
+            Open...
+          </MenuItem>
+          <MenuItem
+            disabled={readOnly}
+            onClick={() => {
+              onSave();
+              onClose();
+            }}
+          >
+            <SaveIcon fontSize="small" className="editor-toolbar__menu-icon" />{' '}
+            Save
+          </MenuItem>
+          <Divider />
+          <MenuItem
+            disabled={readOnly}
+            onClick={() => {
+              onWorkspaceChange('simulation');
+              onClose();
+            }}
+          >
+            <PlayArrowIcon
+              fontSize="small"
+              className="editor-toolbar__menu-icon"
+            />{' '}
+            Run simulation
+          </MenuItem>
+        </>
+      )}
       <MenuItem
         onClick={() => {
           onWorkspaceChange('results');
@@ -59,17 +72,24 @@ export default function FileMenu({
         />{' '}
         Results
       </MenuItem>
-      <Divider />
-      <MenuItem
-        disabled={readOnly}
-        onClick={() => {
-          onUpload();
-          onClose();
-        }}
-      >
-        <UploadIcon fontSize="small" className="editor-toolbar__menu-icon" />{' '}
-        Upload
-      </MenuItem>
+      {!viewerMode && (
+        <>
+          <Divider />
+          <MenuItem
+            disabled={readOnly}
+            onClick={() => {
+              onUpload();
+              onClose();
+            }}
+          >
+            <UploadIcon
+              fontSize="small"
+              className="editor-toolbar__menu-icon"
+            />{' '}
+            Upload
+          </MenuItem>
+        </>
+      )}
     </Menu>
   );
 }

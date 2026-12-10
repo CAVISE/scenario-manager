@@ -15,6 +15,7 @@ import { deleteSelectedObjects } from '../../MultiSelectionProperties/model/batc
 import { watchHistoryEntryValidity } from '../funcs/deletionSnapshots/ui/deletionSnapshots';
 import { useAppToast } from '@/shared/ui/AppToast';
 import { invalidateEditorScene } from '@editor/lib/invalidateEditorScene';
+import { CaviseIcon } from '@/shared/ui/Iconography';
 
 type SceneTreeActionsProps = {
   readOnly: boolean;
@@ -60,7 +61,7 @@ export const SceneTreeActions = ({
         aria-haspopup="menu"
         onClick={(event) => setAnchor(event.currentTarget)}
       >
-        ⋯
+        <CaviseIcon name="more" size="sm" />
       </button>
       <Menu
         anchorEl={anchor}

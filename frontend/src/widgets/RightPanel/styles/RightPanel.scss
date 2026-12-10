@@ -1,6 +1,6 @@
 .rp-root {
   position: fixed;
-  border-radius: 8px 0 0 8px;
+  border-radius: 0;
   top: 0;
   right: 0;
   width: 280px;
@@ -12,7 +12,7 @@
   font-family: var(--font-sans);
   font-size: 14px;
   z-index: 100;
-  box-shadow: var(--workspace-shadow);
+  box-shadow: none;
   overflow: hidden;
   transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -28,8 +28,8 @@
   overflow-y: auto;
   background: var(--workspace-surface);
   border: 1px solid var(--workspace-border);
-  border-radius: 8px;
-  box-shadow: var(--workspace-shadow);
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .editor-scene-graph-column .rp-section {
@@ -65,7 +65,7 @@
   background: var(--workspace-surface);
   border: 1px solid var(--workspace-border);
   border-right: none;
-  border-radius: 6px 0 0 6px;
+  border-radius: 4px 0 0 4px;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -105,6 +105,7 @@
   border-style: solid;
   opacity: 0.4;
   z-index: 1;
+  display: none;
 }
 
 .rp-corner-tl {
@@ -132,7 +133,7 @@
 }
 
 .rp-header {
-  padding: 16px 20px 13px;
+  padding: 14px 16px 12px;
   border-bottom: 1px solid var(--workspace-border);
   flex-shrink: 0;
   background: var(--workspace-surface);
@@ -145,21 +146,22 @@
 }
 
 .rp-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--workspace-text);
-  letter-spacing: -0.2px;
+  font-family: var(--font-heading);
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--workspace-text-strong);
+  letter-spacing: -0.01em;
 }
 
 .rp-badge {
   font-size: 12px;
   font-weight: 500;
-  letter-spacing: 1px;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--workspace-surface);
+  color: var(--workspace-on-accent);
   background: var(--workspace-accent);
   padding: 2px 7px;
-  border-radius: 10px;
+  border-radius: 4px;
 }
 
 .rp-subtitle {
@@ -179,14 +181,14 @@
   margin-top: 14px;
   padding: 3px;
   background: var(--workspace-bg);
-  border-radius: 7px;
+  border-radius: 4px;
 }
 
 .rp-panel-switcher button {
   flex: 1;
   padding: 8px 4px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 3px;
   background: transparent;
   color: var(--workspace-muted);
   font: inherit;
@@ -428,6 +430,12 @@
   background: var(--workspace-bg);
 }
 
+.rp-section-header:focus-visible,
+.rp-properties-tabs button:focus-visible {
+  outline: 2px solid var(--workspace-focus);
+  outline-offset: -2px;
+}
+
 .rp-section-label {
   font-size: 12px;
   font-weight: 600;
@@ -461,8 +469,11 @@
 .rp-properties-toolbar {
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  margin-bottom: 14px;
+  gap: 8px;
+  margin: 0 -20px 14px;
+  padding: 10px 20px 12px;
+  border-bottom: 1px solid var(--workspace-border);
+  background: var(--workspace-surface-subtle);
 }
 
 .rp-properties-fieldset {
@@ -476,16 +487,17 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
+  margin-top: 2px;
 }
 
 .rp-quick-action {
-  min-height: 42px;
+  min-height: 36px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
   gap: 3px;
-  padding: 7px 8px;
+  padding: 6px 8px;
   border: 1px solid var(--workspace-border);
   border-radius: 5px;
   background: var(--workspace-surface);
@@ -542,15 +554,29 @@
   gap: 8px;
 }
 
+.rp-properties-heading::before {
+  content: 'INSPECTOR';
+  position: absolute;
+  top: -1px;
+  right: 0;
+  color: var(--workspace-muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
 .rp-properties-title {
   color: var(--workspace-text);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
 }
 
 .rp-selection-count {
   color: var(--workspace-accent);
   font-size: 12px;
+  font-family: var(--type-font-data);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
   white-space: nowrap;
 }
 
@@ -589,8 +615,8 @@
 .rp-properties-hint {
   margin: 0;
   color: var(--workspace-muted);
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .rp-multi-selection {
@@ -608,7 +634,7 @@
   height: 34px;
   display: grid;
   place-items: center;
-  color: var(--workspace-surface);
+  color: var(--workspace-on-accent);
   background: var(--workspace-accent);
   border-radius: 8px;
   font-size: 13px;
@@ -655,19 +681,29 @@
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  padding: 16px 0;
+  padding: 18px 4px;
 }
 
 .rp-empty-icon {
   width: 28px;
   height: 28px;
   border: 1.5px dashed var(--workspace-border);
-  border-radius: 50%;
+  border-radius: 5px;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 13px;
   color: var(--workspace-muted);
+}
+
+.rp-properties-fieldset:disabled {
+  opacity: 0.68;
+}
+
+.rp-properties-fieldset:disabled input,
+.rp-properties-fieldset:disabled select,
+.rp-properties-fieldset:disabled textarea {
+  cursor: not-allowed;
 }
 
 .rp-empty-text {
@@ -808,7 +844,7 @@
 
 .rp-scenario-status-pill {
   font-size: 12px;
-  border-radius: 10px;
+  border-radius: 4px;
   padding: 2px 7px;
   border: 1px solid transparent;
 }
@@ -1016,8 +1052,8 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 5px 9px;
-  border-radius: 12px;
+  padding: 4px 8px;
+  border-radius: 4px;
   color: var(--workspace-muted);
   background: var(--workspace-bg);
   font-size: 12px;
@@ -1086,22 +1122,23 @@
   padding: 9px 14px;
   font-size: 14px;
   font-weight: 600;
-  border-radius: 8px;
+  border-radius: 4px;
 }
 
 .rp-root .rp-btn-danger {
-  color: var(--workspace-on-accent);
+  color: var(--workspace-on-danger);
 }
 
 .rp-root .rp-quick-action {
-  font-size: 14px;
-  padding: 10px 12px;
+  font-size: 12px;
+  padding: 8px 10px;
   border-color: var(--workspace-border);
+  border-radius: 4px;
 }
 
 .rp-root .rp-section-label,
 .rp-root .rp-properties-tabs button {
-  font-size: 14px;
+  font-size: 12px;
   text-transform: none;
   letter-spacing: 0;
 }
@@ -1111,12 +1148,13 @@
 }
 
 .rp-root .rp-properties-tabs button {
-  min-height: 36px;
+  min-height: 30px;
+  border-radius: 4px;
 }
 
 .rp-root .rp-empty {
-  padding: 32px 4px;
-  gap: 12px;
+  padding: 20px 4px;
+  gap: 8px;
   color: var(--workspace-muted);
   text-align: center;
 }
@@ -1128,15 +1166,15 @@
 }
 
 .rp-root .rp-empty-text {
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--workspace-text);
 }
 
 .rp-empty p {
   margin: 0;
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: 12px;
+  line-height: 1.45;
 }
 
 .rp-connection {
@@ -1214,15 +1252,17 @@
 
 .rp-run-progress {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
   margin: 4px 0;
-  padding: 16px;
+  padding: 10px 12px;
   border: 1px solid var(--workspace-border);
-  border-radius: 10px;
-  background: var(--workspace-bg);
+  border-radius: 4px;
+  background: var(--workspace-surface-subtle);
   color: var(--workspace-muted);
-  font-size: 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 
   > div {
     display: flex;
@@ -1239,9 +1279,9 @@
   progress {
     display: block;
     width: 100%;
-    height: 8px;
+    height: 6px;
     border: 0;
-    border-radius: 4px;
+    border-radius: 3px;
     accent-color: var(--workspace-accent);
     overflow: hidden;
   }
@@ -1390,13 +1430,118 @@
 }
 
 .rp-btn-danger {
-  color: var(--workspace-on-accent);
+  color: var(--workspace-on-danger);
   background: var(--workspace-danger);
   border-color: var(--workspace-danger);
 }
 
 .rp-btn-danger:hover {
   filter: brightness(0.9);
+}
+
+/* V3 inspector anatomy: one docked panel with quiet section separators. */
+.rp-root {
+  background: var(--workspace-surface-docked);
+
+  .rp-header,
+  .rp-section,
+  .rp-context-widget,
+  .rp-simulation-workspace,
+  .rp-results-workspace {
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .rp-header {
+    padding: 14px 16px 12px;
+    border-bottom-color: var(--workspace-border-subtle);
+  }
+
+  .rp-section {
+    border-bottom-color: var(--workspace-border-subtle);
+  }
+
+  .rp-section + .rp-section {
+    margin-top: 0;
+  }
+
+  .rp-section-header {
+    padding: 11px 16px;
+  }
+
+  .rp-section-content {
+    padding: 4px 16px 14px;
+  }
+
+  .rp-properties-toolbar {
+    margin-inline: -16px;
+    padding-inline: 16px;
+    background: var(--workspace-surface-inset-technical);
+    border-bottom-color: var(--workspace-border-subtle);
+  }
+
+  .rp-properties-heading::before {
+    content: none;
+  }
+
+  .rp-panel-switcher {
+    background: var(--workspace-surface-inset-technical);
+    border-radius: var(--workspace-radius-tool);
+  }
+
+  .rp-panel-switcher button,
+  .rp-properties-tabs button {
+    border-radius: var(--workspace-radius-control);
+  }
+
+  .rp-context-summary,
+  .rp-run-progress,
+  .rp-results-run,
+  .rp-results-file,
+  .rp-results-error {
+    border-radius: var(--workspace-radius-control);
+    background: var(--workspace-surface-inset-technical);
+  }
+
+  .rp-quick-actions {
+    gap: var(--workspace-gap-sm);
+  }
+
+  .rp-quick-action {
+    min-height: 40px;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: var(--workspace-radius-control);
+    background: var(--workspace-surface-floating);
+    white-space: nowrap;
+  }
+
+  .rp-quick-action span {
+    flex: 0 0 auto;
+  }
+
+  .rp-body {
+    overflow-x: hidden;
+    scrollbar-width: none;
+  }
+
+  .rp-body::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+  }
+
+  .rp-quick-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rp-quick-action {
+    min-width: 0;
+    width: 100%;
+    white-space: normal;
+  }
 }
 
 @media (width <= 600px) {
@@ -1452,5 +1597,166 @@
   .rp-btn,
   .rp-quick-action {
     min-height: 44px;
+  }
+}
+
+/* V2 component refinement: compact controls sit inside softer, tiered panels. */
+.rp-root {
+  .rp-header,
+  .rp-section,
+  .rp-context-widget,
+  .rp-simulation-workspace,
+  .rp-results-workspace {
+    border-color: var(--workspace-border-subtle);
+  }
+
+  .rp-header,
+  .rp-section,
+  .rp-context-widget,
+  .rp-simulation-workspace,
+  .rp-results-workspace {
+    border-radius: var(--workspace-radius-lg);
+    background: var(--surface-panel);
+  }
+
+  .rp-section + .rp-section {
+    margin-top: var(--workspace-space-2);
+  }
+
+  .rp-section-header,
+  .rp-properties-tabs button,
+  .rp-quick-action,
+  .rp-btn,
+  .rp-scenario-input,
+  .rp-run-progress,
+  .rp-results-run,
+  .rp-results-file,
+  .rp-results-error {
+    border-radius: var(--workspace-radius-md);
+  }
+
+  .rp-section-header:hover,
+  .rp-properties-tabs button:hover,
+  .rp-quick-action:hover:not(:disabled) {
+    background: var(--workspace-hover);
+  }
+
+  .rp-btn-primary,
+  .rp-btn-run {
+    background: linear-gradient(
+      135deg,
+      var(--workspace-primary-action) 0%,
+      color-mix(
+          in srgb,
+          var(--workspace-primary-action) 84%,
+          var(--cavise-cyan-500)
+        )
+        100%
+    );
+  }
+
+  .rp-scenario-input {
+    border-color: var(--workspace-border);
+    background: var(--workspace-surface-inset);
+  }
+
+  .rp-simulation-state {
+    border-radius: var(--workspace-radius-pill);
+  }
+
+  .rp-icon-button {
+    border-radius: var(--workspace-radius-md);
+  }
+}
+
+/* V3 final cascade: the Inspector is one panel, not a stack of cards. */
+.rp-root {
+  .rp-header,
+  .rp-section,
+  .rp-context-widget,
+  .rp-simulation-workspace,
+  .rp-results-workspace {
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .rp-section + .rp-section {
+    margin-top: 0;
+  }
+
+  .rp-section-header {
+    border-radius: 0;
+  }
+
+  .rp-properties-heading::before {
+    content: none;
+  }
+
+  .rp-panel-switcher,
+  .rp-properties-tabs {
+    border-radius: var(--workspace-radius-tool);
+    background: var(--workspace-surface-inset-technical);
+  }
+
+  .rp-panel-switcher button,
+  .rp-properties-tabs button,
+  .rp-quick-action,
+  .rp-btn,
+  .rp-scenario-input,
+  .rp-run-progress,
+  .rp-results-run,
+  .rp-results-file,
+  .rp-results-error {
+    border-radius: var(--workspace-radius-control);
+  }
+
+  .rp-properties-toolbar {
+    margin-inline: -16px;
+    padding-inline: 16px;
+    background: var(--workspace-surface-inset-technical);
+    border-bottom-color: var(--workspace-border-subtle);
+  }
+
+  .rp-context-summary,
+  .rp-run-progress,
+  .rp-results-run,
+  .rp-results-file,
+  .rp-results-error {
+    background: var(--workspace-surface-inset-technical);
+  }
+
+  .rp-quick-action {
+    min-height: 40px;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    background: var(--workspace-surface-floating);
+    white-space: nowrap;
+  }
+
+  .rp-quick-action span {
+    flex: 0 0 auto;
+  }
+
+  .rp-body {
+    overflow-x: hidden;
+    scrollbar-width: none;
+  }
+
+  .rp-body::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+  }
+
+  .rp-quick-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rp-quick-action {
+    min-width: 0;
+    width: 100%;
+    white-space: normal;
   }
 }

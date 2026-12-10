@@ -10,11 +10,13 @@ import { RightPanelHeader } from '../components/RightPanelHeader';
 import { RightPanelFooter } from '../components/RightPanelFooter';
 import { useResizablePanel } from '@widgets/EditorUI/model/useResizablePanel';
 import { RightPanelEditContent } from '../components/RightPanelEditContent';
+import { CaviseIcon } from '@/shared/ui/Iconography';
 
 export default function RightPanel({
   activeTab = 'edit',
   showSceneGraph = true,
   readOnly = false,
+  viewerMode = false,
   collapsed = false,
   width = 332,
   onCollapsedChange = () => {},
@@ -44,7 +46,9 @@ export default function RightPanel({
           setChangePanelMode();
         }}
       >
-        <span className="rp-toggle-arrow">❯</span>
+        <span className="rp-toggle-arrow">
+          <CaviseIcon name="arrowForward" size="sm" />
+        </span>
       </button>
 
       <div
@@ -78,6 +82,7 @@ export default function RightPanel({
               key="context"
               controls={controls}
               readOnly={readOnly}
+              viewerMode={viewerMode}
               onOpenSimulation={() => onTabChange('simulation')}
               onOpenResults={() => onTabChange('results')}
               onOpenSettings={() => setSimConfigOpen(true)}
@@ -94,6 +99,8 @@ export default function RightPanel({
               tab={activeTab}
               controls={controls}
               connected={connected}
+              readOnly={readOnly}
+              viewerMode={viewerMode}
               onOpenResults={() => onTabChange('results')}
               preferredResultRunId={preferredResultRunId}
               onOpenContext={() => {

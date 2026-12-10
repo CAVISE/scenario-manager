@@ -6,6 +6,8 @@ import { applyColor } from '../utils/CarUtils';
 
 const carModelRefMock = { current: null as THREE.Object3D | null };
 let modelLoadedMock = false;
+const ensureModelMock = vi.fn().mockResolvedValue(true);
+const getModelMock = vi.fn(() => carModelRefMock.current);
 
 vi.mock('../ui/useCarModel', () => ({
   useCarModel: () => ({
@@ -13,6 +15,8 @@ vi.mock('../ui/useCarModel', () => ({
     get modelLoaded() {
       return modelLoadedMock;
     },
+    ensureModel: ensureModelMock,
+    getModel: getModelMock,
   }),
 }));
 
@@ -569,6 +573,8 @@ vi.mock('../ui/useCarModel', () => ({
     get modelLoaded() {
       return modelLoadedMock;
     },
+    ensureModel: ensureModelMock,
+    getModel: getModelMock,
   }),
 }));
 

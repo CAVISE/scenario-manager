@@ -1,7 +1,13 @@
-import { useCallback, useLayoutEffect, useRef } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import * as THREE from 'three';
 import { useEditorStore } from '@/store';
-import type { Car } from '@/entities/vehicle';
+import type { Car, CarVisualModel } from '@/entities/vehicle';
 import { useCarModel } from './useCarModel';
 import { useHooks, useEditorRefs } from '@editor/context';
 import { applyColor, cloneMaterials } from '../utils/CarUtils';
@@ -12,11 +18,28 @@ export function useCarMeshSync() {
   const selectedId = useEditorStore((s) =>
     s.selectedIds.length === 1 ? s.selectedIds[0] : undefined
   );
-  const { carModelRef, modelLoaded } = useCarModel();
+  const { carModelRef, modelLoaded, ensureModel, getModel } = useCarModel();
+  const [modelsVersion, setModelsVersion] = useState(0);
   const { sceneRef, carMeshesRef, transformControlsRef, isDraggingRef } =
     useEditorRefs();
   const { updateSceneGraph } = useHooks();
   const lastSyncedCarsRef = useRef<Map<string, Car>>(new Map());
+
+  useEffect(() => {
+    let active = true;
+    const modelKinds = [
+      ...new Set(cars.map((car) => car.visual_model ?? 'legacy')),
+    ] as CarVisualModel[];
+
+    void Promise.all(modelKinds.map((model) => ensureModel(model))).then(() => {
+      if (active) setModelsVersion((version) => version + 1);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [cars, ensureModel]);
+
   const syncMeshes = useCallback(() => {
     const scene = sceneRef.current;
     if (!scene || !carModelRef.current) return;
@@ -50,7 +73,44 @@ export function useCarMeshSync() {
     );
 
     cars.forEach((car) => {
-      const already = meshesById.get(car.id);
+      const visualModel = car.visual_model ?? 'legacy';
+      let already = meshesById.get(car.id);
+
+      if (
+        already &&
+        (already.userData.visualModel as CarVisualModel | undefined) !==
+          visualModel
+      ) {
+        if (
+          (
+            transformControlsRef.current as unknown as {
+              object?: THREE.Object3D;
+            }
+          )?.object === already
+        ) {
+          transformControlsRef.current?.detach();
+        }
+        scene.remove(already);
+        already.traverse((child) => {
+          if ((child as THREE.Mesh).isMesh) {
+            const mesh = child as THREE.Mesh;
+            mesh.geometry.dispose();
+            if (Array.isArray(mesh.material)) {
+              mesh.material.forEach((material) => material.dispose());
+            } else {
+              mesh.material.dispose();
+            }
+          }
+        });
+        carMeshesRef.current = carMeshesRef.current.filter(
+          (mesh) => mesh !== already
+        );
+        meshesById.delete(car.id);
+        lastSyncedCarsRef.current.delete(car.id);
+        already = undefined;
+        structuralChange = true;
+      }
+
       if (already) {
         const previousCar = lastSyncedCarsRef.current.get(car.id);
         if (previousCar === car) return;
@@ -83,12 +143,19 @@ export function useCarMeshSync() {
       }
 
       const wrapper = new THREE.Group();
-      wrapper.userData = { type: 'car', id: car.id };
+      const modelTemplate = getModel(visualModel);
+      if (!modelTemplate) return;
+
+      wrapper.userData = {
+        type: 'car',
+        id: car.id,
+        visualModel,
+      };
       wrapper.position.set(car.x, car.y, car.z);
       wrapper.scale.set(car.scale, car.scale, car.scale);
       wrapper.rotation.z = car.rotation ?? 0;
 
-      const modelInstance = carModelRef.current!.clone(true);
+      const modelInstance = modelTemplate.clone(true);
       modelInstance.position.set(0, 0, 0);
       modelInstance.scale.set(1, 1, 1);
 
@@ -131,13 +198,15 @@ export function useCarMeshSync() {
     selectedId,
     sceneRef,
     carModelRef,
+    getModel,
     carMeshesRef,
     transformControlsRef,
     isDraggingRef,
     updateSceneGraph,
+    modelsVersion,
   ]);
 
   useLayoutEffect(() => {
     syncMeshes();
-  }, [cars, selectedId, modelLoaded, syncMeshes]);
+  }, [cars, selectedId, modelLoaded, modelsVersion, syncMeshes]);
 }

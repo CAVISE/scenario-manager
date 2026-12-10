@@ -59,7 +59,7 @@
 .MuiTextField-root .MuiInputBase-root,
 .MuiInputBase-root {
   min-height: 32px;
-  border-radius: 8px;
+  border-radius: var(--workspace-radius-md);
   transition:
     border-color 160ms ease-in-out,
     box-shadow 160ms ease-in-out,
@@ -72,6 +72,100 @@
   &:focus-within,
   &.Mui-focused {
     border-color: var(--app-primary-color);
-    box-shadow: 0 0 0 3px var(--workspace-focus-ring);
+    box-shadow: 0 0 0 3px
+      color-mix(in oklab, var(--workspace-focus-ring) 24%, transparent);
+  }
+}
+
+.MuiModal-root .MuiBackdrop-root {
+  background-color: rgb(9 17 20 / 68%);
+}
+
+.MuiDialog-paper,
+.MuiPopover-paper,
+.MuiMenu-paper {
+  border: 1px solid var(--workspace-border-subtle);
+  border-radius: var(--workspace-radius-dialog) !important;
+  background: var(--surface-panel);
+  background-image: none;
+  box-shadow: var(--workspace-shadow-raised);
+}
+
+.MuiPopover-paper,
+.MuiMenu-paper {
+  border-radius: var(--workspace-radius-control) !important;
+}
+
+.MuiButton-containedPrimary {
+  background: var(--workspace-gradient-primary-action);
+  color: var(--workspace-on-accent);
+}
+
+.MuiButton-containedPrimary:hover {
+  background: var(--workspace-primary-action-hover);
+}
+
+.MuiButton-root:focus-visible,
+.MuiIconButton-root:focus-visible,
+.MuiMenuItem-root:focus-visible,
+.MuiTab-root:focus-visible,
+.MuiInputBase-root.Mui-focused {
+  outline: 2px solid var(--workspace-focus);
+  outline-offset: 2px;
+}
+
+.MuiButton-root.Mui-disabled,
+.MuiIconButton-root.Mui-disabled,
+.MuiTab-root.Mui-disabled,
+.MuiMenuItem-root.Mui-disabled,
+.MuiInputBase-root.Mui-disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+
+.MuiTooltip-tooltip {
+  border: 1px solid color-mix(in srgb, var(--workspace-accent) 28%, var(--workspace-border));
+  border-radius: var(--workspace-radius-md);
+  background: var(--workspace-chrome);
+  color: var(--workspace-on-chrome);
+  box-shadow: var(--elevation-floating);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.MuiTabs-root {
+  min-height: 38px;
+}
+
+.MuiTab-root {
+  min-height: 38px;
+  padding: 8px 12px;
+  color: var(--workspace-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: none;
+}
+
+.MuiTab-root.Mui-selected {
+  color: var(--workspace-accent);
+}
+
+.MuiTabs-indicator {
+  height: 2px;
+  background: var(--workspace-accent);
+}
+
+.MuiAlert-root {
+  border: 1px solid var(--workspace-border-subtle);
+  border-radius: var(--workspace-radius-md);
+  box-shadow: var(--elevation-card);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .MuiTooltip-tooltip,
+  .MuiPaper-root,
+  .MuiButtonBase-root {
+    transition-duration: 0.01ms !important;
   }
 }

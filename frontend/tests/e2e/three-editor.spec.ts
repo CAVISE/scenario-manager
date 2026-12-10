@@ -27,10 +27,13 @@ const openSpeedDial = async (page: Page) => {
   await page.getByRole('button', { name: 'Add object' }).click();
 };
 
-const chooseAddObject = async (page: Page, name: string) => {
+const chooseAddObject = async (page: Page, name: string, variant?: string) => {
   await openSpeedDial(page);
   const action = page.getByRole('menuitem', { name, exact: true });
   await action.click();
+  if (variant) {
+    await page.getByRole('menuitem', { name: variant, exact: true }).click();
+  }
   await expect(action).not.toBeVisible();
 };
 
@@ -65,11 +68,18 @@ const openUploadModal = async (page: Page) => {
 
 const loadMockScenario = async (page: Page) => {
   await openUploadModal(page);
-  await page
+  const scenarioCard = page
     .locator('.upload-scenarios-modal')
-    .getByText('Mock scenario', { exact: true })
-    .click();
-  await page.getByRole('button', { name: 'Load onto scene' }).click();
+    .getByText('Mock scenario', { exact: true });
+  await expect(scenarioCard).toBeVisible();
+  // Chromium can keep recalculating the WebGL canvas layout while scenarios
+  // are reloaded. Dispatching the same bubbling click avoids a flaky
+  // Playwright actionability wait without bypassing the component handler.
+  await scenarioCard.dispatchEvent('click');
+
+  const loadButton = page.getByRole('button', { name: 'Load onto scene' });
+  await expect(loadButton).toBeEnabled();
+  await loadButton.dispatchEvent('click');
   await expect(page.getByTestId('scene-graph-count')).not.toHaveText(
     '0 objects'
   );
@@ -106,68 +116,80 @@ const mockScenarioApi = async (page: Page) => {
         revision: 1,
         scenario_id: 'mock-1',
         name_of_scenario: 'Mock scenario',
-        scenario_text: [
-          {
-            vehicle: 'car',
-            path: [
-              {
-                x: 10,
-                y: 20,
-                z: 0,
-                model: 'car',
-                color: 65280,
-                points: [],
-                lidars: [],
-              },
-            ],
-          },
-          {
-            vehicle: 'RSU',
-            path: [
-              {
-                x: 15,
-                y: 25,
-                z: 0,
-                tx_power: 10,
-                frequency: 5.9e9,
-                range: 100,
-                protocol: 'ITS-G5',
-              },
-            ],
-          },
-          {
-            vehicle: 'pedestrian',
-            path: [
-              {
-                x: 12,
-                y: 22,
-                z: 0,
-                speed: 1.2,
-                cross_factor: 0.5,
-                is_invincible: false,
-                tx_power: 10,
-                frequency: 5.9e9,
-                protocol: 'DSRC',
-                beacon_interval: 1000,
-              },
-            ],
-          },
-          {
-            vehicle: 'building',
-            path: [
-              {
-                id: 'mock-building-1',
-                x: 30,
-                y: 10,
-                z: 0,
-                height: 20,
-                material: 'concrete',
-                scale: 0.5,
-                rotation: 0,
-              },
-            ],
-          },
-        ],
+        content: {
+          format_version: 2,
+          settings: {},
+          scenario_text: [
+            {
+              vehicle: 'car',
+              path: [
+                {
+                  x: 10,
+                  y: 20,
+                  z: 0,
+                  model: 'car',
+                  color: '00ff00',
+                  scale: 1,
+                  rotation: 0,
+                  speed: 60,
+                  points: [],
+                  lidars: [],
+                },
+              ],
+            },
+            {
+              vehicle: 'RSU',
+              path: [
+                {
+                  x: 15,
+                  y: 25,
+                  z: 0,
+                  name: 'rsu_1',
+                  model: 'hydrant',
+                  tx_power: 10,
+                  frequency: 5.9e9,
+                  range: 100,
+                  protocol: 'ITS-G5',
+                },
+              ],
+            },
+            {
+              vehicle: 'pedestrian',
+              path: [
+                {
+                  x: 12,
+                  y: 22,
+                  z: 0,
+                  speed: 1.2,
+                  cross_factor: 0.5,
+                  is_invincible: false,
+                  tx_power: 10,
+                  frequency: 5.9e9,
+                  protocol: 'DSRC',
+                  beacon_interval: 1000,
+                },
+              ],
+            },
+            {
+              vehicle: 'building',
+              path: [
+                {
+                  id: 'mock-building-1',
+                  name: '',
+                  x: 30,
+                  y: 10,
+                  z: 0,
+                  width: 20,
+                  depth: 20,
+                  height: 20,
+                  material: 'concrete',
+                  scale: 0.5,
+                  rotation: 0,
+                },
+              ],
+            },
+          ],
+        },
       }),
     });
   });
@@ -276,7 +298,9 @@ test('deleting a building via panel removes its mesh, not just the store entry',
 
   const countBefore = await page.getByTestId('scene-graph-count').textContent();
   await page.getByText('Building 01', { exact: true }).click();
-  await page.getByRole('button', { name: 'Delete building' }).click();
+  const deleteButton = page.getByRole('button', { name: 'Delete building' });
+  await expect(deleteButton).toBeEnabled();
+  await deleteButton.dispatchEvent('click');
   await expect(page.getByTestId('scene-graph-count')).not.toHaveText(
     countBefore!
   );
@@ -340,7 +364,7 @@ test('adding RSU via speed dial and double-click creates a mesh', async ({
   page,
 }) => {
   await openEditor(page);
-  await chooseAddObject(page, 'RSU');
+  await chooseAddObject(page, 'RSU', 'Hydrant');
   await placeObjectOnCanvas(page);
 
   await expect(

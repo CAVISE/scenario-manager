@@ -1,29 +1,12 @@
 import type {
   ScenarioApiDetail,
-  ScenarioGroup,
+  ScenarioDetail,
   ScenarioPayload,
 } from './types/IScenarioTypes';
 import {
   validateUpdatePayload,
   validateUploadPayload,
 } from './scenarioValidation';
-
-export function scenarioGroupsFromPayload(
-  scenario: ScenarioPayload['scenario'] | undefined
-): ScenarioGroup[] {
-  if (!scenario) return [];
-  if (Array.isArray(scenario)) return scenario;
-  if ('scenario_text' in scenario && Array.isArray(scenario.scenario_text)) {
-    return scenario.scenario_text;
-  }
-  return [];
-}
-
-export function scenarioToStoredJson(
-  scenario: ScenarioPayload['scenario'] | undefined
-): Record<string, unknown> {
-  return { scenario_text: scenarioGroupsFromPayload(scenario) };
-}
 
 export function toUploadScenarioBody(
   payload: ScenarioPayload,
@@ -42,7 +25,7 @@ export function toUploadScenarioBody(
     description: payload.description ?? undefined,
     preview: payload.preview ?? undefined,
     file_: payload.file_ ?? undefined,
-    scenario: scenarioToStoredJson(payload.scenario),
+    scenario: payload.scenario,
     ...(payload.map ? { map: payload.map } : {}),
   };
 }
@@ -55,7 +38,6 @@ export function toUpdateScenarioBody(
     throw new Error(validation.message);
   }
 
-  const groups = scenarioGroupsFromPayload(payload.scenario);
   return {
     scenario_id: payload.scenario_id,
     ...(payload.revision ? { expected_revision: payload.revision } : {}),
@@ -63,27 +45,15 @@ export function toUpdateScenarioBody(
     annotation: payload.description ?? undefined,
     ...(payload.preview === undefined ? {} : { preview: payload.preview }),
     file_: payload.file_ ?? undefined,
-    ...(payload.scenario !== undefined
-      ? { scenario: scenarioToStoredJson(groups) }
-      : {}),
+    ...(payload.scenario !== undefined ? { scenario: payload.scenario } : {}),
     map: payload.map ?? undefined,
     explicit_clear: payload.explicit_clear ?? false,
   };
 }
 
-export function normalizeLoadedScenario(row: ScenarioApiDetail) {
-  const scenarioText = row.scenario_text;
-  const groups = Array.isArray(scenarioText)
-    ? scenarioText
-    : scenarioText &&
-        typeof scenarioText === 'object' &&
-        'scenario_text' in scenarioText &&
-        Array.isArray(
-          (scenarioText as { scenario_text: ScenarioGroup[] }).scenario_text
-        )
-      ? (scenarioText as { scenario_text: ScenarioGroup[] }).scenario_text
-      : [];
-
+export function normalizeLoadedScenario(
+  row: ScenarioApiDetail
+): ScenarioDetail {
   return {
     scenario_id: row.scenario_id,
     revision: row.revision,
@@ -92,7 +62,7 @@ export function normalizeLoadedScenario(row: ScenarioApiDetail) {
     preview: row.preview ?? null,
     file_: row.file_ ?? null,
     map: row.map ?? null,
-    scenario: groups.length > 0 ? { scenario_text: groups } : undefined,
+    content: row.content,
   };
 }
 

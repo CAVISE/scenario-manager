@@ -1,0 +1,18 @@
+{
+  "scene": {
+    "carrier_frequency": 5900000000,
+    "synthetic_array": true
+  },
+  "transmitters": [],
+  "receivers": [],
+  "buildings": [],
+  "ray_tracing": {
+    "method": "fibonacci",
+    "num_samples": 1000000,
+    "max_depth": 5,
+    "los": true,
+    "reflection": true,
+    "diffraction": true,
+    "scattering": false
+  }
+}

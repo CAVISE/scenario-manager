@@ -1,0 +1,36 @@
+.cavise-icon {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: var(--icon-size-md);
+  height: var(--icon-size-md);
+  vertical-align: middle;
+  shape-rendering: geometricprecision;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.cavise-icon--xs {
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+
+.cavise-icon--sm {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.cavise-icon--lg {
+  width: var(--icon-size-lg);
+  height: var(--icon-size-lg);
+}
+
+.cavise-icon--xl {
+  width: var(--icon-size-xl);
+  height: var(--icon-size-xl);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cavise-icon {
+    transition: none;
+  }
+}

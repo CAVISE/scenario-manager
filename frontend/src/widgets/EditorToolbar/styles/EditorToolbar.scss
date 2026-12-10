@@ -1,14 +1,36 @@
 .editor-toolbar__group {
   display: flex;
-  gap: 2px;
+  gap: 1px;
   align-items: center;
-  padding-inline: 2px;
+  min-height: 36px;
+  padding: 2px;
+  border: 1px solid var(--workspace-border-subtle);
+  border-radius: var(--workspace-radius-tool);
+  background: var(--workspace-surface-inset-technical);
 }
 
 .editor-toolbar__group--separated {
-  padding-right: 6px;
-  margin-right: 4px;
-  border-right: 1px solid var(--workspace-border);
+  padding-right: 2px;
+  margin-right: 0;
+  border-right: 1px solid var(--workspace-border-subtle);
+}
+
+.editor-toolbar__group .MuiIconButton-root {
+  color: var(--workspace-muted);
+  border-radius: var(--workspace-radius-control);
+  transition:
+    background-color var(--motion-fast) var(--motion-ease-standard),
+    color var(--motion-fast) var(--motion-ease-standard);
+}
+
+.editor-toolbar__group .MuiIconButton-root:hover:not(:disabled) {
+  color: var(--workspace-text);
+  background: var(--workspace-hover);
+}
+
+.editor-toolbar__group .MuiIconButton-root:focus-visible {
+  outline: 2px solid var(--workspace-focus);
+  outline-offset: -2px;
 }
 
 .editor-toolbar__menu-icon,

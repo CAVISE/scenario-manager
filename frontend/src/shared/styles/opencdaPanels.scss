@@ -31,3 +31,10 @@
 .opencda-panel__action {
   align-self: flex-start;
 }
+
+.opencda-panel {
+  border-color: var(--workspace-border-subtle);
+  border-radius: var(--workspace-radius-panel);
+  background: var(--surface-panel);
+  box-shadow: var(--elevation-card);
+}

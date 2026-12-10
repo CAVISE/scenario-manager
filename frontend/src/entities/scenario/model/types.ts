@@ -22,3 +22,6 @@ export type Scenario = {
   description: string;
   file_: string | null;
 };
+
+/** A scenario as it is stored on the backend at a given revision. */
+export type SavedScenarioRevision = { id: string; revision: number };

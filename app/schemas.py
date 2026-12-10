@@ -1,6 +1,12 @@
 from typing import Any, Literal, Optional, Union
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    field_serializer,
+    field_validator,
+    model_validator,
+)
 
 from app.chart_schema import ChartDocument
 
@@ -9,6 +15,8 @@ from app.integrations.opencda.config import (
     parse_open_cda_yaml,
     validate_config_object_counts,
 )
+from app.scenario_format.base import MaxTicks
+from app.scenario_format.content import ScenarioContent
 from app.scenario_validation import (
     MAX_OPENDRIVE_LEN,
     extract_scenario_groups,
@@ -29,7 +37,7 @@ class MapOffsets(BaseModel):
 
 class StartSimulationRequest(BaseModel):
     map: str = Field(default="Town10HD", min_length=1, max_length=128)
-    max_ticks: int = Field(default=1000, ge=1, le=10000)
+    max_ticks: MaxTicks = 1000
     map_offsets: MapOffsets = Field(default_factory=MapOffsets)
     scenario_name: str = Field(default="", max_length=200)
     description: str = Field(default="", max_length=4000)
@@ -146,9 +154,7 @@ class UpdateUserStatusRequest(BaseModel):
 
 
 class UpdateUserRequest(BaseModel):
-    login: str = Field(
-        ..., min_length=3, max_length=320, pattern=r"^[A-Za-z0-9_]+$"
-    )
+    login: str = Field(..., min_length=3, max_length=320, pattern=r"^[A-Za-z0-9_]+$")
     role: Literal["admin", "operator", "viewer"]
 
 
@@ -158,6 +164,24 @@ class ResetPasswordRequest(BaseModel):
 
 class ChangePasswordRequest(ResetPasswordRequest):
     current_password: str = Field(..., min_length=1, max_length=256)
+
+
+class SavedScenarioRunRequest(BaseModel):
+    """A run of a saved scenario; the backend builds the configs."""
+
+    revision: int = Field(ge=1, description="The revision the user saw")
+    max_ticks: Optional[MaxTicks] = None
+    xodr: Optional[str] = Field(
+        default=None,
+        max_length=MAX_OPENDRIVE_LEN,
+        description="CARLA OpenDRIVE for maps whose CARLA file differs from "
+        "the editor's (osm-area, strogino); rejected for other maps",
+    )
+
+    @field_validator("xodr", mode="before")
+    @classmethod
+    def validate_xodr(cls, value: Any) -> str | None:
+        return validate_opendrive(value)
 
 
 class StartSimulationResponse(BaseModel):
@@ -172,6 +196,17 @@ class ScenarioValidationIssue(BaseModel):
     path: list[str | int] = Field(default_factory=list)
     severity: Literal["error", "warning"] = "error"
     entity_id: Optional[str] = None
+
+
+class ConfigFileInfo(BaseModel):
+    key: str
+    title: str
+
+
+class ConfigGeneratorInfo(BaseModel):
+    key: str
+    title: str
+    files: list[ConfigFileInfo]
 
 
 class ScenarioValidationResponse(BaseModel):
@@ -239,6 +274,16 @@ class ScenarioDetail(BaseModel):
     annotation: Optional[str]
     file_: Optional[str]
     map: Optional[str]
+    content: ScenarioContent = Field(
+        description="The scenario in storage format 2 with its simulation "
+        "settings. Older saves are upgraded and invalid values replaced by "
+        "defaults; scenario_text holds the stored JSON as it is."
+    )
+
+    @field_serializer("content")
+    def _without_unset_fields(self, content: ScenarioContent):
+        # No return annotation, so the OpenAPI schema stays ScenarioContent.
+        return content.model_dump(mode="json", exclude_none=True)
 
 
 class ScenarioPage(BaseModel):

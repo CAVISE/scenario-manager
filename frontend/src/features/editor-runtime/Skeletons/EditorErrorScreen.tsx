@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import type { CornerProps } from './types/SkeletonTypes';
 import { failedSubsystems } from './constants/editorScreenConstants';
 import { useEditorStore } from '@/store';
+import { CaviseIcon } from '@/shared/ui/Iconography';
 import './styles/EditorErrorScreen.scss';
 const HexErrorLogo: React.FC = () => (
   <svg width="56" height="64" viewBox="0 0 56 64" fill="none">
@@ -139,7 +140,9 @@ export const EditorErrorScreen: React.FC = () => {
                 key={label}
                 className={`sm-err-sys-row${failed ? ' sm-err-sys-row--failed' : ''}`}
               >
-                <span className="sm-err-sys-icon">{failed ? '✕' : '○'}</span>
+                <span className="sm-err-sys-icon">
+                  <CaviseIcon name={failed ? 'error' : 'check'} size="xs" />
+                </span>
                 <span className="sm-err-sys-label">{label}</span>
               </div>
             ))}
@@ -148,7 +151,8 @@ export const EditorErrorScreen: React.FC = () => {
           <div className="sm-err-actions">
             {onRetry && (
               <button className="sm-err-btn sm-err-btn-retry" onClick={onRetry}>
-                ↺ Retry
+                <CaviseIcon name="refresh" size="sm" />
+                Retry
               </button>
             )}
             {onDismiss && (

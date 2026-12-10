@@ -1,5 +1,5 @@
 import '../styles/EditorToolbar.scss';
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
 import { Badge, IconButton, Tooltip } from '@mui/material';
 import { AccountTreeOutlined } from '@mui/icons-material';
 import { Menu as MenuIcon } from '@mui/icons-material';
@@ -9,31 +9,20 @@ import { Security as SecurityIcon } from '@mui/icons-material';
 import { BugReport as BugReportIcon } from '@mui/icons-material';
 import FileMenu from '../menus';
 import ExportMenu from '../menus/ExportMenu';
-import type {
-  EditorToolbarProps,
-  PendingExport,
-} from '../types/EditorToolbarTypes';
-import { downloadFile } from '@scenario-export';
+import type { EditorToolbarProps } from '../types/EditorToolbarTypes';
 import { useHistoryActions } from '@editor/hooks/createEvents/useHistoryActions';
 import { useEditorStore } from '@/store';
 import { EditorToolbarDialogs } from './EditorToolbarDialogs';
 import { EditorToolbarHistoryControls } from './EditorToolbarHistoryControls';
 import { EditorSaveButton } from './EditorSaveButton';
 
-function sanitizeDownloadFilename(name: string, fallback: string): string {
-  const t = name.trim() || fallback;
-  return (
-    t
-      .replace(/[/\\?%*:|"<>]/g, '_')
-      .replace(/\s+/g, ' ')
-      .trim() || fallback
-  );
-}
-
 export const EditorToolbar = ({
   readOnly = false,
+  viewerMode = false,
   onWorkspaceChange,
   onSave,
+  onExport,
+  exportDisabled = false,
   onToggleScene,
   sceneGraphOpen = false,
   showSceneToggle = false,
@@ -49,38 +38,10 @@ export const EditorToolbar = ({
   const [simConfigOpen, setSimConfigOpen] = useState(false);
   const [attackConfigOpen, setAttackConfigOpen] = useState(false);
   const [errorLogOpen, setErrorLogOpen] = useState(false);
-  const [pendingExport, setPendingExport] = useState<PendingExport | null>(
-    null
-  );
-  const [exportFilename, setExportFilename] = useState('');
 
   const { undo, redo, canUndo, canRedo } = useHistoryActions();
 
   const errorCount = useEditorStore((s) => s.errorLog.length);
-
-  const openExportDialog = useCallback(
-    (defaultFilename: string, getContent: (filename: string) => string) => {
-      setExportMenuAnchor(null);
-      setExportFilename(defaultFilename);
-      setPendingExport({ defaultFilename, getContent });
-    },
-    []
-  );
-
-  const closeExportDialog = () => {
-    setPendingExport(null);
-    setExportFilename('');
-  };
-
-  const confirmExportDownload = () => {
-    if (!pendingExport) return;
-    const safe = sanitizeDownloadFilename(
-      exportFilename,
-      pendingExport.defaultFilename
-    );
-    downloadFile(safe, pendingExport.getContent(safe));
-    closeExportDialog();
-  };
 
   return (
     <div className="editor-toolbar" aria-label="Scenario tools">
@@ -115,6 +76,7 @@ export const EditorToolbar = ({
           onClose={() => setFileMenuAnchor(null)}
           onUpload={() => setUploadModalOpen(true)}
           readOnly={readOnly}
+          viewerMode={viewerMode}
           onSave={onSave}
           onWorkspaceChange={onWorkspaceChange}
         />
@@ -129,18 +91,21 @@ export const EditorToolbar = ({
         </Tooltip>
         <ExportMenu
           anchorEl={exportMenuAnchor}
+          disabled={exportDisabled}
           onClose={() => setExportMenuAnchor(null)}
-          openExportDialog={openExportDialog}
+          onExport={onExport}
         />
       </div>
 
-      <EditorToolbarHistoryControls
-        readOnly={readOnly}
-        canUndo={canUndo}
-        canRedo={canRedo}
-        onUndo={undo}
-        onRedo={redo}
-      />
+      {!viewerMode && (
+        <EditorToolbarHistoryControls
+          readOnly={readOnly}
+          canUndo={canUndo}
+          canRedo={canRedo}
+          onUndo={undo}
+          onRedo={redo}
+        />
+      )}
 
       <div className="editor-toolbar__group">
         <Tooltip title="Error log">
@@ -159,33 +124,37 @@ export const EditorToolbar = ({
             </Badge>
           </IconButton>
         </Tooltip>
-        <Tooltip title="Simulation settings">
-          <IconButton
-            size="small"
-            aria-label="Simulation settings"
-            disabled={readOnly}
-            onClick={() => setSimConfigOpen(true)}
-          >
-            <SettingsIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
-        <Tooltip title="Attack settings">
-          <IconButton
-            size="small"
-            aria-label="Attack settings"
-            disabled={readOnly}
-            onClick={() => setAttackConfigOpen(true)}
-          >
-            <SecurityIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
+        {!viewerMode && (
+          <>
+            <Tooltip title="Simulation settings">
+              <IconButton
+                size="small"
+                aria-label="Simulation settings"
+                onClick={() => setSimConfigOpen(true)}
+              >
+                <SettingsIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Attack settings">
+              <IconButton
+                size="small"
+                aria-label="Attack settings"
+                onClick={() => setAttackConfigOpen(true)}
+              >
+                <SecurityIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          </>
+        )}
       </div>
 
-      <EditorSaveButton
-        readOnly={readOnly}
-        isSaving={isSaving}
-        onSave={onSave}
-      />
+      {!viewerMode && (
+        <EditorSaveButton
+          readOnly={readOnly}
+          isSaving={isSaving}
+          onSave={onSave}
+        />
+      )}
 
       <EditorToolbarDialogs
         readOnly={readOnly}
@@ -193,15 +162,10 @@ export const EditorToolbar = ({
         simConfigOpen={simConfigOpen}
         attackConfigOpen={attackConfigOpen}
         errorLogOpen={errorLogOpen}
-        pendingExport={pendingExport}
-        exportFilename={exportFilename}
         onCloseUpload={() => setUploadModalOpen(false)}
         onCloseSimConfig={() => setSimConfigOpen(false)}
         onCloseAttackConfig={() => setAttackConfigOpen(false)}
         onCloseErrorLog={() => setErrorLogOpen(false)}
-        onFilenameChange={setExportFilename}
-        onConfirmExport={confirmExportDownload}
-        onCloseExport={closeExportDialog}
       />
     </div>
   );

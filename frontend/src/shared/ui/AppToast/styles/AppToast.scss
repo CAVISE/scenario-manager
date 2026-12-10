@@ -4,8 +4,8 @@
     align-items: center;
     box-sizing: border-box;
     border: 1px solid rgb(255 255 255 / 18%);
-    border-radius: 12px;
-    box-shadow: 0 16px 38px rgb(5 36 33 / 24%);
+    border-radius: 6px;
+    box-shadow: var(--workspace-shadow-raised);
     color: var(--workspace-on-accent);
     font-weight: 550;
     letter-spacing: 0.01em;
@@ -29,7 +29,7 @@
 
     .MuiButton-root {
       min-width: 0;
-      border-radius: 7px;
+      border-radius: 4px;
       color: var(--workspace-toast-action);
       font-weight: 700;
 

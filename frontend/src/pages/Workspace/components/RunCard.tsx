@@ -1,10 +1,6 @@
-import {
-  AssessmentOutlined,
-  CancelOutlined,
-  StopCircleOutlined,
-} from '@mui/icons-material';
 import { Link } from 'react-router-dom';
 import type { SimulationRun } from '@/features/simulation-runs';
+import { CaviseIcon } from '@/shared/ui/Iconography';
 
 const statusLabel: Record<SimulationRun['status'], string> = {
   queued: 'Queued',
@@ -28,9 +24,15 @@ interface RunCardProps {
   run: SimulationRun;
   isCancelling: boolean;
   onStopOrCancel: (run: SimulationRun) => void;
+  canControl?: boolean;
 }
 
-export function RunCard({ run, isCancelling, onStopOrCancel }: RunCardProps) {
+export function RunCard({
+  run,
+  isCancelling,
+  onStopOrCancel,
+  canControl = true,
+}: RunCardProps) {
   const cancellable = run.status === 'queued' || run.status === 'running';
   const progress = run.max_ticks > 0 ? Math.min(run.tick, run.max_ticks) : 0;
 
@@ -73,22 +75,22 @@ export function RunCard({ run, isCancelling, onStopOrCancel }: RunCardProps) {
       </div>
       <div className="workspace-run-card__actions">
         <Link
-          className="workspace-secondary workspace-run-card__details"
+          className="workspace-button workspace-button--secondary workspace-button--compact workspace-run-card__details"
           to={`/runs/${encodeURIComponent(run.run_id)}`}
         >
           Details
         </Link>
-        {cancellable ? (
+        {canControl && cancellable ? (
           <button
             type="button"
-            className="workspace-secondary workspace-run-card__stop"
+            className="workspace-button workspace-button--secondary workspace-button--compact workspace-run-card__stop"
             disabled={isCancelling}
             onClick={() => onStopOrCancel(run)}
           >
             {run.status === 'running' ? (
-              <StopCircleOutlined />
+              <CaviseIcon name="stop" size="sm" />
             ) : (
-              <CancelOutlined />
+              <CaviseIcon name="close" size="sm" />
             )}
             {isCancelling
               ? 'Updating…'
@@ -99,10 +101,10 @@ export function RunCard({ run, isCancelling, onStopOrCancel }: RunCardProps) {
         ) : null}
         {run.status === 'finished' ? (
           <Link
-            className="workspace-secondary workspace-run-card__results"
+            className="workspace-button workspace-button--secondary workspace-button--compact workspace-run-card__results"
             to={`/editor?workspace=results&run=${encodeURIComponent(run.run_id)}`}
           >
-            <AssessmentOutlined />
+            <CaviseIcon name="results" size="sm" />
             Results
           </Link>
         ) : null}

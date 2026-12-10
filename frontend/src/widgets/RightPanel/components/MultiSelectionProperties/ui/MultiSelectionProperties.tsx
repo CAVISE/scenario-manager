@@ -6,6 +6,7 @@ import {
   resolveSelection,
 } from '@/store/utils/sceneEntities';
 import { useAppToast } from '@/shared/ui/AppToast';
+import { CaviseIcon } from '@/shared/ui/Iconography';
 import { getBatchFields, getCommonValue } from '../model/batchFields';
 import { deleteSelectedObjects } from '../model/batchActions';
 import type { MultiSelectionPropertiesProps } from '../types/MultiSelectionPropertiesTypes';
@@ -69,7 +70,7 @@ export default function MultiSelectionProperties({
                 );
               }}
             >
-              ×
+              <CaviseIcon name="close" size="xs" />
             </button>
           </li>
         ))}

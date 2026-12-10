@@ -28,6 +28,7 @@ export type RightPanelProps = {
   activeTab?: EditorTab;
   showSceneGraph?: boolean;
   readOnly?: boolean;
+  viewerMode?: boolean;
   collapsed?: boolean;
   width?: number;
   onCollapsedChange?: (collapsed: boolean) => void;
@@ -43,6 +44,8 @@ export interface WorkspaceContentProps {
   tab: 'simulation' | 'results';
   controls: ScenarioControls;
   connected: boolean;
+  readOnly?: boolean;
+  viewerMode?: boolean;
   onOpenContext: () => void;
   onOpenResults: () => void;
   preferredResultRunId?: string | null;

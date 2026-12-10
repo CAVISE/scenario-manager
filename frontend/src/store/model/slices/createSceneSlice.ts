@@ -25,6 +25,7 @@ import {
 } from '@/entities/pedestrian';
 import {
   createRsu,
+  freeRsuName,
   removeRsuAtIndex,
   updateRsu,
 } from '@/entities/roadside-unit';
@@ -33,6 +34,8 @@ import type { EditorState } from '../../types/useEditorStoreTypes';
 type SceneSlice = Pick<
   EditorState,
   | 'cars'
+  | 'selectedCarVisualModel'
+  | 'setSelectedCarVisualModel'
   | 'RSUs'
   | 'selectedRsuModel'
   | 'setSelectedRsuModel'
@@ -56,6 +59,7 @@ type SceneSlice = Pick<
   | 'updatePedestrian'
   | 'removePedestrian'
   | 'removeAllPedestrians'
+  | 'replaceScene'
   | 'addRSU'
   | 'addRSUsBatch'
   | 'removeRSU'
@@ -85,6 +89,9 @@ export const createSceneSlice: StateCreator<EditorState, [], [], SceneSlice> = (
   get
 ) => ({
   cars: [],
+  selectedCarVisualModel: 'legacy',
+  setSelectedCarVisualModel: (selectedCarVisualModel) =>
+    set({ selectedCarVisualModel }),
   pedestrians: [],
   points: [],
   buildings: [],
@@ -120,11 +127,33 @@ export const createSceneSlice: StateCreator<EditorState, [], [], SceneSlice> = (
     })),
   removePedestrian: (id) => set((state) => removePedestrian(state, id)),
   removeAllPedestrians: () => set({ pedestrians: [] }),
+  replaceScene: (scene) => {
+    // Loading is not an edit: the history tracker skips this change.
+    set({
+      ...scene,
+      selectedIds: [],
+      selectedObjects: [],
+      isApplyingHistory: true,
+    });
+    set({ isApplyingHistory: false });
+  },
 
   addCar: (x, y, z, model, color, speed = 50) => {
     const id = nanoid();
     set((state) => ({
-      cars: [...state.cars, createCar({ id, x, y, z, model, color, speed })],
+      cars: [
+        ...state.cars,
+        createCar({
+          id,
+          x,
+          y,
+          z,
+          model,
+          color,
+          speed,
+          visual_model: state.selectedCarVisualModel,
+        }),
+      ],
       selectedIds: [id],
       isBuildingMode: false,
     }));
@@ -143,7 +172,7 @@ export const createSceneSlice: StateCreator<EditorState, [], [], SceneSlice> = (
   addRSU: (x, y, z) => {
     const rsu = createRsu({
       id: nanoid(),
-      name: `rsu_${get().RSUs.length + 1}`,
+      name: freeRsuName(get().RSUs),
       model: get().selectedRsuModel,
       x,
       y,
@@ -153,13 +182,14 @@ export const createSceneSlice: StateCreator<EditorState, [], [], SceneSlice> = (
     return rsu.id;
   },
   addRSUsBatch: (rsus) => {
-    const withIds = rsus.map((rsu, index) => ({
-      ...rsu,
-      id: nanoid(),
-      name: rsu.name || `rsu_${index + 1}`,
-    }));
-    set((state) => ({ RSUs: [...state.RSUs, ...withIds] }));
-    return withIds.map((rsu) => rsu.id);
+    const RSUs = [...get().RSUs];
+    const ids = rsus.map((rsu) => {
+      const id = nanoid();
+      RSUs.push({ ...rsu, id, name: freeRsuName(RSUs) });
+      return id;
+    });
+    set({ RSUs });
+    return ids;
   },
   removeRSU: (index) =>
     set((state) => ({ RSUs: removeRsuAtIndex(state.RSUs, index) })),

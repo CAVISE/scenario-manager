@@ -12,6 +12,7 @@ import {
   createNumberFieldOnChange,
 } from '../utils/opencdaFieldUtils';
 import { SimulationConfig } from '@/store';
+import { CaviseIcon } from '@/shared/ui/Iconography';
 import type { SumoConnectionSectionProps } from '../types/opencdaSectionTypes';
 import { SumoQuickPresets } from './SumoQuickPresets';
 
@@ -234,7 +235,10 @@ export const SUMOSection = ({
       >
         SUMO connection: {isHostValid ? host : 'Invalid'}:
         {isPortValid ? port : 'Invalid'} • Client order: {clientOrder} • GUI:{' '}
-        {gui ? '✅ Enabled' : '❌ Disabled'}
+        <span className="sim-config-summary__status">
+          <CaviseIcon name={gui ? 'check' : 'close'} size="xs" />
+          {gui ? 'Enabled' : 'Disabled'}
+        </span>
       </Typography>
 
       <SumoQuickPresets

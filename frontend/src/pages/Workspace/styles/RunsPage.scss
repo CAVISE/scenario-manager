@@ -9,48 +9,126 @@
 }
 
 .workspace-run-summary {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  margin-bottom: 24px;
+  gap: 10px;
+  margin-bottom: 18px;
+  overflow: hidden;
+  border: 1px solid var(--workspace-border-subtle);
+  border-radius: var(--workspace-radius-panel);
+  background: var(--workspace-gradient-research);
+  box-shadow: var(--elevation-card);
+
+  &::before {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2px;
+    background: var(--workspace-gradient-brand);
+    content: '';
+  }
 
   > div {
     display: grid;
     gap: 2px;
-    padding: 16px 18px;
-    border: 1px solid var(--workspace-border);
-    border-radius: 12px;
-    background: var(--workspace-surface);
-    box-shadow: 0 3px 14px rgb(13 66 60 / 6%);
+    min-width: 0;
+    padding: 15px 18px;
+    border-right: 1px solid var(--workspace-border-subtle);
+
+    &:last-child {
+      border-right: 0;
+    }
+  }
+
+  &__icon {
+    display: grid;
+    width: 28px;
+    height: 28px;
+    place-items: center;
+    margin-bottom: 2px;
+    border: 1px solid
+      color-mix(
+        in oklab,
+        var(--workspace-info) 28%,
+        var(--workspace-border-subtle)
+      );
+    border-radius: var(--workspace-radius-xs);
+    background: color-mix(in oklab, var(--workspace-info) 9%, transparent);
+    color: var(--workspace-info);
+  }
+
+  &__metric--active {
+    .workspace-run-summary__icon,
+    strong {
+      border-color: var(--workspace-success-border);
+      color: var(--workspace-success);
+    }
+  }
+
+  &__metric--queued {
+    .workspace-run-summary__icon,
+    strong {
+      border-color: var(--workspace-warning-border);
+      color: var(--workspace-warning);
+    }
+  }
+
+  &__metric--completed {
+    .workspace-run-summary__icon,
+    strong {
+      border-color: var(--workspace-border);
+      color: var(--workspace-info);
+    }
+  }
+
+  .workspace-shell & > div {
+    border-color: var(--workspace-border-subtle);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
   }
 
   strong {
     color: var(--workspace-accent);
-    font-size: 25px;
-    line-height: 1.1;
+    font-family: var(--font-mono);
+    font-size: clamp(26px, 2vw, 30px);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
   }
 
   span {
     color: var(--workspace-muted);
-    font-size: 14px;
+    font-size: 12px;
   }
 }
 
 .workspace-run-list {
   display: grid;
-  gap: 12px;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--workspace-border);
+  border-radius: 6px;
+  background: var(--workspace-surface);
 }
 
 .workspace-run-card {
   display: grid;
   grid-template-columns: minmax(220px, 1.15fr) minmax(250px, 1fr) auto;
   align-items: center;
-  gap: 20px;
-  padding: 20px;
-  border: 1px solid var(--workspace-border);
-  border-radius: 12px;
+  gap: 18px;
+  padding: 16px 18px;
+  border: 0;
+  border-radius: 0;
   background: var(--workspace-surface);
-  box-shadow: 0 3px 14px rgb(13 66 60 / 6%);
+  box-shadow: none;
+
+  &:hover {
+    background: var(--workspace-hover);
+  }
+}
+
+.workspace-run-card + .workspace-run-card {
+  border-top: 1px solid var(--workspace-border);
 }
 
 .workspace-run-card__identity {
@@ -64,13 +142,16 @@
   }
 
   h2 {
-    font-size: 16px;
+    font-family: var(--font-heading);
+    font-size: 15px;
+    font-weight: 650;
+    letter-spacing: -0.005em;
   }
 
   p,
   span {
     color: var(--workspace-muted);
-    font-size: 14px;
+    font-size: 13px;
   }
 
   p {
@@ -80,13 +161,14 @@
 
 .workspace-run-status {
   flex: 0 0 auto;
-  padding: 4px 8px;
+  padding: 3px 7px;
   border: 1px solid var(--workspace-border);
-  border-radius: 999px;
+  border-radius: 4px;
   background: var(--workspace-bg);
   color: var(--workspace-muted);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
 
   &.is-running,
   &.is-finished {
@@ -115,7 +197,8 @@
   gap: 6px;
   min-width: 0;
   color: var(--workspace-muted);
-  font-size: 13px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 
   > span {
     overflow: hidden;
@@ -149,7 +232,7 @@
   align-items: center;
   min-height: 42px;
   box-sizing: border-box;
-  border-radius: 7px;
+  border-radius: 4px;
   padding: 9px 14px;
   text-decoration: none;
 }
@@ -175,7 +258,7 @@
     box-sizing: border-box;
     padding: 9px 14px;
     border: 1px solid var(--workspace-border);
-    border-radius: 7px;
+    border-radius: var(--workspace-radius-md);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -200,14 +283,16 @@
     min-height: 88px;
     padding: 17px;
     border: 1px solid var(--workspace-border);
-    border-radius: 12px;
+    border-radius: 5px;
     background: var(--workspace-surface);
-    box-shadow: 0 3px 14px rgb(13 66 60 / 6%);
+    box-shadow: none;
   }
 
   strong {
     overflow: hidden;
-    font-size: 16px;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -222,7 +307,7 @@
   gap: 4px;
   padding: 16px 18px;
   border: 1px solid var(--workspace-danger-border);
-  border-radius: 10px;
+  border-radius: 5px;
   background: var(--workspace-danger-soft);
   color: var(--workspace-danger);
 }
@@ -234,11 +319,11 @@
 }
 
 .workspace-detail-panel {
-  padding: 20px;
+  padding: 18px;
   border: 1px solid var(--workspace-border);
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--workspace-surface);
-  box-shadow: 0 3px 14px rgb(13 66 60 / 6%);
+  box-shadow: none;
 }
 
 .workspace-detail-panel__heading h2 {
@@ -287,9 +372,9 @@
   display: grid;
   overflow: hidden;
   border: 1px solid var(--workspace-border);
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--workspace-surface);
-  box-shadow: 0 3px 14px rgb(13 66 60 / 6%);
+  box-shadow: none;
 
   article {
     display: grid;
@@ -334,14 +419,14 @@
   width: 36px;
   height: 36px;
   place-items: center;
-  border-radius: 8px;
+  border-radius: 5px;
   background: var(--workspace-accent-soft);
   color: var(--workspace-accent);
 }
 
 @media (width <= 700px) {
   .workspace-run-summary {
-    gap: 8px;
+    gap: 0;
 
     > div {
       padding: 14px 12px;

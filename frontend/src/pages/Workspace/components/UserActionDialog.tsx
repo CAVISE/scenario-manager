@@ -19,6 +19,7 @@ import type { UserRole } from '@/api/types/authTypes';
 import { getApiErrorMessage } from '@/api/errors';
 import { queryClient } from '@/api/queryClient';
 import { hasValidPasswordLength } from './passwordValidation';
+import { CaviseIcon } from '@/shared/ui/Iconography';
 
 export type UserAction =
   | { kind: 'create' }
@@ -121,6 +122,7 @@ export function UserActionDialog({
           <input
             autoFocus={action.kind === 'reset'}
             aria-label="New password"
+            name="new-password"
             required
             type={showPassword ? 'text' : 'password'}
             autoComplete="new-password"
@@ -130,13 +132,17 @@ export function UserActionDialog({
           <button
             type="button"
             className="user-management-password-toggle"
-            aria-label={
-              showPassword ? 'Hide new password' : 'Show new password'
-            }
+            title={showPassword ? 'Hide new password' : 'Show new password'}
             aria-pressed={showPassword}
             onClick={() => setShowPassword((visible) => !visible)}
           >
-            {showPassword ? 'Hide' : 'Show'}
+            <CaviseIcon
+              name={showPassword ? 'visibilityOff' : 'visibility'}
+              size="sm"
+            />
+            <span className="workspace-visually-hidden">
+              {showPassword ? 'Hide new password' : 'Show new password'}
+            </span>
           </button>
         </span>
       </label>
@@ -145,6 +151,7 @@ export function UserActionDialog({
         <span className="user-management-password-field">
           <input
             aria-label="Confirm new password"
+            name="new-password-confirmation"
             required
             type={showConfirmation ? 'text' : 'password'}
             autoComplete="new-password"
@@ -154,7 +161,7 @@ export function UserActionDialog({
           <button
             type="button"
             className="user-management-password-toggle"
-            aria-label={
+            title={
               showConfirmation
                 ? 'Hide password confirmation'
                 : 'Show password confirmation'
@@ -162,7 +169,15 @@ export function UserActionDialog({
             aria-pressed={showConfirmation}
             onClick={() => setShowConfirmation((visible) => !visible)}
           >
-            {showConfirmation ? 'Hide' : 'Show'}
+            <CaviseIcon
+              name={showConfirmation ? 'visibilityOff' : 'visibility'}
+              size="sm"
+            />
+            <span className="workspace-visually-hidden">
+              {showConfirmation
+                ? 'Hide password confirmation'
+                : 'Show password confirmation'}
+            </span>
           </button>
         </span>
       </label>
@@ -199,6 +214,7 @@ export function UserActionDialog({
                   maxLength={320}
                   pattern="[A-Za-z0-9_]+"
                   title="Use 3–320 Latin letters, digits or underscores."
+                  name="login"
                   autoCapitalize="none"
                   spellCheck={false}
                   value={login}
@@ -208,6 +224,7 @@ export function UserActionDialog({
               <label>
                 Role
                 <select
+                  name="role"
                   value={role}
                   disabled={action.keepAdmin}
                   title={
@@ -241,6 +258,7 @@ export function UserActionDialog({
                       maxLength={320}
                       pattern="[A-Za-z0-9_]+"
                       title="At least 3 letters, digits or underscores"
+                      name="login"
                       autoComplete="off"
                       value={login}
                       onChange={(event) => setLogin(event.target.value)}
@@ -249,6 +267,7 @@ export function UserActionDialog({
                   <label>
                     Role
                     <select
+                      name="role"
                       value={role}
                       onChange={(event) =>
                         setRole(event.target.value as UserRole)
