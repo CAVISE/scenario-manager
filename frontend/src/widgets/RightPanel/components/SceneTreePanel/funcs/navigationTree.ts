@@ -33,6 +33,7 @@ export function buildNavigationTree(state: SceneEntities): NavigationNode[] {
       {
         id: `group:${type}`,
         name: `${name} (${members.length})`,
+        groupKind: type,
         children: members.map((item) => ({
           ...toNode(item),
           ...(type === 'car'

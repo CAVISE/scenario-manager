@@ -1,29 +1,93 @@
 :root {
-  --workspace-bg: #f4f7f6;
-  --workspace-surface: #fff;
+  /* CAVISE primitives — exact values from cavise-theme.css. */
+  --cavise-green-500: #5cdb95;
+  --cavise-cyan-500: #3be5ff;
+  --cavise-cyan-400: #76f3ff;
+  --cavise-magenta-500: #830f6f;
+  --cavise-navy-950: #09161b;
+  --cavise-navy-900: #11222a;
+  --cavise-navy-800: #17303a;
+  --cavise-navy-700: #21424f;
+  --cavise-ink-950: #0b181f;
+  --cavise-ink-900: #102028;
+  --cavise-ink-850: #13262f;
+  --cavise-ink-800: #18303a;
+  --cavise-ink-700: #1f3a45;
+  --cavise-ink-600: #2a4854;
+  --cavise-slate-50: #edfff6;
+  --cavise-slate-100: #dafbed;
+  --cavise-slate-200: #b5ddcf;
+  --cavise-slate-500: #8ab2a4;
+  --cavise-slate-700: #45616b;
+  --cavise-slate-900: #11222a;
+
+  /* Semantic light theme. Green is action, cyan is technical/focus. */
+  --workspace-bg: #eff5f3;
+  --workspace-surface: #fcfdfc;
   --workspace-surface-raised: #fff;
-  --workspace-media-bg: #0b302f;
-  --workspace-text: #152b2a;
-  --workspace-muted: #637976;
-  --workspace-border: #dbe5e2;
-  --workspace-border-strong: #c4d4d0;
-  --workspace-accent: #087565;
-  --workspace-primary-action: #087565;
-  --workspace-primary-action-hover: #055f53;
-  --workspace-accent-soft: #e5f4ee;
-  --workspace-hover: #edf5f2;
-  --workspace-chrome: #103937;
-  --workspace-chrome-text: #c7ddd5;
-  --workspace-on-accent: #f4fffa;
-  --workspace-selected: #14685e;
-  --workspace-selected-text: #f4fffa;
-  --workspace-focus: #087b68;
-  --workspace-focus-ring: color-mix(
-    in srgb,
-    var(--workspace-focus) 18%,
-    transparent
+  --workspace-surface-subtle: #e7f1ed;
+  --workspace-surface-inset: #e0ece7;
+  --workspace-surface-input: #f6faf8;
+  --workspace-surface-sidebar: #e0ede7;
+  --workspace-surface-header: #f5faf8;
+  --workspace-surface-selected: #d4ebe0;
+  --workspace-surface-hover: #edf7f3;
+  --workspace-bg-gradient:
+    radial-gradient(circle at 12% 0%, rgb(59 229 255 / 4%), transparent 24%),
+    radial-gradient(circle at 92% 10%, rgb(92 219 149 / 4%), transparent 26%),
+    linear-gradient(in oklab, #f5faf8 0%, #eff5f3 100%);
+  --workspace-surface-gradient: linear-gradient(
+    in oklab,
+    #fff 0%,
+    #fcfdfc 100%
   );
+  --workspace-panel-gradient: linear-gradient(
+    in oklab,
+    #fcfdfc 0%,
+    #f5faf8 100%
+  );
+  --workspace-chrome-gradient: linear-gradient(
+    in oklab,
+    #f5faf8 0%,
+    #edf5f1 100%
+  );
+  --workspace-rail-gradient: linear-gradient(
+    in oklab,
+    #e0ede7 0%,
+    #e8f2ee 100%
+  );
+  --workspace-media-bg: var(--cavise-navy-950);
+  --workspace-text: var(--cavise-navy-900);
+  --workspace-text-strong: var(--cavise-navy-950);
+  --workspace-muted: #45616b;
+  --workspace-subtle-text: #5c6f75;
+  --workspace-border: #8eafa4;
+  --workspace-border-strong: #5f8c7b;
+  --workspace-border-subtle: #c6dbd3;
+  --workspace-accent: #006d80;
+  --workspace-primary-action: #176b49;
+  --workspace-primary-action-hover: #0f5339;
+  --workspace-accent-soft: color-mix(
+    in oklab,
+    var(--cavise-cyan-500) 13%,
+    var(--workspace-surface)
+  );
+  --workspace-hover: color-mix(
+    in oklab,
+    var(--cavise-cyan-500) 8%,
+    var(--workspace-surface)
+  );
+  --workspace-chrome: var(--workspace-surface-header);
+  --workspace-chrome-text: var(--cavise-slate-700);
+  --workspace-on-chrome: var(--cavise-navy-900);
+  --workspace-on-accent: #fff;
+  --workspace-selected: var(--workspace-surface-selected);
+  --workspace-selected-text: var(--cavise-navy-900);
+  --workspace-selected-text-soft: var(--cavise-navy-900);
+  --workspace-focus: var(--workspace-accent);
+  --workspace-focus-ring: var(--workspace-focus);
   --workspace-danger: #b93838;
+  --workspace-on-danger: #fff;
   --workspace-danger-soft: #fff0ef;
   --workspace-danger-border: #e4c8c5;
   --workspace-success: #087b68;
@@ -35,51 +99,303 @@
   --workspace-toast-success: #0c6558;
   --workspace-toast-info: #285f68;
   --workspace-toast-error: #8a3e49;
-  --workspace-toast-action: #d9fff0;
-  --workspace-shadow: 0 10px 30px rgb(16 52 49 / 7%);
-  --workspace-shadow-raised: 0 16px 32px rgb(16 52 49 / 12%);
-  --workspace-radius-sm: 6px;
-  --workspace-radius-md: 10px;
-  --workspace-radius-lg: 14px;
+  --workspace-toast-action: var(--cavise-slate-100);
+  --workspace-tertiary: var(--cavise-magenta-500);
+  --workspace-info: #237483;
+  --workspace-shadow: 0 1px 2px rgb(9 22 27 / 5%), 0 8px 18px rgb(9 22 27 / 6%);
+  --workspace-shadow-raised:
+    0 2px 5px rgb(9 22 27 / 6%), 0 14px 28px rgb(9 22 27 / 11%);
+  --workspace-shadow-floating:
+    0 4px 8px rgb(9 22 27 / 7%), 0 24px 48px rgb(9 22 27 / 14%);
+
+  /* Soft shape system: component geometry is tiered, not one-radius-fits-all. */
+  --workspace-radius-xs: 4px;
+  --workspace-radius-sm: 8px;
+  --workspace-radius-md: 12px;
+  --workspace-radius-lg: 16px;
+  --workspace-radius-xl: 20px;
+  --workspace-radius-2xl: 28px;
+  --workspace-radius-full: 9999px;
+  --workspace-radius-panel: 16px;
+  --workspace-radius-pill: var(--workspace-radius-full);
   --workspace-space-1: 4px;
   --workspace-space-2: 8px;
   --workspace-space-3: 12px;
   --workspace-space-4: 16px;
   --workspace-space-5: 24px;
   --workspace-space-6: 32px;
+
+  /* V8 adaptive density: the same primitives scale with task complexity. */
+  --density-comfortable-control-height: 40px;
+  --density-standard-control-height: 36px;
+  --density-compact-control-height: 32px;
+  --density-engineering-control-height: 32px;
+  --density-comfortable-row-height: 48px;
+  --density-standard-row-height: 40px;
+  --density-compact-row-height: 32px;
+  --density-engineering-row-height: 32px;
+
+  /* Spatial architecture: surfaces describe their relationship to the canvas. */
+  --workspace-surface-canvas: #eaf3f0;
+  --workspace-surface-docked: #eff7f4;
+  --workspace-surface-inset-technical: #e5efeb;
+  --workspace-surface-floating: #fcfdfc;
+  --workspace-surface-overlay: #f7faf9;
+  --workspace-surface-selection: #dcefe5;
+  --workspace-gap-xs: var(--workspace-space-1);
+  --workspace-gap-sm: var(--workspace-space-2);
+  --workspace-gap-md: var(--workspace-space-3);
+  --workspace-gap-lg: var(--workspace-space-4);
+  --workspace-radius-control: 8px;
+  --workspace-radius-tool: 8px;
+  --workspace-radius-dialog: 20px;
+  --workspace-editor-toolbar-height: 46px;
   --workspace-layer-base: 1;
   --workspace-layer-panel: 100;
   --workspace-layer-modal: 1000;
+  --workspace-layer-toast: 1400;
+  --workspace-layer-tooltip: 1500;
+  --workspace-gradient-canvas: var(--workspace-bg-gradient);
+  --workspace-gradient-navigation: var(--workspace-rail-gradient);
+  --workspace-gradient-brand: linear-gradient(
+    135deg,
+    var(--workspace-primary-action),
+    var(--workspace-accent)
+  );
+  --workspace-gradient-primary-action: linear-gradient(
+    135deg,
+    var(--workspace-primary-action),
+    color-mix(
+      in oklab,
+      var(--workspace-primary-action) 78%,
+      var(--cavise-cyan-500)
+    )
+  );
+  --workspace-gradient-selected: linear-gradient(
+    in oklab,
+    #d4ebe0 0%,
+    color-mix(in oklab, var(--cavise-cyan-500) 7%, #edf7f3) 100%
+  );
+  --workspace-gradient-featured:
+    radial-gradient(
+      circle at 100% 0%,
+      color-mix(in oklab, var(--workspace-accent) 9%, transparent),
+      transparent 38%
+    ),
+    var(--workspace-surface-gradient);
+  --workspace-gradient-signature:
+    radial-gradient(ellipse at 92% 0%, rgb(59 229 255 / 15%), transparent 36%),
+    radial-gradient(ellipse at 6% 100%, rgb(92 219 149 / 12%), transparent 46%),
+    linear-gradient(in oklab, #fff 0%, #edf9f3 100%);
+  --workspace-gradient-selector: linear-gradient(
+    in oklab,
+    #eef8f3 0%,
+    #dcefe8 100%
+  );
+  --workspace-gradient-research:
+    radial-gradient(
+      ellipse at 100% 0%,
+      color-mix(in oklab, var(--cavise-cyan-500) 12%, transparent),
+      transparent 42%
+    ),
+    linear-gradient(in oklab, #f8fcfb 0%, #eef7f7 100%);
+  --workspace-gradient-brand-surface: linear-gradient(
+    in oklab,
+    #e1f4eb 0%,
+    #e2f5f8 100%
+  );
+  --workspace-gradient-empty:
+    radial-gradient(
+      circle at 50% 0%,
+      color-mix(in oklab, var(--workspace-accent) 10%, transparent),
+      transparent 48%
+    ),
+    var(--workspace-surface-gradient);
+  --icon-size-xs: 14px;
+  --icon-size-sm: 16px;
+  --icon-size-md: 20px;
+  --icon-size-lg: 24px;
+  --icon-size-xl: 32px;
+  --icon-size-navigation: 19px;
+  --icon-frame-control: 32px;
+  --icon-frame-heading: 48px;
+  --icon-color-action: var(--workspace-accent);
+  --icon-color-technical: var(--workspace-info);
+  --surface-canvas: var(--workspace-bg-gradient);
+  --surface-card: var(--workspace-surface-gradient);
+  --surface-panel: var(--workspace-panel-gradient);
+  --elevation-card: var(--workspace-shadow);
+  --elevation-raised: var(--workspace-shadow-raised);
+  --elevation-floating: var(--workspace-shadow-floating);
+  --border-default: var(--workspace-border-subtle);
+  --border-strong: var(--workspace-border-strong);
+  --motion-ease-emphasized: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-fast: 160ms;
+  --motion-base: 240ms;
+  --motion-slow: 360ms;
 
   color-scheme: light;
 }
 
 :root[data-theme='dark'] {
-  --workspace-bg: #102d2b;
-  --workspace-surface: #163f3c;
-  --workspace-surface-raised: #1a4945;
-  --workspace-media-bg: #0b2927;
-  --workspace-text: #ebf8f1;
-  --workspace-muted: #b9d5cd;
-  --workspace-border: #2a5e59;
-  --workspace-border-strong: #3c746d;
-  --workspace-accent: #93f2c8;
-  --workspace-primary-action: #087b68;
-  --workspace-primary-action-hover: #0c9078;
-  --workspace-accent-soft: #205a51;
-  --workspace-hover: #20534d;
-  --workspace-chrome: #103f3d;
-  --workspace-chrome-text: #cce7db;
-  --workspace-on-accent: #f4fffa;
-  --workspace-selected: #14685e;
-  --workspace-selected-text: #f4fffa;
-  --workspace-focus: #93f2c8;
-  --workspace-focus-ring: color-mix(
+  --workspace-bg: var(--cavise-navy-950);
+  --workspace-surface: var(--cavise-navy-900);
+  --workspace-surface-raised: var(--cavise-navy-800);
+  --workspace-surface-subtle: var(--cavise-ink-900);
+  --workspace-surface-inset: var(--cavise-ink-850);
+  --workspace-surface-input: var(--cavise-ink-800);
+  --workspace-surface-sidebar: var(--cavise-ink-950);
+  --workspace-surface-header: var(--cavise-ink-900);
+  --workspace-surface-selected: color-mix(
     in srgb,
-    var(--workspace-focus) 22%,
+    var(--cavise-cyan-500) 14%,
+    var(--cavise-navy-900)
+  );
+  --workspace-surface-hover: color-mix(
+    in srgb,
+    var(--cavise-cyan-500) 9%,
+    var(--cavise-navy-900)
+  );
+  --workspace-bg-gradient:
+    radial-gradient(circle at 8% 0%, rgb(59 229 255 / 5%), transparent 28%),
+    linear-gradient(
+      145deg,
+      var(--cavise-navy-950) 0%,
+      var(--cavise-ink-950) 100%
+    );
+  --workspace-surface-gradient: linear-gradient(
+    145deg in oklab,
+    var(--cavise-navy-900) 0%,
+    var(--cavise-ink-900) 100%
+  );
+  --workspace-panel-gradient: linear-gradient(
+    180deg in oklab,
+    var(--cavise-navy-800) 0%,
+    var(--cavise-navy-900) 100%
+  );
+  --workspace-chrome-gradient: linear-gradient(
+    180deg in oklab,
+    var(--cavise-ink-900) 0%,
+    var(--cavise-ink-950) 100%
+  );
+  --workspace-rail-gradient: linear-gradient(
+    180deg in oklab,
+    var(--workspace-surface-sidebar) 0%,
+    var(--cavise-ink-950) 100%
+  );
+  --workspace-gradient-canvas: var(--workspace-bg-gradient);
+  --workspace-gradient-navigation: var(--workspace-rail-gradient);
+  --workspace-gradient-brand: linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--cavise-green-500) 78%, var(--cavise-navy-950)),
+    color-mix(in oklab, var(--cavise-cyan-400) 68%, var(--cavise-navy-950))
+  );
+  --workspace-gradient-primary-action: linear-gradient(
+    135deg,
+    var(--workspace-primary-action),
+    color-mix(
+      in oklab,
+      var(--workspace-primary-action) 74%,
+      var(--cavise-cyan-500)
+    )
+  );
+  --workspace-gradient-selected: linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--cavise-green-500) 14%, var(--workspace-surface)),
+    color-mix(in oklab, var(--cavise-cyan-500) 9%, var(--workspace-surface))
+  );
+  --workspace-gradient-featured:
+    radial-gradient(
+      circle at 100% 0%,
+      color-mix(in oklab, var(--workspace-accent) 12%, transparent),
+      transparent 42%
+    ),
+    var(--workspace-surface-gradient);
+  --workspace-gradient-signature:
+    radial-gradient(
+      ellipse at 92% 0%,
+      color-mix(in oklab, var(--cavise-cyan-500) 18%, transparent),
+      transparent 38%
+    ),
+    radial-gradient(
+      ellipse at 8% 100%,
+      color-mix(in oklab, var(--cavise-green-500) 16%, transparent),
+      transparent 46%
+    ),
+    linear-gradient(
+      145deg in oklab,
+      var(--cavise-ink-900) 0%,
+      var(--cavise-navy-950) 100%
+    );
+  --workspace-gradient-selector: linear-gradient(
+    in oklab,
+    var(--cavise-navy-800) 0%,
+    var(--cavise-ink-800) 100%
+  );
+  --workspace-gradient-research:
+    radial-gradient(
+      ellipse at 100% 0%,
+      color-mix(in oklab, var(--cavise-cyan-500) 13%, transparent),
+      transparent 42%
+    ),
+    linear-gradient(
+      145deg in oklab,
+      var(--cavise-navy-900) 0%,
+      var(--cavise-ink-900) 100%
+    );
+  --workspace-gradient-brand-surface: linear-gradient(
+    in oklab,
+    var(--cavise-navy-800) 0%,
+    var(--cavise-ink-800) 100%
+  );
+  --workspace-gradient-empty:
+    radial-gradient(
+      circle at 50% 0%,
+      color-mix(in oklab, var(--workspace-accent) 10%, transparent),
+      transparent 48%
+    ),
+    var(--workspace-surface-gradient);
+  --workspace-media-bg: var(--cavise-ink-950);
+  --workspace-text: var(--cavise-slate-50);
+  --workspace-text-strong: var(--cavise-slate-50);
+  --workspace-muted: var(--cavise-slate-200);
+  --workspace-subtle-text: var(--cavise-slate-500);
+  --workspace-border: var(--cavise-ink-600);
+  --workspace-border-strong: var(--cavise-navy-700);
+  --workspace-border-subtle: color-mix(
+    in srgb,
+    var(--cavise-slate-200) 18%,
     transparent
   );
+  --workspace-accent: var(--cavise-cyan-400);
+  --workspace-primary-action: var(--cavise-green-500);
+  --workspace-primary-action-hover: color-mix(
+    in srgb,
+    var(--cavise-green-500) 76%,
+    var(--cavise-slate-50)
+  );
+  --workspace-accent-soft: color-mix(
+    in srgb,
+    var(--cavise-cyan-500) 13%,
+    var(--workspace-surface)
+  );
+  --workspace-hover: color-mix(
+    in srgb,
+    var(--cavise-cyan-500) 10%,
+    var(--workspace-surface)
+  );
+  --workspace-chrome: var(--workspace-surface-header);
+  --workspace-chrome-text: var(--cavise-slate-200);
+  --workspace-on-chrome: var(--cavise-slate-50);
+  --workspace-on-accent: var(--cavise-navy-950);
+  --workspace-selected: var(--workspace-surface-selected);
+  --workspace-selected-text: var(--cavise-slate-50);
+  --workspace-selected-text-soft: var(--cavise-slate-50);
+  --workspace-focus: var(--cavise-cyan-400);
+  --workspace-focus-ring: var(--workspace-focus);
   --workspace-danger: #ffaaa1;
+  --workspace-on-danger: var(--cavise-navy-950);
   --workspace-danger-soft: #4a2b32;
   --workspace-danger-border: #7f4b52;
   --workspace-success: #93f2c8;
@@ -91,9 +407,29 @@
   --workspace-toast-success: #276e60;
   --workspace-toast-info: #2a6470;
   --workspace-toast-error: #814552;
-  --workspace-toast-action: #d2ffeb;
-  --workspace-shadow: 0 10px 30px rgb(0 0 0 / 18%);
-  --workspace-shadow-raised: 0 16px 32px rgb(0 0 0 / 30%);
+  --workspace-toast-action: var(--cavise-slate-100);
+  --workspace-tertiary: #c879b8;
+  --workspace-info: var(--cavise-cyan-400);
+  --workspace-shadow: 0 10px 30px rgb(0 0 0 / 24%);
+  --workspace-shadow-raised: 0 16px 32px rgb(0 0 0 / 36%);
+  --workspace-shadow-floating:
+    0 4px 10px rgb(0 0 0 / 24%), 0 24px 48px rgb(0 0 0 / 32%);
+  --workspace-surface-canvas: var(--cavise-navy-950);
+  --workspace-surface-docked: var(--cavise-navy-900);
+  --workspace-surface-inset-technical: var(--cavise-ink-850);
+  --workspace-surface-floating: var(--cavise-navy-800);
+  --workspace-surface-overlay: var(--cavise-ink-900);
+  --workspace-surface-selection: var(--cavise-navy-700);
 
   color-scheme: dark;
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  :root[data-theme='dark'] {
+    --workspace-muted: var(--workspace-text);
+    --workspace-border: var(--workspace-border-strong);
+    --workspace-border-strong: var(--workspace-text);
+    --workspace-focus: var(--cavise-cyan-400);
+  }
 }

@@ -1,14 +1,14 @@
 .batch-properties {
   display: grid;
-  gap: 14px;
+  gap: 10px;
   color: var(--workspace-text);
-  font-size: 14px;
+  font-size: 13px;
 
   .batch-help {
     margin: 0;
     color: var(--workspace-muted);
-    font-size: 13px;
-    line-height: 1.5;
+    font-size: 12px;
+    line-height: 1.45;
   }
 
   .batch-fields {
@@ -17,7 +17,7 @@
     margin: 0;
     min-width: 0;
     display: grid;
-    gap: 12px;
+    gap: 10px;
   }
 
   .batch-fields:disabled {
@@ -25,13 +25,15 @@
   }
 
   legend {
-    margin-bottom: 12px;
-    font-weight: 600;
+    margin-bottom: 8px;
+    color: var(--workspace-text-strong);
+    font-size: 12px;
+    font-weight: 650;
   }
 
   .batch-field {
     display: grid;
-    gap: 5px;
+    gap: 4px;
   }
 
   input,
@@ -39,10 +41,10 @@
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
-    padding: 8px;
+    padding: 7px 8px;
     border: 1px solid var(--workspace-border);
-    border-radius: 6px;
-    background: var(--workspace-bg);
+    border-radius: 4px;
+    background: var(--workspace-surface-subtle);
     color: var(--workspace-text);
     font: inherit;
   }
@@ -54,11 +56,17 @@
 
   input[aria-invalid='true'] {
     border-color: var(--workspace-danger);
+    background: color-mix(
+      in srgb,
+      var(--workspace-danger) 5%,
+      var(--workspace-surface-subtle)
+    );
   }
 
   .batch-error {
     color: var(--workspace-danger);
-    font-size: 13px;
+    font-size: 12px;
+    line-height: 1.35;
   }
 
   .batch-selection-list {
@@ -75,7 +83,7 @@
     display: flex;
     align-items: center;
     background: var(--workspace-accent-soft);
-    border-radius: 5px;
+    border-radius: 4px;
   }
 
   li button {
@@ -92,10 +100,23 @@
     text-align: left;
   }
 
+  .batch-selection-list li > button:last-child {
+    display: grid;
+    width: 32px;
+    min-height: 32px;
+    place-items: center;
+  }
+
   .rp-btn,
   .rp-quick-action {
-    font-size: 14px;
-    padding: 9px;
+    font-size: 12px;
+    padding: 8px 9px;
+  }
+
+  input[type='number'],
+  input[inputmode='decimal'] {
+    font-family: var(--type-font-data);
+    font-variant-numeric: tabular-nums;
   }
 
   button:focus-visible,

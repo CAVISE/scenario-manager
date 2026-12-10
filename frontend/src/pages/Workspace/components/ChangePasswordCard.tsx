@@ -5,6 +5,8 @@ import { changePassword } from '@/api/users';
 import { getApiErrorMessage } from '@/api/errors';
 import { queryClient } from '@/api/queryClient';
 import { useAuth } from '@/features/auth';
+import { CaviseIcon } from '@/shared/ui/Iconography';
+import { WorkspaceButton } from '@/shared/ui/WorkspaceButton';
 import { hasValidPasswordLength } from './passwordValidation';
 import '../styles/UserManagement.scss';
 
@@ -42,6 +44,7 @@ export function ChangePasswordCard() {
     },
     onError: (err) => setError(err.message),
   });
+
   function submit(event: FormEvent) {
     event.preventDefault();
     if (mutation.isPending) return;
@@ -61,111 +64,124 @@ export function ChangePasswordCard() {
     setError('');
     mutation.mutate();
   }
+
   return (
-    <div className="workspace-settings-card">
-      <h2>Account security</h2>
-      {!user.authentication_enabled ? (
-        <p className="workspace-settings-card__hint">
-          Password changes are unavailable while authentication is disabled.
-        </p>
-      ) : (
-        <>
+    <div className="workspace-settings-card workspace-settings-card--security">
+      <div className="workspace-settings-card__heading">
+        <span className="workspace-settings-card__icon" aria-hidden="true">
+          <CaviseIcon name="security" size="md" />
+        </span>
+        <div>
+          <h2>Account security</h2>
           <p className="workspace-settings-card__hint">
-            Change the password for {user.login}. Use 12–256 characters.
+            {user.authentication_enabled
+              ? `Change the password for ${user.login}. Use 12–256 characters.`
+              : 'Password changes are unavailable while authentication is disabled.'}
           </p>
-          <form
-            className="user-management-form user-management-password"
-            onSubmit={submit}
-            onChange={() => setSaved(false)}
+        </div>
+      </div>
+      {user.authentication_enabled && (
+        <form
+          className="user-management-form user-management-password"
+          onSubmit={submit}
+          onChange={() => setSaved(false)}
+        >
+          <PasswordField
+            label="Current password"
+            name="current-password"
+            value={current}
+            visible={showCurrent}
+            autoComplete="current-password"
+            onChange={setCurrent}
+            onToggle={() => setShowCurrent((visible) => !visible)}
+          />
+          <PasswordField
+            label="New password"
+            name="new-password"
+            value={password}
+            visible={showPassword}
+            autoComplete="new-password"
+            onChange={setPassword}
+            onToggle={() => setShowPassword((visible) => !visible)}
+          />
+          <PasswordField
+            label="Confirm new password"
+            name="new-password-confirmation"
+            value={confirmation}
+            visible={showConfirmation}
+            autoComplete="new-password"
+            onChange={setConfirmation}
+            onToggle={() => setShowConfirmation((visible) => !visible)}
+          />
+          {error && (
+            <p className="user-management-error" role="alert">
+              {error}
+            </p>
+          )}
+          {saved && <p role="status">Password changed.</p>}
+          <WorkspaceButton
+            type="submit"
+            variant="primary"
+            size="compact"
+            loading={mutation.isPending}
+            loadingLabel="Saving…"
           >
-            <label>
-              Current password
-              <span className="user-management-password-field">
-                <input
-                  aria-label="Current password"
-                  required
-                  type={showCurrent ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  value={current}
-                  onChange={(event) => setCurrent(event.target.value)}
-                />
-                <button
-                  type="button"
-                  className="user-management-password-toggle"
-                  aria-label={
-                    showCurrent
-                      ? 'Hide current password'
-                      : 'Show current password'
-                  }
-                  aria-pressed={showCurrent}
-                  onClick={() => setShowCurrent((visible) => !visible)}
-                >
-                  {showCurrent ? 'Hide' : 'Show'}
-                </button>
-              </span>
-            </label>
-            <label>
-              New password
-              <span className="user-management-password-field">
-                <input
-                  aria-label="New password"
-                  required
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                />
-                <button
-                  type="button"
-                  className="user-management-password-toggle"
-                  aria-label={
-                    showPassword ? 'Hide new password' : 'Show new password'
-                  }
-                  aria-pressed={showPassword}
-                  onClick={() => setShowPassword((visible) => !visible)}
-                >
-                  {showPassword ? 'Hide' : 'Show'}
-                </button>
-              </span>
-            </label>
-            <label>
-              Confirm new password
-              <span className="user-management-password-field">
-                <input
-                  aria-label="Confirm new password"
-                  required
-                  type={showConfirmation ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  value={confirmation}
-                  onChange={(event) => setConfirmation(event.target.value)}
-                />
-                <button
-                  type="button"
-                  className="user-management-password-toggle"
-                  aria-label={
-                    showConfirmation
-                      ? 'Hide password confirmation'
-                      : 'Show password confirmation'
-                  }
-                  aria-pressed={showConfirmation}
-                  onClick={() => setShowConfirmation((visible) => !visible)}
-                >
-                  {showConfirmation ? 'Hide' : 'Show'}
-                </button>
-              </span>
-            </label>
-            {error && (
-              <p className="user-management-error" role="alert">
-                {error}
-              </p>
-            )}
-            {saved && <p role="status">Password changed.</p>}
-            <button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? 'Saving…' : 'Change password'}
-            </button>
-          </form>
-        </>
+            Change password
+          </WorkspaceButton>
+        </form>
       )}
     </div>
+  );
+}
+
+function PasswordField({
+  label,
+  name,
+  value,
+  visible,
+  autoComplete,
+  onChange,
+  onToggle,
+}: {
+  label: string;
+  name: string;
+  value: string;
+  visible: boolean;
+  autoComplete: 'current-password' | 'new-password';
+  onChange: (value: string) => void;
+  onToggle: () => void;
+}) {
+  const toggleLabel = visible
+    ? `Hide ${label.toLowerCase()}`
+    : `Show ${label.toLowerCase()}`;
+
+  return (
+    <label>
+      {label}
+      <span className="user-management-password-field">
+        <input
+          aria-label={label}
+          name={name}
+          required
+          type={visible ? 'text' : 'password'}
+          autoComplete={autoComplete}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <button
+          type="button"
+          className="user-management-password-toggle"
+          title={toggleLabel}
+          aria-pressed={visible}
+          onClick={onToggle}
+        >
+          <CaviseIcon
+            name={visible ? 'visibilityOff' : 'visibility'}
+            size="sm"
+          />
+          <span className="workspace-visually-hidden">{toggleLabel}</span>
+        </button>
+      </span>
+    </label>
   );
 }

@@ -1,6 +1,8 @@
-import { ScienceOutlined } from '@mui/icons-material';
 import { Link } from 'react-router-dom';
 import { useSimulationRuns } from '@/features/simulation-runs';
+import { CaviseIcon } from '@/shared/ui/Iconography';
+import { WorkspaceEmptyState } from '@/shared/ui/WorkspaceEmptyState';
+import { WorkspacePageHeading } from './components/WorkspacePageHeading';
 
 const displayName = (
   scenarioName?: string | null,
@@ -35,23 +37,21 @@ export default function ExperimentCenterPage() {
   }, new Map());
 
   return (
-    <section className="workspace-research-page">
-      <div className="workspace-page-heading">
-        <div>
-          <span className="workspace-kicker">RESEARCH MANAGEMENT</span>
-          <h1>Experiments</h1>
-          <p>
-            Review batches of simulation evidence before the full
-            parameter-sweep workflow is added.
-          </p>
-        </div>
+    <section className="workspace-research-page workspace-research-page--experiments">
+      <WorkspacePageHeading
+        icon="experiments"
+        variant="research"
+        kicker="RESEARCH MANAGEMENT"
+        title="Experiments"
+        description="Review batches of simulation evidence before the full parameter-sweep workflow is added."
+      >
         <Link className="workspace-primary" to="/editor">
           Open editor
         </Link>
-      </div>
+      </WorkspacePageHeading>
 
       <div className="workspace-research-intro">
-        <ScienceOutlined aria-hidden="true" />
+        <CaviseIcon name="experiments" size="xl" />
         <div>
           <strong>Experiment Center is taking shape</strong>
           <p>
@@ -63,41 +63,42 @@ export default function ExperimentCenterPage() {
       </div>
 
       {isLoading ? (
-        <div className="workspace-empty workspace-empty--loading" role="status">
-          <span className="workspace-empty__icon" aria-hidden="true">
-            <ScienceOutlined />
-          </span>
-          <strong>Loading run groups</strong>
-          <p>Collecting current simulation history…</p>
-        </div>
+        <WorkspaceEmptyState
+          icon="experiments"
+          status="loading"
+          title="Loading run groups…"
+          description="Collecting current simulation history…"
+        />
       ) : error ? (
-        <div className="workspace-empty" role="alert">
-          <strong>Could not load simulation groups</strong>
-          <p>The backend may still be starting.</p>
-          <button
-            type="button"
-            className="workspace-secondary"
-            onClick={() => void refresh()}
-          >
-            Try again
-          </button>
-        </div>
+        <WorkspaceEmptyState
+          icon="experiments"
+          status="error"
+          title="Could not load simulation groups"
+          description="The backend may still be starting."
+          action={
+            <button
+              type="button"
+              className="workspace-button workspace-button--secondary workspace-button--compact"
+              onClick={() => void refresh()}
+            >
+              Try again
+            </button>
+          }
+        />
       ) : !groups.size ? (
-        <div className="workspace-empty">
-          <span className="workspace-empty__icon" aria-hidden="true">
-            <ScienceOutlined />
-          </span>
-          <strong>No run groups yet</strong>
-          <p>
-            Launch a scenario to create the first unit of research evidence.
-          </p>
-          <Link
-            className="workspace-primary workspace-empty__action"
-            to="/editor"
-          >
-            Open editor
-          </Link>
-        </div>
+        <WorkspaceEmptyState
+          icon="experiments"
+          title="No run groups yet"
+          description="Launch a scenario to create the first unit of research evidence."
+          action={
+            <Link
+              className="workspace-button workspace-button--primary workspace-button--default workspace-empty__action"
+              to="/editor"
+            >
+              Open editor
+            </Link>
+          }
+        />
       ) : (
         <div className="workspace-experiment-list">
           {[...groups.values()].map((group) => (

@@ -3,6 +3,7 @@ import type { CornerProps } from './types/SkeletonTypes';
 import { loadingSubsystems } from './constants/editorScreenConstants';
 import { useHooks } from '../context';
 import { HexLogo } from '@/shared/ui/HexLogo';
+import { CaviseIcon } from '@/shared/ui/Iconography';
 import './styles/EditorLoadingScreen.scss';
 export const EditorLoadingScreen = () => {
   const { loadingProgress, loadingText } = useHooks();
@@ -70,7 +71,10 @@ export const EditorLoadingScreen = () => {
                 className={`sm-loader-sys-row sm-loader-sys-row--${i}${loadingProgress >= threshold ? ' sm-loader-sys-row--ready' : ''}`}
               >
                 <span className="sm-loader-sys-icon">
-                  {loadingProgress >= threshold ? '✓' : '○'}
+                  <CaviseIcon
+                    name={loadingProgress >= threshold ? 'check' : 'clock'}
+                    size="xs"
+                  />
                 </span>
                 <span className="sm-loader-sys-label">{label}</span>
               </div>

@@ -1,10 +1,6 @@
-import {
-  AssessmentOutlined,
-  CancelOutlined,
-  StopCircleOutlined,
-} from '@mui/icons-material';
 import { Link } from 'react-router-dom';
 import type { SimulationRun } from '@/features/simulation-runs';
+import { CaviseIcon } from '@/shared/ui/Iconography';
 
 const statusLabel: Record<SimulationRun['status'], string> = {
   queued: 'Queued',
@@ -79,7 +75,7 @@ export function RunCard({
       </div>
       <div className="workspace-run-card__actions">
         <Link
-          className="workspace-secondary workspace-run-card__details"
+          className="workspace-button workspace-button--secondary workspace-button--compact workspace-run-card__details"
           to={`/runs/${encodeURIComponent(run.run_id)}`}
         >
           Details
@@ -87,14 +83,14 @@ export function RunCard({
         {canControl && cancellable ? (
           <button
             type="button"
-            className="workspace-secondary workspace-run-card__stop"
+            className="workspace-button workspace-button--secondary workspace-button--compact workspace-run-card__stop"
             disabled={isCancelling}
             onClick={() => onStopOrCancel(run)}
           >
             {run.status === 'running' ? (
-              <StopCircleOutlined />
+              <CaviseIcon name="stop" size="sm" />
             ) : (
-              <CancelOutlined />
+              <CaviseIcon name="close" size="sm" />
             )}
             {isCancelling
               ? 'Updating…'
@@ -105,10 +101,10 @@ export function RunCard({
         ) : null}
         {run.status === 'finished' ? (
           <Link
-            className="workspace-secondary workspace-run-card__results"
+            className="workspace-button workspace-button--secondary workspace-button--compact workspace-run-card__results"
             to={`/editor?workspace=results&run=${encodeURIComponent(run.run_id)}`}
           >
-            <AssessmentOutlined />
+            <CaviseIcon name="results" size="sm" />
             Results
           </Link>
         ) : null}

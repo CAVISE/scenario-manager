@@ -1,0 +1,41 @@
+.workspace-empty__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--workspace-space-2);
+  margin-top: var(--workspace-space-2);
+}
+
+.workspace-empty--error {
+  border-color: var(--workspace-danger-border);
+  background:
+    radial-gradient(
+      circle at 50% 0%,
+      color-mix(in oklab, var(--workspace-danger) 9%, transparent),
+      transparent 42%
+    ),
+    var(--surface-card);
+
+  .workspace-empty__icon {
+    border-color: var(--workspace-danger-border);
+    background: var(--workspace-danger-soft);
+    color: var(--workspace-danger);
+  }
+}
+
+.workspace-empty--loading .workspace-empty__icon {
+  animation: workspace-empty-breathe 1.4s ease-in-out infinite;
+}
+
+@keyframes workspace-empty-breathe {
+  50% {
+    opacity: 0.72;
+    transform: scale(1.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-empty--loading .workspace-empty__icon {
+    animation: none;
+  }
+}

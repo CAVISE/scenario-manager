@@ -1,14 +1,29 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useScenarioManager } from '../StartPage/hooks/useScenarioManager';
 import { ScenarioCards } from './ScenarioCards';
 import { useAuth } from '@/features/auth';
+import { CaviseIcon } from '@/shared/ui/Iconography';
+import { WorkspacePageHeading } from './components/WorkspacePageHeading';
 
 export default function ScenariosPage() {
   const { user } = useAuth();
   const manager = useScenarioManager();
   const canEdit = user.role !== 'viewer';
-  const [query, setQuery] = useState('');
-  const [sort, setSort] = useState('newest');
+  const [params, setParams] = useSearchParams();
+  const query = params.get('q') ?? '';
+  const sort = params.get('sort') === 'name' ? 'name' : 'newest';
+  const updateFilter = (key: string, value: string) => {
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        return next;
+      },
+      { replace: true }
+    );
+  };
   const items = useMemo(
     () =>
       manager.scenarios
@@ -24,35 +39,47 @@ export default function ScenariosPage() {
   );
   return (
     <section>
-      <div className="workspace-page-heading">
-        <div>
-          <span className="workspace-kicker">SCENARIO LIBRARY</span>
-          <h1>Scenarios</h1>
-          <p>Open a saved scenario or start a new one.</p>
-        </div>
+      <WorkspacePageHeading
+        icon="scenarios"
+        variant="management"
+        kicker="SCENARIO LIBRARY"
+        title="Scenarios"
+        description="Open a saved scenario or start a new one."
+      >
         {canEdit && (
           <button
             type="button"
-            className="workspace-primary"
+            className="workspace-button workspace-button--primary workspace-button--default"
             onClick={manager.handleCreateNew}
           >
-            + Create scenario
+            <CaviseIcon name="add" size="sm" />
+            Create scenario
           </button>
         )}
-      </div>
+      </WorkspacePageHeading>
       <div className="workspace-list-tools">
-        <input
-          type="search"
-          aria-label="Search scenarios"
-          placeholder="Search scenarios…"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
+        <div className="workspace-search-field">
+          <CaviseIcon name="search" size="sm" />
+          <input
+            type="search"
+            name="scenario-search"
+            autoComplete="off"
+            spellCheck={false}
+            aria-label="Search scenarios"
+            placeholder="Search scenarios…"
+            value={query}
+            onChange={(event) => updateFilter('q', event.target.value)}
+          />
+        </div>
         <label>
-          Sort by{' '}
+          <span className="workspace-sort-label">
+            <CaviseIcon name="sort" size="sm" />
+            Sort by
+          </span>{' '}
           <select
+            name="scenario-sort"
             value={sort}
-            onChange={(event) => setSort(event.target.value)}
+            onChange={(event) => updateFilter('sort', event.target.value)}
           >
             <option value="newest">Newest created</option>
             <option value="name">Name</option>
@@ -60,12 +87,14 @@ export default function ScenariosPage() {
         </label>
       </div>
       {!manager.isLoading && !manager.isError && (
-        <p className="workspace-count">
+        <p className="workspace-count" role="status" aria-live="polite">
           {items.length} scenarios{query ? ` matching “${query}”` : ''}
         </p>
       )}
       <ScenarioCards
         items={items}
+        filtered={Boolean(query)}
+        onClearFilter={() => updateFilter('q', '')}
         currentId={manager.scenario.id}
         onOpen={manager.handleOpen}
         onCreate={canEdit ? manager.handleCreateNew : undefined}

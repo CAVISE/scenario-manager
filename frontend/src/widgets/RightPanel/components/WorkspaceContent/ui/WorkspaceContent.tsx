@@ -3,6 +3,7 @@ import { useEditorStore } from '@/store';
 import { useStopSimulationMutation } from '@editor/hooks/useApiHooks/useSimulationMutation';
 import { useNoticeWithToast } from '@/shared/ui/AppToast';
 import { ResultsWorkspace } from '@/features/results';
+import { CaviseIcon } from '@/shared/ui/Iconography';
 import type { WorkspaceContentProps } from '../../../types/PanelTypes';
 
 export function WorkspaceContent({
@@ -194,7 +195,7 @@ export function WorkspaceContent({
           className="rp-quick-action"
           onClick={onOpenContext}
         >
-          Scenario context →
+          Scenario context <CaviseIcon name="arrowForward" size="sm" />
         </button>
       )}
       {!connected && (

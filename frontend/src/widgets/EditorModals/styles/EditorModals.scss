@@ -4,7 +4,7 @@
   left: 50%;
   background: var(--workspace-surface);
   border: 1px solid var(--workspace-border);
-  border-radius: 16px;
+  border-radius: 6px;
   box-shadow: var(--workspace-shadow);
   transform: translate(-50%, -50%);
 }
@@ -54,7 +54,7 @@
 
   &__item {
     border: 1px solid transparent !important;
-    border-radius: 10px !important;
+    border-radius: 5px !important;
     transition:
       transform 170ms cubic-bezier(0.2, 0.8, 0.2, 1),
       background-color 140ms ease,

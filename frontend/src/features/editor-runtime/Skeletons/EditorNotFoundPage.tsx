@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import type { CornerProps } from './types/SkeletonTypes';
 import { notFoundLogLines } from './constants/editorScreenConstants';
 import { HexLogo } from '@/shared/ui/HexLogo';
+import { CaviseIcon } from '@/shared/ui/Iconography';
 import './styles/EditorNotFoundPage.scss';
 
 export const Corner: React.FC<CornerProps> = ({ pos }) => (
@@ -70,7 +71,7 @@ export const NotFoundPage: React.FC = () => {
               className="nf-btn nf-btn-primary"
               onClick={() => window.history.back()}
             >
-              ← Go Back
+              <CaviseIcon name="undo" size="sm" /> Go Back
             </button>
             <button
               className="nf-btn nf-btn-secondary"

@@ -1,14 +1,12 @@
-import {
-  AssessmentOutlined,
-  PlayCircleOutlined,
-  RefreshOutlined,
-} from '@mui/icons-material';
 import { Link } from 'react-router-dom';
 import { useAppToast } from '@/shared/ui/AppToast';
 import { useAuth } from '@/features/auth';
 import { useSimulationRuns } from '@/features/simulation-runs';
 import type { SimulationRun } from '@/features/simulation-runs';
+import { CaviseIcon } from '@/shared/ui/Iconography';
+import { WorkspaceEmptyState } from '@/shared/ui/WorkspaceEmptyState';
 import { RunCard } from './components/RunCard';
+import { WorkspacePageHeading } from './components/WorkspacePageHeading';
 import './styles/RunsPage.scss';
 
 export default function RunsPage() {
@@ -41,34 +39,44 @@ export default function RunsPage() {
 
   return (
     <section className="workspace-runs">
-      <div className="workspace-page-heading">
-        <div>
-          <span className="workspace-kicker">SIMULATION ACTIVITY</span>
-          <h1>Runs</h1>
-          <p>Monitor CARLA capacity, queued work and completed simulations.</p>
-        </div>
+      <WorkspacePageHeading
+        icon="simulation"
+        variant="research"
+        kicker="SIMULATION ACTIVITY"
+        title="Runs"
+        description="Monitor CARLA capacity, queued work and completed simulations."
+      >
         <button
           type="button"
-          className="workspace-secondary workspace-refresh"
+          className="workspace-button workspace-button--secondary workspace-button--compact workspace-refresh"
           onClick={() => void refresh()}
           disabled={isRefreshing}
         >
-          <RefreshOutlined aria-hidden="true" />
+          <CaviseIcon name="refresh" size="sm" />
           {isRefreshing ? 'Refreshing…' : 'Refresh'}
         </button>
-      </div>
+      </WorkspacePageHeading>
       <div className="workspace-run-summary" aria-label="Run summary">
-        <div>
+        <div className="workspace-run-summary__metric workspace-run-summary__metric--active">
+          <span className="workspace-run-summary__icon" aria-hidden="true">
+            <CaviseIcon name="play" size="sm" />
+          </span>
           <strong>{inProgress.length}</strong>
           <span>In progress</span>
         </div>
-        <div>
+        <div className="workspace-run-summary__metric workspace-run-summary__metric--queued">
+          <span className="workspace-run-summary__icon" aria-hidden="true">
+            <CaviseIcon name="clock" size="sm" />
+          </span>
           <strong>
             {runs.filter((run) => run.status === 'queued').length}
           </strong>
           <span>Queued</span>
         </div>
-        <div>
+        <div className="workspace-run-summary__metric workspace-run-summary__metric--completed">
+          <span className="workspace-run-summary__icon" aria-hidden="true">
+            <CaviseIcon name="check" size="sm" />
+          </span>
           <strong>
             {runs.filter((run) => run.status === 'finished').length}
           </strong>
@@ -76,42 +84,42 @@ export default function RunsPage() {
         </div>
       </div>
       {isLoading ? (
-        <div className="workspace-empty workspace-empty--loading" role="status">
-          <span className="workspace-empty__icon" aria-hidden="true">
-            <PlayCircleOutlined />
-          </span>
-          <strong>Loading simulation runs</strong>
-          <p>Checking the current CARLA queue…</p>
-        </div>
+        <WorkspaceEmptyState
+          icon="simulation"
+          status="loading"
+          title="Loading simulation runs…"
+          description="Checking the current CARLA queue…"
+        />
       ) : error ? (
-        <div className="workspace-empty" role="alert">
-          <span className="workspace-empty__icon" aria-hidden="true">
-            <AssessmentOutlined />
-          </span>
-          <strong>Could not load simulation runs</strong>
-          <p>The backend may be restarting. Refresh to try again.</p>
-          <button
-            type="button"
-            className="workspace-secondary"
-            onClick={() => void refresh()}
-          >
-            Try again
-          </button>
-        </div>
+        <WorkspaceEmptyState
+          icon="results"
+          status="error"
+          title="Could not load simulation runs"
+          description="The backend may be restarting. Refresh to try again."
+          action={
+            <button
+              type="button"
+              className="workspace-button workspace-button--secondary workspace-button--compact"
+              onClick={() => void refresh()}
+            >
+              Try again
+            </button>
+          }
+        />
       ) : !runs.length ? (
-        <div className="workspace-empty">
-          <span className="workspace-empty__icon" aria-hidden="true">
-            <PlayCircleOutlined />
-          </span>
-          <strong>No simulation runs yet</strong>
-          <p>Open a scenario in the editor to create the first run.</p>
-          <Link
-            className="workspace-primary workspace-empty__action"
-            to="/editor"
-          >
-            Open editor
-          </Link>
-        </div>
+        <WorkspaceEmptyState
+          icon="simulation"
+          title="No simulation runs yet"
+          description="Open a scenario in the editor to create the first run."
+          action={
+            <Link
+              className="workspace-button workspace-button--primary workspace-button--default workspace-empty__action"
+              to="/editor"
+            >
+              Open editor
+            </Link>
+          }
+        />
       ) : (
         <div className="workspace-run-list">
           {runs.map((run) => (

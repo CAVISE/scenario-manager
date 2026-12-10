@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from '@mui/material';
 import { useEditorStore } from '@/store';
+import { CaviseIcon } from '@/shared/ui/Iconography';
 import type { ScenarioControlWidgetProps } from '../types/ScenarioControlWidgetTypes';
 import { ScenarioPreflight } from './ScenarioPreflight';
 
@@ -121,7 +122,7 @@ export default function ScenarioControlWidget({
             disabled={disabled}
             onClick={onOpenSettings}
           >
-            Simulation parameters <span aria-hidden="true">→</span>
+            Simulation parameters <CaviseIcon name="arrowForward" size="sm" />
           </button>
         )}
         {!viewerMode && (
@@ -130,7 +131,7 @@ export default function ScenarioControlWidget({
             className="rp-quick-action"
             onClick={onOpenSimulation}
           >
-            Open simulation <span aria-hidden="true">→</span>
+            Open simulation <CaviseIcon name="arrowForward" size="sm" />
           </button>
         )}
         <button
@@ -138,7 +139,7 @@ export default function ScenarioControlWidget({
           className="rp-quick-action"
           onClick={onOpenResults}
         >
-          View results <span aria-hidden="true">→</span>
+          View results <CaviseIcon name="arrowForward" size="sm" />
         </button>
       </div>
       {!viewerMode && (

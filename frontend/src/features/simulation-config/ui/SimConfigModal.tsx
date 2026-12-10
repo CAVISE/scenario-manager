@@ -112,14 +112,16 @@ export default function SimConfigModal({ open, onClose }: SimConfigModalProps) {
           <Tab className="sim-config-modal__tab" label="MPC" />
         </Tabs>
 
-        {tab === 0 && <OmnetTab />}
-        {tab === 1 && <ArteryTab />}
-        {tab === 2 && <SionnaTab />}
-        {tab === 3 && <CarlaTab onMapLoaded={onClose} />}
-        {tab === 4 && <OpenCDATab />}
-        {tab === 5 && <SumoTab />}
-        {tab === 6 && <CapiTab />}
-        {tab === 7 && <MpcTab />}
+        <div className="sim-config-modal__body">
+          {tab === 0 && <OmnetTab />}
+          {tab === 1 && <ArteryTab />}
+          {tab === 2 && <SionnaTab />}
+          {tab === 3 && <CarlaTab onMapLoaded={onClose} />}
+          {tab === 4 && <OpenCDATab />}
+          {tab === 5 && <SumoTab />}
+          {tab === 6 && <CapiTab />}
+          {tab === 7 && <MpcTab />}
+        </div>
 
         <Stack
           direction="row"

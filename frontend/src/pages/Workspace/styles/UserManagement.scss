@@ -1,6 +1,6 @@
 .user-management-card {
   max-width: none;
-  padding: 28px;
+  padding: 20px;
 }
 
 .user-management-form {
@@ -15,16 +15,21 @@
   select {
     width: 100%;
     box-sizing: border-box;
-    padding: 11px 12px;
+    min-height: 42px;
+    padding: 10px 12px;
     border: 1px solid var(--workspace-border, #8b9995);
-    border-radius: 6px;
+    border-radius: var(--workspace-radius-control);
     color: inherit;
-    background: var(--workspace-surface, #fff);
+    background: var(--workspace-surface-input, #f6faf8);
     font: inherit;
+    transition:
+      border-color var(--motion-fast) ease,
+      background-color var(--motion-fast) ease,
+      box-shadow var(--motion-fast) ease;
   }
 
   select {
-    color-scheme: dark;
+    color-scheme: light dark;
 
     option {
       background: var(--workspace-surface, #fff);
@@ -38,6 +43,24 @@
     outline: 0;
     box-shadow: 0 0 0 3px var(--workspace-focus-ring);
   }
+
+  input:hover:not(:disabled),
+  select:hover:not(:disabled) {
+    border-color: var(--workspace-border-strong);
+    background: var(--workspace-surface-raised);
+  }
+
+  input:disabled,
+  select:disabled {
+    cursor: not-allowed;
+    background: var(--workspace-surface-inset);
+    opacity: 0.62;
+  }
+
+  input[aria-invalid='true'],
+  select[aria-invalid='true'] {
+    border-color: var(--workspace-danger);
+  }
 }
 
 .user-management-password-field {
@@ -47,6 +70,18 @@
   input {
     padding-right: 72px !important;
   }
+}
+
+.workspace-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 .user-management-password-toggle {
@@ -64,6 +99,11 @@
   cursor: pointer;
   transform: translateY(-50%);
 
+  .cavise-icon {
+    width: 16px;
+    height: 16px;
+  }
+
   &:focus-visible {
     outline: 2px solid var(--workspace-accent);
     outline-offset: 1px;
@@ -73,14 +113,14 @@
 .user-management-password {
   max-width: 460px;
 
-  button {
+  button[type='submit'] {
     cursor: pointer;
     padding: 10px 18px;
-    border-radius: 6px;
+    border-radius: var(--workspace-radius-control);
     font: inherit;
   }
 
-  button:disabled {
+  button[type='submit']:disabled {
     cursor: wait;
     opacity: 0.6;
   }
@@ -94,7 +134,7 @@
   .user-management-dialog-action {
     min-height: 42px;
     padding: 10px 18px;
-    border-radius: 8px;
+    border-radius: 4px;
     font-size: 14px;
     font-weight: 600;
     text-transform: none;
@@ -102,7 +142,7 @@
 
   .user-management-dialog-action--danger:not(:disabled) {
     background-color: var(--workspace-danger);
-    color: var(--workspace-surface);
+    color: var(--workspace-on-danger);
 
     &:hover {
       background-color: color-mix(
@@ -132,7 +172,7 @@
 .user-management-notice {
   padding: 14px 18px;
   border: 1px solid var(--workspace-border);
-  border-radius: 8px;
+  border-radius: var(--workspace-radius-control);
   background: var(--workspace-accent-soft);
 }
 
@@ -192,14 +232,17 @@
 
   th,
   td {
-    padding: 16px 12px;
-    border-bottom: 1px solid var(--workspace-border);
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--workspace-border-subtle);
+    font-variant-numeric: tabular-nums;
   }
 
   thead th {
     color: var(--workspace-muted);
-    font-size: 13px;
-    font-weight: 500;
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
   }
 
   tbody th {
@@ -210,22 +253,20 @@
   small {
     font-weight: normal;
   }
+
+  tbody tr {
+    transition: background-color var(--motion-fast) ease;
+  }
+
+  tbody tr:hover {
+    background: var(--workspace-hover);
+  }
 }
 
 .user-management-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.user-management-actions > button:first-child {
-  border-color: var(--workspace-primary-action);
-  background: var(--workspace-primary-action);
-  color: var(--workspace-on-accent);
-}
-
-.user-management-actions > button:first-child:hover:not(:disabled) {
-  background: var(--workspace-primary-action-hover);
 }
 
 .user-management-more {
@@ -239,7 +280,7 @@
   box-sizing: border-box;
   place-items: center;
   border: 1px solid var(--workspace-border);
-  border-radius: 8px;
+  border-radius: var(--workspace-radius-control);
   background: var(--workspace-surface);
   color: var(--workspace-text);
   cursor: pointer;
@@ -268,7 +309,7 @@
   gap: 2px;
   padding: 6px;
   border: 1px solid var(--workspace-border);
-  border-radius: 9px;
+  border-radius: var(--workspace-radius-control);
   background: var(--workspace-surface-raised);
   box-shadow: var(--workspace-shadow-raised);
 }
@@ -288,12 +329,37 @@
 }
 
 .user-management-status {
-  display: inline-block;
-  border-radius: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  border-radius: var(--workspace-radius-pill);
   padding: 4px 12px;
   background: var(--workspace-accent-soft);
   color: var(--workspace-accent);
   font-size: 13px;
+}
+
+.user-management-status .cavise-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.user-management-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--workspace-text);
+  white-space: nowrap;
+}
+
+.user-management-role .cavise-icon {
+  color: var(--workspace-accent);
+}
+
+.user-management-more summary .cavise-icon {
+  width: 18px;
+  height: 18px;
 }
 
 .user-management-status--disabled {

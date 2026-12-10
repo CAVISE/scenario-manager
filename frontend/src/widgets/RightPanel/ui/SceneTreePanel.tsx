@@ -10,6 +10,7 @@ import { RightPanelHeader } from '../components/RightPanelHeader';
 import { RightPanelFooter } from '../components/RightPanelFooter';
 import { useResizablePanel } from '@widgets/EditorUI/model/useResizablePanel';
 import { RightPanelEditContent } from '../components/RightPanelEditContent';
+import { CaviseIcon } from '@/shared/ui/Iconography';
 
 export default function RightPanel({
   activeTab = 'edit',
@@ -45,7 +46,9 @@ export default function RightPanel({
           setChangePanelMode();
         }}
       >
-        <span className="rp-toggle-arrow">❯</span>
+        <span className="rp-toggle-arrow">
+          <CaviseIcon name="arrowForward" size="sm" />
+        </span>
       </button>
 
       <div

@@ -1,23 +1,24 @@
+import { useState } from 'react';
 import {
-  AssessmentOutlined,
-  HubOutlined,
-  PlayCircleOutlined,
-  StorageOutlined,
-} from '@mui/icons-material';
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+} from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useSimulationRuns } from '@/features/simulation-runs';
+import { CaviseIcon } from '@/shared/ui/Iconography';
+import { WorkspaceButton } from '@/shared/ui/WorkspaceButton';
 import './WorkspaceDashboard.scss';
 
-type HealthResponse = { status: 'ok'; db: 'connected' };
-
+type HealthResponse = { status: string; db?: string };
 interface WorkspaceDashboardProps {
   scenarioName: string;
   scenariosCount: number;
   scenariosLoading: boolean;
 }
-
 const isInProgress = (status: string) =>
   status === 'queued' || status === 'running' || status === 'stopping';
 
@@ -26,7 +27,12 @@ export function WorkspaceDashboard({
   scenariosCount,
   scenariosLoading,
 }: WorkspaceDashboardProps) {
-  const { runs, isLoading: runsLoading } = useSimulationRuns();
+  const [servicesOpen, setServicesOpen] = useState(false);
+  const {
+    runs,
+    isLoading: runsLoading,
+    error: runsError,
+  } = useSimulationRuns();
   const health = useQuery({
     queryKey: ['workspace-health'],
     queryFn: () => api.get('health').json<HealthResponse>(),
@@ -35,102 +41,171 @@ export function WorkspaceDashboard({
   });
   const activeRun = runs.find((run) => isInProgress(run.status));
   const latestCompletedRun = runs.find((run) => run.status === 'finished');
-  const progress = activeRun?.max_ticks
-    ? Math.min(activeRun.tick, activeRun.max_ticks)
-    : 0;
+  const apiOnline = health.isSuccess && health.data.status === 'ok';
+  const dbOnline = health.isSuccess && health.data.db === 'connected';
+  const servicesOnline = apiOnline && dbOnline;
+  const servicesLabel = health.isLoading
+    ? 'Checking services…'
+    : servicesOnline
+      ? 'API and database online'
+      : 'Service check unavailable';
+  const runLabel = runsLoading
+    ? 'Checking queue…'
+    : runsError
+      ? 'Queue unavailable'
+      : activeRun
+        ? activeRun.status === 'queued'
+          ? 'Run queued'
+          : activeRun.status === 'stopping'
+            ? 'Run stopping'
+            : 'Simulation running'
+        : 'No active runs';
 
   return (
-    <section className="workspace-dashboard" aria-label="Workspace overview">
-      <div className="workspace-section-heading">
-        <div>
-          <span className="workspace-kicker">WORKSPACE OVERVIEW</span>
-          <h2>Pick up where you left off</h2>
-        </div>
-        <Link to="/runs">View all runs →</Link>
-      </div>
-      <div className="workspace-dashboard-grid">
-        <Link
-          className="workspace-dashboard-card workspace-dashboard-card--draft"
-          to="/editor"
-        >
-          <span className="workspace-dashboard-card__icon" aria-hidden="true">
-            <HubOutlined />
-          </span>
-          <span className="workspace-dashboard-card__eyebrow">
-            CURRENT DRAFT
-          </span>
-          <strong>{scenarioName || 'Untitled scenario'}</strong>
-          <span>
-            {scenariosLoading
-              ? 'Checking scenario library…'
-              : `${scenariosCount} saved scenario${scenariosCount === 1 ? '' : 's'}`}
-          </span>
-          <small>Open editor →</small>
-        </Link>
-
-        <Link className="workspace-dashboard-card" to="/runs">
-          <span className="workspace-dashboard-card__icon" aria-hidden="true">
-            <PlayCircleOutlined />
-          </span>
-          <span className="workspace-dashboard-card__eyebrow">
-            SIMULATION CAPACITY
-          </span>
-          {runsLoading ? (
-            <strong>Checking queue…</strong>
-          ) : activeRun ? (
-            <>
-              <strong>
-                {activeRun.status === 'queued'
-                  ? 'Run queued'
-                  : 'Simulation running'}
-              </strong>
-              <span>
-                {activeRun.scenario_name || activeRun.map || activeRun.run_id}
-              </span>
-              {activeRun.max_ticks ? (
-                <progress max={activeRun.max_ticks} value={progress} />
-              ) : null}
-            </>
-          ) : (
-            <>
-              <strong>CARLA is available</strong>
-              <span>No simulation is using the worker right now.</span>
-            </>
-          )}
-          <small>Manage runs →</small>
-        </Link>
-
-        <div className="workspace-dashboard-card workspace-dashboard-card--system">
-          <span className="workspace-dashboard-card__icon" aria-hidden="true">
-            <StorageOutlined />
-          </span>
-          <span className="workspace-dashboard-card__eyebrow">
-            SYSTEM STATUS
-          </span>
-          <strong>
-            {health.isLoading
-              ? 'Checking services…'
-              : health.isSuccess
-                ? 'Workspace online'
-                : 'Status unavailable'}
-          </strong>
-          <span>
-            {health.isSuccess
-              ? 'API responding · Database connected'
-              : 'Refresh this page after services are available.'}
-          </span>
-          {latestCompletedRun ? (
+    <>
+      <section className="dashboard-overview" aria-label="Workspace overview">
+        <article className="dashboard-draft">
+          <div className="dashboard-draft__heading">
+            <span className="dashboard-draft__icon" aria-hidden="true">
+              <CaviseIcon name="workspace" size="md" />
+            </span>
+            <span>Current draft</span>
+            <span className="dashboard-draft__badge">Workspace</span>
+          </div>
+          <h2>{scenarioName || 'Untitled scenario'}</h2>
+          <p>
+            Open your scene to review objects, routes and simulation settings.
+          </p>
+          <div className="dashboard-draft__footer">
             <Link
-              to={`/editor?workspace=results&run=${encodeURIComponent(latestCompletedRun.run_id)}`}
+              to="/editor"
+              className="workspace-button workspace-button--primary workspace-button--default dashboard-draft__open"
+              data-testid="open-editor"
             >
-              <AssessmentOutlined aria-hidden="true" />
-              Latest results
+              Open editor <CaviseIcon name="arrowForward" size="sm" />
             </Link>
-          ) : (
-            <small>Results will appear after the first completed run.</small>
+            <Link to="/scenarios" className="dashboard-draft__library">
+              {scenariosLoading
+                ? 'Loading library…'
+                : `${scenariosCount} saved scenario${scenariosCount === 1 ? '' : 's'}`}
+            </Link>
+          </div>
+        </article>
+        <section className="dashboard-activity" aria-label="Workspace activity">
+          <h2>Workspace activity</h2>
+          <button
+            type="button"
+            className="dashboard-activity__row"
+            onClick={() => setServicesOpen(true)}
+            aria-haspopup="dialog"
+            aria-label="Services: view status"
+          >
+            <CaviseIcon name="data" size="md" />
+            <span className="dashboard-activity__copy">
+              <strong>Services</strong>
+              <span>
+                <i
+                  className={`dashboard-status-dot${servicesOnline ? ' is-online' : ''}`}
+                  aria-hidden="true"
+                />
+                {servicesLabel}
+              </span>
+            </span>
+            <CaviseIcon name="arrowForward" size="sm" />
+          </button>
+          <Link to="/runs" className="dashboard-activity__row">
+            <CaviseIcon name="simulation" size="md" />
+            <span className="dashboard-activity__copy">
+              <strong>Simulation runs</strong>
+              <span>{runLabel}</span>
+            </span>
+            <CaviseIcon name="arrowForward" size="sm" />
+          </Link>
+          <div className="dashboard-activity__footer">
+            {latestCompletedRun ? (
+              <Link
+                to={`/editor?workspace=results&run=${encodeURIComponent(latestCompletedRun.run_id)}`}
+              >
+                View latest results <CaviseIcon name="arrowForward" size="sm" />
+              </Link>
+            ) : (
+              <Link to="/runs">
+                View run history <CaviseIcon name="arrowForward" size="sm" />
+              </Link>
+            )}
+          </div>
+        </section>
+      </section>
+      <Dialog
+        open={servicesOpen}
+        onClose={() => setServicesOpen(false)}
+        aria-labelledby="dashboard-services-title"
+        aria-describedby="dashboard-services-description"
+        fullWidth
+        maxWidth="sm"
+        slotProps={{ paper: { className: 'dashboard-services-dialog' } }}
+      >
+        <DialogTitle id="dashboard-services-title">Service status</DialogTitle>
+        <DialogContent>
+          <p id="dashboard-services-description">
+            Connection checks for this workspace. Updated automatically every 30
+            seconds.
+          </p>
+          <dl className="dashboard-services-list" aria-live="polite">
+            <div>
+              <dt>Application API</dt>
+              <dd>
+                {health.isLoading
+                  ? 'Checking…'
+                  : apiOnline
+                    ? 'Responding'
+                    : 'Not confirmed'}
+              </dd>
+            </div>
+            <div>
+              <dt>Database</dt>
+              <dd>
+                {health.isLoading
+                  ? 'Checking…'
+                  : dbOnline
+                    ? 'Connected'
+                    : 'Not confirmed'}
+              </dd>
+            </div>
+          </dl>
+          {health.isError && (
+            <p role="alert">
+              Could not confirm service health. Try refreshing the status.
+            </p>
           )}
-        </div>
-      </div>
-    </section>
+          <p>This check does not verify CARLA availability.</p>
+          <p>
+            {health.dataUpdatedAt
+              ? `Last successful check: ${new Date(health.dataUpdatedAt).toLocaleTimeString()}`
+              : 'No successful check yet.'}
+          </p>
+        </DialogContent>
+        <DialogActions>
+          <WorkspaceButton
+            variant="secondary"
+            size="compact"
+            icon="refresh"
+            onClick={() => void health.refetch()}
+            disabled={health.isFetching}
+            loading={health.isFetching}
+            loadingLabel="Checking…"
+          >
+            Refresh status
+          </WorkspaceButton>
+          <WorkspaceButton
+            variant="ghost"
+            size="compact"
+            onClick={() => setServicesOpen(false)}
+          >
+            Close
+          </WorkspaceButton>
+        </DialogActions>
+      </Dialog>
+    </>
   );
 }

@@ -14,16 +14,16 @@ export const ENTITY_TYPE_KEYS: Record<EntityKind, SceneTypeName> = {
 };
 
 export const TYPE_META: Record<SceneTypeName, SceneTypeMeta> = {
-  Car: { icon: '🚗', color: '#2563eb', label: 'CAR' },
-  RSU: { icon: '📡', color: '#d97706', label: 'RSU' },
-  Building: { icon: '🏢', color: '#7c3aed', label: 'BLD' },
-  Lidar: { icon: '⬡', color: '#059669', label: 'LDR' },
-  Point: { icon: '◎', color: '#db2777', label: 'WPT' },
-  Pedestrian: { icon: '🚶', color: '#0920f0', label: 'HMN' },
+  Car: { icon: 'vehicle', tone: 'vehicle', label: 'CAR' },
+  RSU: { icon: 'rsu', tone: 'rsu', label: 'RSU' },
+  Building: { icon: 'building', tone: 'building', label: 'BLD' },
+  Lidar: { icon: 'sensor', tone: 'sensor', label: 'LDR' },
+  Point: { icon: 'waypoint', tone: 'waypoint', label: 'WPT' },
+  Pedestrian: { icon: 'pedestrian', tone: 'pedestrian', label: 'HMN' },
 };
 
 export const DEFAULT_TYPE_META: SceneTypeMeta = {
-  icon: '◇',
-  color: '#6b7280',
+  icon: 'apartment',
+  tone: 'default',
   label: 'OBJ',
 };

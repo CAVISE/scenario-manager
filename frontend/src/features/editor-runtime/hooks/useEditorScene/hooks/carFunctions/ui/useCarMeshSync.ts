@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import * as THREE from 'three';
 import { useEditorStore } from '@/store';
 import type { Car, CarVisualModel } from '@/entities/vehicle';

@@ -1,8 +1,9 @@
 .editor-chrome {
-  --editor-nav-width: 76px;
-  --editor-panel-width: var(--editor-panel-user-width, 332px);
-  --editor-scene-width: var(--editor-scene-user-width, 258px);
-  --editor-top: 78px;
+  --editor-nav-width: 72px;
+  --editor-panel-width: var(--editor-panel-user-width, 324px);
+  --editor-scene-width: var(--editor-scene-user-width, 248px);
+  --editor-top: 54px;
+  --workspace-control-height: var(--density-engineering-control-height);
 
   position: fixed;
   inset: 0;
@@ -54,14 +55,15 @@
 
   .rp-root {
     top: var(--editor-top);
-    right: 12px;
-    bottom: 12px;
+    right: 0;
+    bottom: 0;
     height: auto;
     width: var(--editor-panel-width);
-    border: 1px solid var(--workspace-border);
-    border-radius: var(--workspace-radius-lg);
-    background: color-mix(in srgb, var(--workspace-surface) 97%, transparent);
-    box-shadow: var(--workspace-shadow);
+    border: 0;
+    border-left: 1px solid var(--workspace-border);
+    border-radius: var(--workspace-radius-xl) 0 0 var(--workspace-radius-xl);
+    background: var(--workspace-surface);
+    box-shadow: none;
   }
 
   .rp-root.collapsed {
@@ -80,7 +82,7 @@
   }
 
   .rp-toggle.open {
-    right: calc(var(--editor-panel-width) + 12px);
+    right: var(--editor-panel-width);
   }
 
   .rp-toggle:active:not(:disabled) {
@@ -88,15 +90,17 @@
   }
 
   .editor-scene-graph-column {
-    top: 146px;
-    bottom: 56px;
-    left: calc(var(--editor-nav-width) + 12px);
+    top: 100px;
+    bottom: 36px;
+    left: var(--editor-nav-width);
     width: var(--editor-scene-width);
     padding: 0;
-    border: 1px solid var(--workspace-border);
-    border-radius: 12px;
+    border: 0;
+    border-right: 1px solid var(--workspace-border);
+    border-bottom: 1px solid var(--workspace-border);
+    border-radius: 0 var(--workspace-radius-xl) var(--workspace-radius-xl) 0;
     background: var(--workspace-surface);
-    box-shadow: var(--workspace-shadow);
+    box-shadow: none;
   }
 
   .editor-panel-resize-handle,
@@ -126,21 +130,22 @@
   }
 
   .stp-header {
-    padding: 16px 12px;
+    padding: 14px 14px 12px;
     background: var(--workspace-surface);
   }
 
   .stp-header-label {
     color: var(--workspace-text);
-    font-size: 14px;
+    font-size: 13px;
+    font-weight: 650;
     text-transform: none;
     letter-spacing: 0;
   }
 
   .stp-root .stp-search input {
-    min-height: 40px;
+    min-height: 32px;
     border-color: var(--workspace-border);
-    background: var(--workspace-bg);
+    background: var(--workspace-surface-inset);
     color: var(--workspace-text);
   }
 
@@ -150,7 +155,7 @@
   }
 
   .stp-node {
-    min-height: 36px;
+    min-height: 30px;
     height: auto;
   }
 
@@ -176,20 +181,21 @@
 
 .editor-command-bar {
   position: fixed;
-  top: 10px;
-  left: calc(var(--editor-nav-width) + 10px);
-  right: 10px;
+  top: 0;
+  left: var(--editor-nav-width);
+  right: 0;
   z-index: calc(var(--workspace-layer-panel) + 10);
-  min-height: 56px;
+  min-height: 54px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 8px 10px 8px 16px;
-  border: 1px solid var(--workspace-border);
-  border-radius: var(--workspace-radius-lg);
-  background: color-mix(in srgb, var(--workspace-surface) 97%, transparent);
-  box-shadow: var(--workspace-shadow);
+  gap: 18px;
+  padding: 6px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--workspace-border);
+  border-radius: 0 0 var(--workspace-radius-lg) var(--workspace-radius-lg);
+  background: var(--workspace-surface);
+  box-shadow: 0 1px 0 rgb(18 36 42 / 3%);
 }
 
 .editor-scenario-heading {
@@ -202,12 +208,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-family: var(--font-heading);
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 650;
+  letter-spacing: -0.01em;
 }
 
 .editor-scenario-map {
-  font-size: 13px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
   color: var(--workspace-muted);
 }
 
@@ -218,8 +229,8 @@
   color: var(--workspace-text);
   background: var(--workspace-success-soft);
   border: 1px solid var(--workspace-success-border);
-  border-radius: 7px;
-  font-size: 13px;
+  border-radius: var(--workspace-radius-sm);
+  font-size: 12px;
   line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -239,8 +250,8 @@
 
 .editor-toolbar .editor-save-button {
   min-height: 36px;
-  border-radius: 8px;
-  padding: 6px 16px;
+  border-radius: var(--workspace-radius-md);
+  padding: 6px 14px;
   box-shadow: none;
   text-transform: none;
   font-size: 14px;
@@ -249,40 +260,187 @@
 .editor-chrome .editor-transform-tools {
   position: fixed;
   top: var(--editor-top);
-  left: calc(var(--editor-nav-width) + 10px);
+  left: var(--editor-nav-width);
   z-index: var(--workspace-layer-panel);
   display: flex;
   align-items: center;
-  gap: 12px;
-  height: 54px;
-  padding: 6px 12px;
+  gap: 8px;
+  height: 46px;
+  padding: 5px 12px;
   background: var(--workspace-surface);
   border: 1px solid var(--workspace-border);
   border-radius: var(--workspace-radius-md);
-  box-shadow: 0 8px 20px rgb(16 52 49 / 8%);
+  box-shadow: none;
 
   .editor-tool-group-label {
-    font-size: 13px;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.05em;
     color: var(--workspace-muted);
     text-transform: none;
-    letter-spacing: 0;
+    text-transform: uppercase;
   }
 
   .MuiIconButton-root {
     min-width: 36px;
     min-height: 36px;
+    width: 36px;
+    height: 36px;
+    border: 1px solid transparent;
+    border-radius: var(--workspace-radius-sm);
+    color: var(--workspace-muted);
+    background: color-mix(
+      in srgb,
+      var(--workspace-surface-inset) 55%,
+      transparent
+    );
+
+    &:hover:not(:disabled) {
+      border-color: var(--workspace-border);
+      background: var(--workspace-hover);
+      color: var(--workspace-text);
+    }
+
+    &.MuiIconButton-colorPrimary {
+      border-color: var(--workspace-accent);
+      background: var(--workspace-accent-soft);
+      color: var(--workspace-accent);
+      box-shadow: inset 0 0 0 1px
+        color-mix(in srgb, var(--workspace-accent) 16%, transparent);
+    }
   }
 
   .MuiButton-root {
     text-transform: none;
     font-size: 14px;
+    min-height: 36px;
+    padding: 6px 10px;
+    border-radius: var(--workspace-radius-md);
+    border-color: var(--workspace-border);
+    color: var(--workspace-text);
+
+    &:hover:not(:disabled) {
+      border-color: var(--workspace-accent);
+      background: var(--workspace-hover);
+    }
   }
+}
+
+.editor-tools-divider {
+  width: 1px;
+  height: 24px;
+  background: var(--workspace-border);
+}
+
+.editor-object-option.MuiMenuItem-root {
+  --object-option-accent: var(--workspace-accent);
+
+  display: flex;
+  width: 310px;
+  min-height: 78px;
+  margin: 4px 6px;
+  padding: 9px 10px;
+  gap: 10px;
+  border: 1px solid transparent;
+  border-radius: var(--workspace-radius-md);
+  align-items: center;
+  white-space: normal;
+}
+
+.editor-object-option--legacy {
+  --object-option-accent: #78909c;
+}
+
+.editor-object-option--car2 {
+  --object-option-accent: #22b8a7;
+}
+
+.editor-object-option--hydrant {
+  --object-option-accent: #5b8def;
+}
+
+.editor-object-option--traffic-light {
+  --object-option-accent: #f59e0b;
+}
+
+.editor-object-option.MuiMenuItem-root:hover,
+.editor-object-option.MuiMenuItem-root.Mui-selected {
+  border-color: color-mix(
+    in srgb,
+    var(--object-option-accent) 50%,
+    transparent
+  );
+  background: color-mix(
+    in srgb,
+    var(--object-option-accent) 12%,
+    var(--workspace-surface)
+  );
+}
+
+.editor-object-option__preview {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  place-items: center;
+  border: 1px solid
+    color-mix(in srgb, var(--object-option-accent) 40%, transparent);
+  border-radius: var(--workspace-radius-md);
+  background: color-mix(
+    in srgb,
+    var(--object-option-accent) 18%,
+    var(--workspace-bg)
+  );
+  color: var(--object-option-accent);
+}
+
+.editor-object-option__preview .MuiSvgIcon-root {
+  font-size: 27px;
+}
+
+.editor-object-option__content {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.editor-object-option__title {
+  overflow: hidden;
+  color: var(--workspace-text);
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-object-option__description {
+  overflow: hidden;
+  color: var(--workspace-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-object-option__asset {
+  overflow: hidden;
+  color: var(--object-option-accent);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-object-option__check {
+  flex: 0 0 auto;
+  color: var(--object-option-accent);
 }
 
 .editor-scene-status {
   position: fixed;
   bottom: 12px;
-  left: calc(var(--editor-nav-width) + 10px);
+  left: calc(var(--editor-nav-width) + var(--editor-scene-width) + 12px);
   right: calc(var(--editor-panel-width) + 46px);
   z-index: var(--workspace-layer-panel);
   display: flex;
@@ -296,10 +454,10 @@
   min-width: 0;
   padding: 6px 10px;
   border: 1px solid var(--workspace-border);
-  border-radius: 7px;
+  border-radius: var(--workspace-radius-sm);
   background: var(--workspace-surface);
   color: var(--workspace-muted);
-  font-size: 13px;
+  font-size: 12px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -312,6 +470,14 @@
 .editor-coordinates.on-map,
 .editor-selection-badge {
   color: var(--workspace-text);
+}
+
+.editor-coordinates {
+  max-width: min(100%, 520px);
+}
+
+.editor-selection-badge {
+  margin-left: auto;
 }
 
 @media (width <= 1150px) {
@@ -475,5 +641,265 @@
       calc(var(--editor-nav-width) + 8px);
     width: auto;
     max-width: none;
+  }
+}
+
+/* Editor surfaces follow the same CAVISE material hierarchy as the workspace. */
+.editor-chrome {
+  .editor-command-bar,
+  .editor-transform-tools,
+  .editor-scene-graph-column,
+  .rp-root {
+    background: var(--surface-panel);
+    box-shadow: var(--elevation-card);
+  }
+
+  .editor-command-bar {
+    border-bottom-color: var(--workspace-border-subtle);
+  }
+
+  .editor-transform-tools {
+    border-color: var(--workspace-border-subtle);
+    box-shadow: var(--elevation-raised);
+  }
+
+  .editor-scene-graph-column,
+  .rp-root {
+    border-color: var(--workspace-border-subtle);
+  }
+
+  .editor-scene-status > * {
+    border-color: var(--workspace-border-subtle);
+    background: var(--surface-panel);
+    box-shadow: var(--elevation-card);
+  }
+
+  .editor-scenario-name {
+    font-weight: var(--type-title-weight);
+  }
+}
+
+/* V3 spatial architecture: docked editor surfaces sit around one continuous canvas. */
+.editor-chrome {
+  --editor-surface-gap: var(--workspace-gap-sm);
+  --editor-toggle-width: 26px;
+
+  .editor-command-bar {
+    border-radius: 0;
+    background: var(--workspace-surface-docked);
+    box-shadow: 0 1px 0
+      color-mix(in srgb, var(--workspace-border) 28%, transparent);
+  }
+
+  .editor-transform-tools {
+    top: calc(var(--editor-top) + var(--editor-surface-gap));
+    right: auto;
+    left: calc(var(--editor-nav-width) + var(--editor-surface-gap));
+    width: max-content;
+    max-width: calc(
+      100vw - var(--editor-nav-width) - var(--editor-panel-width) -
+        (var(--editor-surface-gap) * 3)
+    );
+    height: var(--workspace-editor-toolbar-height);
+    gap: var(--workspace-gap-xs);
+    padding: 4px 8px;
+    border: 1px solid var(--workspace-border-subtle);
+    border-radius: var(--workspace-radius-tool);
+    background: var(--workspace-surface-floating);
+    box-shadow: var(--elevation-raised);
+    overflow-x: auto;
+    scrollbar-width: none;
+    white-space: nowrap;
+
+    &::-webkit-scrollbar {
+      width: 0;
+      height: 0;
+    }
+  }
+
+  .editor-transform-tools > .editor-tool-group {
+    min-height: 36px;
+    padding: 2px 3px;
+    border-radius: var(--workspace-radius-tool);
+  }
+
+  .editor-transform-tools .editor-tool-group-label {
+    padding-inline: 6px;
+    color: var(--workspace-muted);
+  }
+
+  .editor-transform-tools .editor-tools-divider {
+    height: 20px;
+    margin-inline: 2px;
+    background: var(--workspace-border-subtle);
+    opacity: 0.72;
+  }
+
+  .editor-scene-graph-column {
+    /* prettier-ignore */
+    inset: calc(var(--editor-top) + var(--workspace-editor-toolbar-height) + (var(--editor-surface-gap) * 2)) auto var(--editor-surface-gap) calc(var(--editor-nav-width) + var(--editor-surface-gap));
+    padding: 0;
+    border: 1px solid var(--workspace-border-subtle);
+    border-radius: var(--workspace-radius-panel);
+    background: var(--workspace-surface-docked);
+    box-shadow: var(--elevation-card);
+    overflow: hidden;
+  }
+
+  .editor-scene-graph-column .stp-root {
+    display: flex;
+    height: 100%;
+    flex-direction: column;
+    min-height: 0;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .editor-scene-graph-column .stp-header {
+    flex-shrink: 0;
+    padding: 12px 12px 10px;
+    background: transparent;
+    border-bottom-color: var(--workspace-border-subtle);
+    box-shadow: none;
+  }
+
+  .editor-scene-graph-column .stp-search {
+    flex-shrink: 0;
+    padding: 10px 12px;
+  }
+
+  .editor-scene-graph-column .stp-search input {
+    min-height: 34px;
+    border-radius: var(--workspace-radius-control);
+    background: var(--workspace-surface-inset-technical);
+  }
+
+  .editor-scene-graph-column .stp-node {
+    min-height: var(--density-engineering-row-height);
+  }
+
+  .editor-scene-graph-column .stp-tree {
+    min-height: 0;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden auto;
+    scrollbar-width: none;
+  }
+
+  .editor-scene-graph-column .stp-tree::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+  }
+
+  .editor-scene-graph-column .MuiSimpleTreeView-root {
+    width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+  }
+
+  .editor-scene-graph-column .stp-selection-hint {
+    flex-shrink: 0;
+    background: color-mix(
+      in srgb,
+      var(--workspace-surface-inset-technical) 68%,
+      transparent
+    );
+  }
+
+  .rp-root {
+    top: calc(var(--editor-top) + var(--editor-surface-gap));
+    right: var(--editor-surface-gap);
+    bottom: var(--editor-surface-gap);
+    width: var(--editor-panel-width);
+    height: auto;
+    border: 1px solid var(--workspace-border-subtle);
+    border-radius: var(--workspace-radius-panel);
+    background: var(--workspace-surface-docked);
+    box-shadow: var(--elevation-card);
+  }
+
+  .rp-toggle {
+    /* prettier-ignore */
+    top: calc(var(--editor-top) + var(--workspace-editor-toolbar-height) + (var(--editor-surface-gap) * 2));
+    right: var(--editor-surface-gap);
+    width: var(--editor-toggle-width);
+    height: 40px;
+    border: 1px solid var(--workspace-border-subtle);
+    border-radius: var(--workspace-radius-control);
+    background: var(--workspace-surface-floating);
+    box-shadow: var(--elevation-raised);
+  }
+
+  .rp-toggle.open {
+    /* prettier-ignore */
+    right: calc(var(--editor-panel-width) + (var(--editor-surface-gap) * 2));
+    border-right: 0;
+    border-radius: var(--workspace-radius-control) 0 0
+      var(--workspace-radius-control);
+    background: var(--workspace-surface-docked);
+    box-shadow: none;
+  }
+
+  .rp-toggle-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .editor-scene-status {
+    bottom: var(--editor-surface-gap);
+
+    /* prettier-ignore */
+    left: calc(var(--editor-nav-width) + var(--editor-scene-width) + (var(--editor-surface-gap) * 2));
+    right: calc(var(--editor-panel-width) + (var(--editor-surface-gap) * 2));
+  }
+
+  .editor-scene-status > * {
+    border-radius: var(--workspace-radius-control);
+    background: var(--workspace-surface-floating);
+    box-shadow: var(--elevation-raised);
+  }
+}
+
+@media (width <= 850px) {
+  .editor-chrome {
+    .editor-transform-tools {
+      right: calc(var(--editor-panel-width) + (var(--workspace-gap-sm) * 2));
+      left: calc(var(--editor-nav-width) + var(--workspace-gap-sm));
+      width: auto;
+      max-width: none;
+    }
+
+    .editor-scene-graph-column {
+      /* prettier-ignore */
+      inset: calc(var(--editor-top) + var(--workspace-editor-toolbar-height) + (var(--workspace-gap-sm) * 2)) var(--workspace-gap-sm) 78px calc(var(--editor-nav-width) + var(--workspace-gap-sm));
+    }
+
+    .rp-root {
+      right: var(--workspace-gap-sm);
+      bottom: 78px;
+    }
+
+    .rp-toggle {
+      right: var(--workspace-gap-sm);
+    }
+
+    .rp-toggle.open {
+      /* prettier-ignore */
+      top: calc(var(--editor-top) + var(--workspace-editor-toolbar-height) + (var(--workspace-gap-sm) * 2));
+
+      /* prettier-ignore */
+      right: calc(var(--editor-panel-width) + (var(--workspace-gap-sm) * 2));
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-chrome .editor-transform-tools,
+  .editor-chrome .rp-root,
+  .editor-chrome .rp-toggle {
+    transition: none;
   }
 }

@@ -1,13 +1,21 @@
 import { useWorkspacePreferences } from '@/store/ui/useWorkspacePreferences';
+import { CaviseIcon } from '@/shared/ui/Iconography';
 
 export function EditorPreferencesCard() {
   const preferences = useWorkspacePreferences();
   return (
-    <div className="workspace-settings-card">
-      <h2>Editor</h2>
-      <p className="workspace-settings-card__hint">
-        Control selections and placement while building a scenario.
-      </p>
+    <div className="workspace-settings-card workspace-settings-card--editor">
+      <div className="workspace-settings-card__heading">
+        <span className="workspace-settings-card__icon" aria-hidden="true">
+          <CaviseIcon name="settings" size="md" />
+        </span>
+        <div>
+          <h2>Editor</h2>
+          <p className="workspace-settings-card__hint">
+            Control selections and placement while building a scenario.
+          </p>
+        </div>
+      </div>
       <Toggle
         label="Focus the camera when selecting in Scene Graph"
         checked={preferences.focusOnSelection}
@@ -126,11 +134,16 @@ function Toggle({
   return (
     <label className="workspace-setting">
       <span>{label}</span>
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
+      <span className="workspace-switch">
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+        <span className="workspace-switch__track" aria-hidden="true">
+          <span className="workspace-switch__thumb" />
+        </span>
+      </span>
     </label>
   );
 }

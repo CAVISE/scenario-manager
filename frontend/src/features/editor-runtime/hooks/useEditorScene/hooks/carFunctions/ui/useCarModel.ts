@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import {
-  ensureCarModel,
-  getCarModel,
-} from '../utils/CarModelUtils';
+import { ensureCarModel, getCarModel } from '../utils/CarModelUtils';
 
 export function useCarModel() {
   const carModelRef = useRef<THREE.Object3D | null>(null);

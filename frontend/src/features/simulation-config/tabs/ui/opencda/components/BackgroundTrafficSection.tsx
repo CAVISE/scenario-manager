@@ -16,6 +16,7 @@ import {
   parseNumberFromEvent,
 } from '../utils/opencdaFieldUtils';
 import { SimulationConfig } from '@/store';
+import { CaviseIcon } from '@/shared/ui/Iconography';
 import type { BackgroundTrafficSectionProps } from '../types/opencdaSectionTypes';
 
 export const BackgroundTrafficSection = ({
@@ -414,9 +415,21 @@ export const BackgroundTrafficSection = ({
             }}
           >
             Background traffic: {vehicleNum} vehicles • Random:{' '}
-            {random ? '✅' : '❌'} • OSM: {osmMode ? '✅' : '❌'} • Auto lane:{' '}
-            {autoLaneChange ? '✅' : '❌'} • Speed:{' '}
-            {globalSpeedPerc === -100 ? '2x' : `${globalSpeedPerc}%`}
+            <span className="sim-config-summary__status">
+              <CaviseIcon name={random ? 'check' : 'close'} size="xs" />
+              {random ? 'On' : 'Off'}
+            </span>{' '}
+            • OSM:{' '}
+            <span className="sim-config-summary__status">
+              <CaviseIcon name={osmMode ? 'check' : 'close'} size="xs" />
+              {osmMode ? 'On' : 'Off'}
+            </span>{' '}
+            • Auto lane:{' '}
+            <span className="sim-config-summary__status">
+              <CaviseIcon name={autoLaneChange ? 'check' : 'close'} size="xs" />
+              {autoLaneChange ? 'On' : 'Off'}
+            </span>{' '}
+            • Speed: {globalSpeedPerc === -100 ? '2x' : `${globalSpeedPerc}%`}
           </Typography>
         </Stack>
       )}

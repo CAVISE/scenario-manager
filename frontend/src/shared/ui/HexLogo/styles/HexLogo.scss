@@ -5,15 +5,17 @@
 
 .cavise-logo__mark {
   fill: none;
-  stroke: #93f2c8;
+  stroke: var(--cavise-green-500);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 3;
-  filter: drop-shadow(0 0 4px rgb(147 242 200 / 25%));
+  filter: drop-shadow(
+    0 0 4px color-mix(in srgb, var(--cavise-green-500) 25%, transparent)
+  );
 }
 
 .cavise-logo__wordmark {
-  fill: #93f2c8;
+  fill: var(--cavise-green-500);
   font-family: var(--font-sans);
   font-size: 45px;
   font-weight: 300;
@@ -21,7 +23,7 @@
 }
 
 .cavise-logo__tagline {
-  fill: #f5faf6;
+  fill: var(--workspace-on-chrome);
   font-family: var(--font-sans);
   font-size: 10px;
   font-weight: 600;
@@ -29,13 +31,15 @@
 }
 
 .cavise-logo__error {
-  fill: #ff7070;
+  fill: var(--workspace-danger);
   font-family: var(--font-sans);
   font-size: 30px;
   font-weight: 700;
 }
 
 .cavise-logo--error .cavise-logo__mark {
-  stroke: #ff7070;
-  filter: drop-shadow(0 0 4px rgb(255 112 112 / 24%));
+  stroke: var(--workspace-danger);
+  filter: drop-shadow(
+    0 0 4px color-mix(in srgb, var(--workspace-danger) 24%, transparent)
+  );
 }

@@ -53,7 +53,7 @@ export const ResultChartReadout = ({
 }: ResultChartReadoutProps) => (
   <div className="result-chart-readout" aria-live="polite">
     {point?.[1] !== null && point
-      ? `${label} · ${formatChartValue(point[0])} ${chart.x_axis.unit} → ${formatChartValue(point[1])} ${chart.y_axis.unit}`
-      : 'Hover over the chart or focus it and use ← → to inspect values.'}
+      ? `${label} · ${formatChartValue(point[0])} ${chart.x_axis.unit} to ${formatChartValue(point[1])} ${chart.y_axis.unit}`
+      : 'Hover over the chart or focus it and use the arrow keys to inspect values.'}
   </div>
 );
