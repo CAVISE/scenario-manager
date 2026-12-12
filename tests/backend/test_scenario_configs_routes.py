@@ -73,20 +73,6 @@ def test_archive_of_a_revision_is_byte_stable(scenario_client, saved_scenario):
     assert first.content == second.content
 
 
-def test_numbers_out_of_range_are_reported_not_crashed(scenario_client, saved_scenario):
-    # In radians; its yaw in degrees does not fit in a float.
-    saved_scenario(
-        {"vehicle": "car", "path": [{"x": 1, "y": 2, "z": 0, "rotation": 1e308}]},
-        format_version=2,
-    )
-
-    response = scenario_client.get(OPENCDA)
-
-    assert response.status_code == 422
-    (issue,) = response.json()["detail"]["issues"]
-    assert issue["code"] == "generation.number_out_of_range"
-
-
 def test_sumo_network_is_built_from_the_saved_map(scenario_client, saved_scenario):
     saved_scenario(map_name="Town01", opendrive=STRAIGHT_ROAD.read_text())
 

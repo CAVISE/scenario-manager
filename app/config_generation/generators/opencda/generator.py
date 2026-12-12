@@ -13,10 +13,8 @@ from app.config_generation.generators.opencda.sections import pick, present
 from app.config_generation.generators.opencda.weather import weather_values
 from app.config_generation.text import position_xyz, to_yaml
 from app.scenario_format.entities import (
-    AimClientService,
     AimServerService,
     Car,
-    CarService,
     Rsu,
     RsuSensing,
 )
@@ -294,20 +292,9 @@ def _rsu_sensing(rsu: Rsu, oc: OpenCdaSettings) -> dict[str, Any]:
 
 
 def _aim_server(service: AimServerService) -> dict[str, Any]:
-    entry: dict[str, Any] = {"type": "aim_server"}
-    entry |= present(debug=service.debug, control_radius=service.control_radius)
-    center = service.control_center_location
-    if center is not None:
-        entry["control_center_location"] = present(x=center.x, y=center.y, z=center.z)
     # Empty strings are left out like missing values.
-    entry |= present(
-        model=service.model or None,
-        underling_model=service.underling_model or None,
-        hidden_channels=service.hidden_channels,
-        weight=service.weight or None,
-        priority=service.priority,
-    )
-    return entry
+    fields = service.model_dump(exclude_none=True).items()
+    return {key: value for key, value in fields if value != ""}
 
 
 def _cav(car: Car, index: int, cav_id: int) -> dict[str, Any]:
@@ -315,7 +302,7 @@ def _cav(car: Car, index: int, cav_id: int) -> dict[str, Any]:
     if car.opencda_spawn_special is not None:
         entry["spawn_special"] = [car.opencda_spawn_special]
     else:
-        yaw = round(math.degrees(car.rotation or 0), 1)
+        yaw = round(math.degrees(car.rotation), 1)
         entry["spawn_position"] = [*position_xyz(car), 0, yaw, 0]
     entry["destination"] = position_xyz(car.points[-1] if car.points else car)
     entry["id"] = cav_id
@@ -333,13 +320,11 @@ def _cav(car: Car, index: int, cav_id: int) -> dict[str, Any]:
     if behavior:
         entry["behavior"] = behavior
     if car.opencda_v2x is not None:
-        v2x = car.opencda_v2x
-        entry["v2x"] = present(
-            enabled=v2x.enabled, communication_range=v2x.communication_range
-        )
+        entry["v2x"] = car.opencda_v2x.model_dump(exclude_none=True)
     if car.opencda_behavior_services:
         entry["behavior_services"] = [
-            _car_service(service) for service in car.opencda_behavior_services
+            service.model_dump(exclude_none=True)
+            for service in car.opencda_behavior_services
         ]
     return entry
 
@@ -358,10 +343,3 @@ def _cav_behavior(car: Car) -> dict[str, Any]:
     if planner:
         behavior["local_planner"] = planner
     return behavior
-
-
-def _car_service(service: CarService) -> dict[str, Any]:
-    entry: dict[str, Any] = {"type": service.type}
-    if isinstance(service, AimClientService) and service.debug is not None:
-        entry["debug"] = service.debug
-    return entry

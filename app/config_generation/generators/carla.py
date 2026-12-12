@@ -61,7 +61,7 @@ def _config(document: ScenarioDocument) -> dict[str, Any]:
 
 
 def _car(index: int, car: Car, communication_range: float) -> dict[str, Any]:
-    yaw = round(math.degrees(car.rotation or 0), 1)
+    yaw = round(math.degrees(car.rotation), 1)
     entry: dict[str, Any] = {
         "id": index,
         "model": car.model or DEFAULT_MODEL,

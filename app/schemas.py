@@ -15,6 +15,7 @@ from app.integrations.opencda.config import (
     parse_open_cda_yaml,
     validate_config_object_counts,
 )
+from app.config_generation.generator import ConfigFileSpec
 from app.scenario_format.base import MaxTicks
 from app.scenario_format.content import ScenarioContent
 from app.scenario_validation import (
@@ -198,15 +199,10 @@ class ScenarioValidationIssue(BaseModel):
     entity_id: Optional[str] = None
 
 
-class ConfigFileInfo(BaseModel):
-    key: str
-    title: str
-
-
 class ConfigGeneratorInfo(BaseModel):
     key: str
     title: str
-    files: list[ConfigFileInfo]
+    files: list[ConfigFileSpec]
 
 
 class ScenarioValidationResponse(BaseModel):

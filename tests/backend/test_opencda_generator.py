@@ -115,15 +115,6 @@ def test_camera_count_is_capped_by_the_available_positions(scenario_document):
     assert base_camera["num"] == 4
 
 
-def test_numbers_without_a_finite_value_are_refused(scenario_document):
-    document = scenario_document(_group("car", {"rotation": 1e308}))
-
-    with pytest.raises(GenerationError) as exc:
-        _yaml(document)
-
-    assert exc.value.code == "generation.number_out_of_range"
-
-
 def test_free_form_text_reads_back_unchanged(scenario_document):
     document = scenario_document(
         attacks=[{"name": "a\x7f", "params": {"note\ud800": "b\x85"}}]

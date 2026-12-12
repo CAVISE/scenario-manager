@@ -9,11 +9,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from app.auth import require_roles
 from app.dependencies import get_scenario_config_service
 from app.rate_limit import limiter
-from app.schemas import ConfigFileInfo, ConfigGeneratorInfo, ScenarioValidationIssue
+from app.schemas import ConfigGeneratorInfo, ScenarioValidationIssue
 from app.config_generation.catalog import default_generators
+from app.config_generation.generator import GenerationError
 from app.services.scenario_config_service import (
     ConfigDownload,
-    ConfigGenerationError,
     ScenarioConfigService,
     UnknownConfigError,
 )
@@ -35,7 +35,7 @@ def list_config_generators():
         ConfigGeneratorInfo(
             key=generator.key,
             title=generator.title,
-            files=[ConfigFileInfo(key=f.key, title=f.title) for f in generator.files],
+            files=list(generator.files),
         )
         for generator in default_generators().values()
     ]
@@ -64,7 +64,7 @@ def download_config_file(
     service: ConfigService,
     revision: Revision = None,
 ):
-    with _http_errors():
+    with _http_errors(generator):
         return _download(service.file(scenario_id, generator, file, revision))
 
 
@@ -78,14 +78,14 @@ def _download(download: ConfigDownload) -> Response:
 
 
 @contextmanager
-def _http_errors() -> Iterator[None]:
+def _http_errors(generator: str) -> Iterator[None]:
     try:
         yield
     except UnknownConfigError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except ConfigGenerationError as exc:
+    except GenerationError as exc:
         issue = ScenarioValidationIssue(
-            code=exc.issue.code, message=exc.issue.message, path=[exc.issue.generator]
+            code=exc.code, message=str(exc), path=[generator]
         )
         raise HTTPException(
             status_code=422, detail={"issues": [issue.model_dump()]}

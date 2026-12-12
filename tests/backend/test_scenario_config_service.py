@@ -54,7 +54,6 @@ class InputsGenerator(ConfigGenerator):
     key = "inputs"
     title = "Inputs"
     files = (ConfigFileSpec("inputs", "Inputs"),)
-    needs_map_offsets = True
     needs_opendrive = True
 
     def generate(self, document: ScenarioDocument) -> list[GeneratedFile]:

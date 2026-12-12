@@ -43,7 +43,6 @@ class SumoGenerator(ConfigGenerator):
         ConfigFileSpec("polygons", "Polygons"),
         ConfigFileSpec("network", "Network"),
     )
-    needs_map_offsets = True
     needs_opendrive = True
 
     def __init__(

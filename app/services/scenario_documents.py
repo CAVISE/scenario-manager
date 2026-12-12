@@ -39,7 +39,8 @@ def load_scenario(
     *,
     with_opendrive: bool = False,
 ) -> LoadedScenario:
-    """The scenario as saved; `revision`, when given, must be the current one."""
+    """The scenario as saved; `revision`, when given, must be the current one.
+    `with_opendrive` also fills in the document's OpenDRIVE and map offsets."""
     stored = reader.get(scenario_id, with_opendrive=with_opendrive)
     if stored is None:
         raise ScenarioNotFoundError(f"Scenario '{scenario_id}' not found")
@@ -47,6 +48,11 @@ def load_scenario(
         raise RevisionMismatchError(stored.revision)
     content = read_scenario_content(stored.blob)
     document = ScenarioDocument.from_content(content, map_name=stored.map)
+    if with_opendrive:
+        offsets = editor_map_offsets_of(document, stored.opendrive)
+        document = document.model_copy(
+            update={"opendrive": stored.opendrive, "map_offsets": offsets}
+        )
     return LoadedScenario(stored, content, document)
 
 
