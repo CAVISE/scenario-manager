@@ -44,9 +44,7 @@ class RunPlan:
 
     def as_request(self) -> dict[str, Any]:
         """The fields of the RunRequest the run starts from."""
-        request = dataclasses.asdict(self)
-        del request["scenario_revision"]  # recorded by the backend, not sent
-        return request
+        return dataclasses.asdict(self)
 
 
 class ScenarioRunPlanner:

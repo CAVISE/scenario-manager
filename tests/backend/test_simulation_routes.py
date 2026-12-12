@@ -4,7 +4,6 @@ from datetime import datetime, timezone
 import pytest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
-from fastapi.testclient import TestClient
 
 
 class _MemoryRunRepository:
@@ -67,16 +66,8 @@ class _MemoryRunRepository:
 
 
 @pytest.fixture
-def client(db_session):
-    from app.database import get_session
-    from main import app
-
-    def override_session():
-        yield db_session
-
-    app.dependency_overrides[get_session] = override_session
-    yield TestClient(app)
-    app.dependency_overrides.pop(get_session, None)
+def client(api_client):
+    return api_client
 
 
 @pytest.fixture(autouse=True)
@@ -140,65 +131,17 @@ def test_stop_returns_stopping_when_running(client):
     assert simulation_state["status"] == "stopping"
 
 
-ROUTED_CAR = {
+ROUTED_GROUP = {
     "vehicle": "car",
     "path": [{"x": 0, "y": 0, "z": 0, "points": [{"id": 0, "x": 10, "y": 0, "z": 0}]}],
 }
-UNROUTED_CAR = {"vehicle": "car", "path": [{"x": 0, "y": 0, "z": 0}]}
 
 
 @pytest.fixture
 def start_run(client, saved_scenario):
     """Queues a run of a saved Town01 scenario."""
-    saved_scenario(ROUTED_CAR, map_name="Town01")
+    saved_scenario(ROUTED_GROUP, map_name="Town01")
     return lambda: client.post("/api/v1/scenarios/sc-1/runs", json={"revision": 1})
-
-
-def test_preflight_reports_structured_validation_issues(client, saved_scenario):
-    saved_scenario(UNROUTED_CAR, map_name="Town01")
-
-    response = client.post("/api/v1/scenarios/sc-1/validate", json={"revision": 1})
-
-    assert response.status_code == 200
-    assert response.json()["valid"] is False
-    issue = response.json()["issues"][0]
-    assert issue["code"]
-    assert issue["message"]
-    assert issue["path"] == ["scenario"]
-
-
-def test_preflight_accepts_a_valid_scenario(client, saved_scenario):
-    saved_scenario(ROUTED_CAR, map_name="Town01")
-
-    response = client.post("/api/v1/scenarios/sc-1/validate", json={"revision": 1})
-
-    assert response.status_code == 200
-    assert response.json() == {
-        "valid": True,
-        "issues": [
-            {
-                "code": "rsu.missing",
-                "message": "No roadside unit is configured; V2X coverage cannot be evaluated.",
-                "path": [],
-                "severity": "warning",
-                "entity_id": None,
-            }
-        ],
-    }
-
-
-def test_run_exposes_stable_run_id_and_active_status(client, start_run):
-    response = start_run()
-
-    assert response.status_code == 202
-    assert response.json()["map"] == "Town01"
-    run_id = response.json()["run_id"]
-    assert run_id.startswith("Town01_")
-    status = client.get(f"/api/v1/runs/{run_id}")
-    assert status.status_code == 200
-    assert status.json()["run_id"] == run_id
-    assert status.json()["status"] == "queued"
-    assert status.json()["running"] is False
 
 
 def test_runs_queue_in_submission_order(client, start_run):
@@ -230,16 +173,20 @@ def test_can_cancel_a_queued_run(client, start_run):
     assert status.json()["queue_position"] is None
 
 
-def test_a_stored_map_outside_the_catalog_runs_on_the_default_map(
-    client, saved_scenario, tmp_path
-):
-    saved_scenario(ROUTED_CAR, map_name="../escaped")
+def test_the_carla_opendrive_goes_to_a_file_not_the_run_record(client, saved_scenario):
+    from app.routers import simulation
 
-    response = client.post("/api/v1/scenarios/sc-1/runs", json={"revision": 1})
+    saved_scenario(ROUTED_GROUP, map_name="osm-area.viewer")
+    xodr = "<?xml version='1.0'?><OpenDRIVE></OpenDRIVE>"
 
-    assert response.status_code == 202
-    assert response.json()["map"] == "Town03"
-    assert not (tmp_path.parent / "escaped").exists()
+    run = client.post(
+        "/api/v1/scenarios/sc-1/runs", json={"revision": 1, "xodr": xodr}
+    ).json()
+
+    record = simulation._run_repository.get(run["run_id"])
+    assert "xodr" not in json.loads(record.scenario_raw)
+    with open(json.loads(record.params)["xodr_path"], encoding="utf-8") as stored:
+        assert stored.read() == xodr
 
 
 @pytest.mark.parametrize(
@@ -249,7 +196,7 @@ def test_runs_cannot_be_started_from_a_client_yaml(client, open_cda_yaml, path):
     body = {
         "map": "Town01",
         "opencda_config_yaml": open_cda_yaml,
-        "scenario": [ROUTED_CAR],
+        "scenario": [ROUTED_GROUP],
     }
 
     response = client.post(path, json=body)

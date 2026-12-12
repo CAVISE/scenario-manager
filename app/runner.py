@@ -130,13 +130,10 @@ def run_scenario(scenario_raw: dict, params: dict):
         )
         log.info("Per-run forensic log: %s", forensic_log_file)
         log.debug(
-            "[forensic] run_config params=%s scenario_items=%d attacks=%s "
-            "xodr_present=%s xodr_length=%d",
+            "[forensic] run_config params=%s scenario_items=%d attacks=%s",
             params,
             len(scenario_raw.get("scenario", [])),
             scenario_raw.get("attacks", []),
-            bool(scenario_raw.get("xodr")),
-            len(scenario_raw.get("xodr") or ""),
         )
 
         xodr_path = params.get("xodr_path") or os.path.join(
