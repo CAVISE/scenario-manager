@@ -282,13 +282,17 @@ def _update_scenario(
             ),
         )
 
+    # Offsets belong to the stored map; a new map or OpenDRIVE drops them.
+    same_map = not map_changed and body.file_ in (None, row.file_)
     if body.scenario is not None:
-        # Offsets belong to the stored map; a new map or OpenDRIVE drops them.
-        same_map = not map_changed and body.file_ in (None, row.file_)
         blob = _prepare_blob(
             body.scenario, previous_text=row.scenario_text, keep_offsets=same_map
         )
         row.scenario_text = json.dumps(blob)
+    elif not same_map:
+        stored = _parse_json(row.scenario_text)
+        if isinstance(stored, dict) and stored.pop("map_offsets", None) is not None:
+            row.scenario_text = json.dumps(stored)
     if body.scenario_name is not None:
         row.name_of_scenario = body.scenario_name
     if "preview" in body.model_fields_set:

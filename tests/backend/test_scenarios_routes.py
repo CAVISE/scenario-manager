@@ -583,6 +583,25 @@ def test_map_change_drops_the_stored_map_offsets(scenario_client, db_session):
     assert "map_offsets" not in _stored_blob(db_session, "sc-1")
 
 
+def test_a_map_change_without_the_scene_drops_the_stored_map_offsets(
+    scenario_client, db_session
+):
+    add_scenario(
+        db_session,
+        map="Town01",
+        scenario_text=json.dumps(
+            {"format_version": 2, "map_offsets": {"x": 10, "y": 20}}
+        ),
+    )
+
+    response = scenario_client.patch(
+        "/api/v1/scenarios/sc-1", json={"scenario_id": "sc-1", "map": "Town05"}
+    )
+
+    assert response.status_code == 200
+    assert "map_offsets" not in _stored_blob(db_session, "sc-1")
+
+
 def test_group_with_an_unhashable_vehicle_is_a_validation_error(scenario_client):
     response = scenario_client.post(
         "/api/v1/scenarios",
