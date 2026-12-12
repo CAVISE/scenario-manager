@@ -1,0 +1,121 @@
+import pytest
+import yaml
+
+from app.config_generation.generators.opencda.generator import OpenCdaGenerator
+from app.schemas import StartSimulationRequest
+from app.services.scenario_documents import RevisionMismatchError
+from app.services.scenario_run_planner import RunPlanError, ScenarioRunPlanner
+
+OPENDRIVE = (
+    "<OpenDRIVE><road><planView>"
+    '<geometry x="10" y="-4"/><geometry x="20" y="-8"/>'
+    "</planView></road></OpenDRIVE>"
+)
+CAR = {"x": 1, "y": 2, "z": 0, "points": [{"x": 5, "y": 6, "z": 0}]}
+
+
+@pytest.fixture
+def planner(fake_scenario_reader):
+    def build(map_name="Town05", opendrive=None, **blob) -> ScenarioRunPlanner:
+        content = {
+            "format_version": 2,
+            "scenario_text": [{"vehicle": "car", "path": [CAR]}],
+            **blob,
+        }
+        reader = fake_scenario_reader(
+            content, revision=4, map_name=map_name, opendrive=opendrive
+        )
+        return ScenarioRunPlanner(reader, OpenCdaGenerator())
+
+    return build
+
+
+def test_plan_is_a_valid_run_request_built_from_the_saved_revision(planner):
+    plan = planner(settings={"attacks": [{"name": "a"}]}).plan("sc-1", 4)
+
+    request = StartSimulationRequest.model_validate(plan.as_request())
+
+    assert (request.scenario_id, plan.scenario_revision) == ("sc-1", 4)
+    assert (request.scenario_name, request.map) == ("Saved", "Town05")
+    assert request.attacks == [{"name": "a"}]
+    config = yaml.safe_load(request.opencda_config_yaml)
+    assert config["scenario"]["single_cav_list"][0]["destination"] == [5, 6, 0]
+    assert request.scenario[0]["path"][0]["points"] == [{"x": 5, "y": 6, "z": 0}]
+
+
+def test_run_needs_the_revision_the_user_saw(planner):
+    with pytest.raises(RevisionMismatchError):
+        planner().plan("sc-1", 3)
+
+
+@pytest.mark.parametrize(
+    ("requested", "saved", "expected"),
+    [(50, 70, 50), (None, 70, 70), (None, None, 2000)],
+)
+def test_max_ticks_come_from_the_request_then_the_settings(
+    planner, requested, saved, expected
+):
+    settings = {"max_ticks": saved} if saved else {}
+
+    plan = planner(settings=settings).plan("sc-1", 4, max_ticks=requested)
+
+    assert plan.max_ticks == expected
+
+
+def test_saved_editor_offsets_are_sent_like_the_editor_sends_them(planner):
+    plan = planner(map_offsets={"x": 1.5, "y": -2}, opendrive=OPENDRIVE).plan("sc-1", 4)
+
+    assert plan.map_offsets == {"x": 1.5, "y": 2}
+
+
+def test_offsets_are_computed_from_the_saved_opendrive_when_missing(planner):
+    plan = planner(opendrive=OPENDRIVE).plan("sc-1", 4)
+
+    assert plan.map_offsets == {"x": 15, "y": 6}
+    assert plan.xodr == OPENDRIVE
+
+
+def test_standard_map_without_opendrive_uses_the_runner_table(planner):
+    plan = planner(map_name="Town01").plan("sc-1", 4)
+
+    assert plan.map_offsets == {"x": 212.003, "y": 123.089}
+    assert plan.xodr is None
+
+
+@pytest.mark.parametrize(
+    ("map_column", "settings_map", "expected"),
+    [
+        (None, "Town01", "Town01"),
+        (None, "town10", "Town10HD"),
+        (None, "Town99", "Town03"),
+        (None, "Town01.xodr", "Town03"),
+        ("Town02", "Town05", "Town02"),
+    ],
+)
+def test_map_from_the_settings_is_checked_like_the_map_column(
+    planner, map_column, settings_map, expected
+):
+    saved = planner(map_name=map_column, settings={"carla": {"map": settings_map}})
+
+    plan = saved.plan("sc-1", 4)
+
+    assert plan.map == expected
+    assert yaml.safe_load(plan.opencda_config_yaml)["world"]["town"] == expected
+
+
+def test_profile_map_runs_on_the_sent_carla_opendrive(planner):
+    profile = planner(map_name="osm-area.viewer", opendrive=OPENDRIVE)
+
+    plan = profile.plan("sc-1", 4, carla_opendrive="<OpenDRIVE/>")
+
+    assert (plan.map, plan.xodr) == ("osm-area", "<OpenDRIVE/>")
+    with pytest.raises(RunPlanError) as exc:
+        profile.plan("sc-1", 4)
+    assert exc.value.code == "run.xodr_required"
+
+
+def test_other_maps_refuse_a_sent_opendrive(planner):
+    with pytest.raises(RunPlanError) as exc:
+        planner().plan("sc-1", 4, carla_opendrive="<OpenDRIVE/>")
+
+    assert exc.value.code == "run.xodr_unexpected"

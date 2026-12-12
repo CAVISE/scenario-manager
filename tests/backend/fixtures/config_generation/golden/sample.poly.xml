@@ -1,0 +1,5 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<additional xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://sumo.dlr.de/xsd/additional_file.xsd">
+  <poly id="building_0" type="building" color="172,187,173" fill="1" layer="0.00" shape="90.007813,196.000000 110.007813,196.000000 110.007813,206.000000 90.007813,206.000000 90.007813,196.000000"/>
+  <poly id="Tower" type="building" color="172,187,173" fill="1" layer="0.00" shape="95.000000,195.000000 115.000000,195.000000 115.000000,215.000000 95.000000,215.000000 95.000000,195.000000"/>
+</additional>
