@@ -60,7 +60,7 @@ def request_stop():
 
 
 def _build_scene_dict(scenario_raw: dict, carla_map=None) -> tuple:
-    """Compile the canonical frontend YAML for the loaded CARLA map."""
+    """Compile the run's OpenCDA YAML for the loaded CARLA map."""
     return compile_open_cda_config(
         scenario_raw,
         get_settings(),

@@ -67,10 +67,16 @@ class _MemoryRunRepository:
 
 
 @pytest.fixture
-def client():
+def client(db_session):
+    from app.database import get_session
     from main import app
 
-    return TestClient(app)
+    def override_session():
+        yield db_session
+
+    app.dependency_overrides[get_session] = override_session
+    yield TestClient(app)
+    app.dependency_overrides.pop(get_session, None)
 
 
 @pytest.fixture(autouse=True)
@@ -134,65 +140,24 @@ def test_stop_returns_stopping_when_running(client):
     assert simulation_state["status"] == "stopping"
 
 
-VALID_SIM_SCENARIO = [
-    {
-        "vehicle": "car",
-        "path": [
-            {
-                "x": 0,
-                "y": 0,
-                "z": 0,
-                "points": [{"id": 0, "x": 10, "y": 0, "z": 0}],
-            }
-        ],
-    }
-]
+ROUTED_CAR = {
+    "vehicle": "car",
+    "path": [{"x": 0, "y": 0, "z": 0, "points": [{"id": 0, "x": 10, "y": 0, "z": 0}]}],
+}
+UNROUTED_CAR = {"vehicle": "car", "path": [{"x": 0, "y": 0, "z": 0}]}
 
 
-def test_start_returns_409_when_already_running(client, open_cda_yaml):
-    from app.routers.simulation import simulation_state
-
-    simulation_state["running"] = True
-
-    response = client.post(
-        "/api/start_opencda",
-        json={
-            "map": "Town01",
-            "max_ticks": 100,
-            "opencda_config_yaml": open_cda_yaml,
-            "scenario": VALID_SIM_SCENARIO,
-        },
-    )
-    assert response.status_code == 409
-    assert "already running" in response.json()["detail"]
+@pytest.fixture
+def start_run(client, saved_scenario):
+    """Queues a run of a saved Town01 scenario."""
+    saved_scenario(ROUTED_CAR, map_name="Town01")
+    return lambda: client.post("/api/v1/scenarios/sc-1/runs", json={"revision": 1})
 
 
-def test_start_queues_a_durable_run(client, open_cda_yaml):
-    response = client.post(
-        "/api/start_opencda",
-        json={
-            "map": "Town01",
-            "max_ticks": 100,
-            "opencda_config_yaml": open_cda_yaml,
-            "scenario": VALID_SIM_SCENARIO,
-        },
-    )
+def test_preflight_reports_structured_validation_issues(client, saved_scenario):
+    saved_scenario(UNROUTED_CAR, map_name="Town01")
 
-    assert response.status_code == 200
-    assert response.json()["status"] == "queued"
-    assert response.json()["map"] == "Town01"
-    assert response.json()["run_id"].startswith("Town01_")
-
-
-def test_preflight_reports_structured_validation_issues(client, open_cda_yaml):
-    response = client.post(
-        "/api/v1/scenarios/validate",
-        json={
-            "map": "Town01",
-            "opencda_config_yaml": open_cda_yaml,
-            "scenario": [],
-        },
-    )
+    response = client.post("/api/v1/scenarios/sc-1/validate", json={"revision": 1})
 
     assert response.status_code == 200
     assert response.json()["valid"] is False
@@ -202,15 +167,10 @@ def test_preflight_reports_structured_validation_issues(client, open_cda_yaml):
     assert issue["path"] == ["scenario"]
 
 
-def test_preflight_accepts_valid_run_payload(client, open_cda_yaml):
-    response = client.post(
-        "/api/v1/scenarios/validate",
-        json={
-            "map": "Town01",
-            "opencda_config_yaml": open_cda_yaml,
-            "scenario": VALID_SIM_SCENARIO,
-        },
-    )
+def test_preflight_accepts_a_valid_scenario(client, saved_scenario):
+    saved_scenario(ROUTED_CAR, map_name="Town01")
+
+    response = client.post("/api/v1/scenarios/sc-1/validate", json={"revision": 1})
 
     assert response.status_code == 200
     assert response.json() == {
@@ -227,19 +187,13 @@ def test_preflight_accepts_valid_run_payload(client, open_cda_yaml):
     }
 
 
-def test_v1_run_exposes_stable_run_id_and_active_status(client, open_cda_yaml):
-    response = client.post(
-        "/api/v1/runs",
-        json={
-            "map": "Town01",
-            "max_ticks": 100,
-            "opencda_config_yaml": open_cda_yaml,
-            "scenario": VALID_SIM_SCENARIO,
-        },
-    )
+def test_run_exposes_stable_run_id_and_active_status(client, start_run):
+    response = start_run()
 
-    assert response.status_code == 200
+    assert response.status_code == 202
+    assert response.json()["map"] == "Town01"
     run_id = response.json()["run_id"]
+    assert run_id.startswith("Town01_")
     status = client.get(f"/api/v1/runs/{run_id}")
     assert status.status_code == 200
     assert status.json()["run_id"] == run_id
@@ -247,60 +201,60 @@ def test_v1_run_exposes_stable_run_id_and_active_status(client, open_cda_yaml):
     assert status.json()["running"] is False
 
 
-def test_v1_runs_queue_and_start_in_submission_order(client, open_cda_yaml, tmp_path):
-    settings = SimpleNamespace(eval_dir=tmp_path, xodr_dir=tmp_path / "xodrs")
-    payload = {
+def test_runs_queue_in_submission_order(client, start_run):
+    first = start_run().json()
+    second = start_run().json()
+
+    assert first["status"] == "queued"
+    assert second["status"] == "queued"
+    assert client.get(f"/api/v1/runs/{first['run_id']}").json()["queue_position"] == 1
+    queued_status = client.get(f"/api/v1/runs/{second['run_id']}")
+    assert queued_status.status_code == 200
+    assert queued_status.json()["status"] == "queued"
+    assert queued_status.json()["running"] is False
+    assert queued_status.json()["queue_position"] == 2
+
+
+def test_can_cancel_a_queued_run(client, start_run):
+    start_run()
+    queued = start_run().json()
+
+    deletion = client.delete(f"/api/results/{queued['run_id']}")
+    response = client.post(f"/api/v1/runs/{queued['run_id']}/cancel")
+
+    assert deletion.status_code == 409
+    assert response.status_code == 200
+    assert response.json() == {"status": "cancelled", "run_id": queued["run_id"]}
+    status = client.get(f"/api/v1/runs/{queued['run_id']}")
+    assert status.json()["status"] == "cancelled"
+    assert status.json()["queue_position"] is None
+
+
+def test_a_stored_map_outside_the_catalog_runs_on_the_default_map(
+    client, saved_scenario, tmp_path
+):
+    saved_scenario(ROUTED_CAR, map_name="../escaped")
+
+    response = client.post("/api/v1/scenarios/sc-1/runs", json={"revision": 1})
+
+    assert response.status_code == 202
+    assert response.json()["map"] == "Town03"
+    assert not (tmp_path.parent / "escaped").exists()
+
+
+@pytest.mark.parametrize(
+    "path", ["/api/start_opencda", "/api/v1/runs", "/api/v1/scenarios/validate"]
+)
+def test_runs_cannot_be_started_from_a_client_yaml(client, open_cda_yaml, path):
+    body = {
         "map": "Town01",
-        "max_ticks": 100,
         "opencda_config_yaml": open_cda_yaml,
-        "scenario": VALID_SIM_SCENARIO,
+        "scenario": [ROUTED_CAR],
     }
-    with (
-        patch("app.routers.simulation.get_settings", return_value=settings),
-        patch("app.run_results.get_settings", return_value=settings),
-    ):
-        first = client.post("/api/v1/runs", json=payload)
-        second = client.post("/api/v1/runs", json=payload)
 
-        assert first.json()["status"] == "queued"
-        assert second.json()["status"] == "queued"
-        assert (
-            client.get(f"/api/v1/runs/{first.json()['run_id']}").json()[
-                "queue_position"
-            ]
-            == 1
-        )
+    response = client.post(path, json=body)
 
-        queued_status = client.get(f"/api/v1/runs/{second.json()['run_id']}")
-        assert queued_status.status_code == 200
-        assert queued_status.json()["status"] == "queued"
-        assert queued_status.json()["running"] is False
-        assert queued_status.json()["queue_position"] == 2
-
-
-def test_v1_can_cancel_a_queued_run(client, open_cda_yaml, tmp_path):
-    settings = SimpleNamespace(eval_dir=tmp_path, xodr_dir=tmp_path / "xodrs")
-    payload = {
-        "map": "Town01",
-        "max_ticks": 100,
-        "opencda_config_yaml": open_cda_yaml,
-        "scenario": VALID_SIM_SCENARIO,
-    }
-    with (
-        patch("app.routers.simulation.get_settings", return_value=settings),
-        patch("app.run_results.get_settings", return_value=settings),
-    ):
-        client.post("/api/v1/runs", json=payload)
-        queued = client.post("/api/v1/runs", json=payload).json()
-        deletion = client.delete(f"/api/results/{queued['run_id']}")
-        response = client.post(f"/api/v1/runs/{queued['run_id']}/cancel")
-
-        assert deletion.status_code == 409
-        assert response.status_code == 200
-        assert response.json() == {"status": "cancelled", "run_id": queued["run_id"]}
-        status = client.get(f"/api/v1/runs/{queued['run_id']}")
-        assert status.json()["status"] == "cancelled"
-        assert status.json()["queue_position"] is None
+    assert response.status_code in {404, 405}
 
 
 def test_v1_cancel_only_stops_the_active_run(client):
@@ -321,36 +275,6 @@ def test_v1_cancel_only_stops_the_active_run(client):
     assert response.status_code == 409
     assert accepted.status_code == 200
     assert accepted.json() == {"status": "stopping", "run_id": "active"}
-
-
-@pytest.mark.parametrize(
-    "bad_map",
-    [
-        "../escaped_marker",
-        "../../tmp/pwned",
-        "/etc/passwd",
-        "a/../../b",
-        "..\\..\\windows",
-    ],
-)
-def test_start_rejects_map_path_traversal(client, open_cda_yaml, bad_map):
-    response = client.post(
-        "/api/start_opencda",
-        json={
-            "map": bad_map,
-            "max_ticks": 100,
-            "opencda_config_yaml": open_cda_yaml,
-            "scenario": VALID_SIM_SCENARIO,
-        },
-    )
-    assert response.status_code == 422
-    assert simulation_state_is_clean(client)
-
-
-def simulation_state_is_clean(client):
-    from app.routers.simulation import simulation_state
-
-    return simulation_state["running"] is False
 
 
 def test_results_returns_400_on_path_traversal(client):
@@ -417,17 +341,3 @@ def test_health_returns_ok(client):
         response = client.get("/health")
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
-
-
-def test_start_accepts_custom_uploaded_map_name(client, open_cda_yaml):
-    response = client.post(
-        "/api/start_opencda",
-        json={
-            "map": "my_custom-map_01",
-            "max_ticks": 100,
-            "opencda_config_yaml": open_cda_yaml,
-            "scenario": VALID_SIM_SCENARIO,
-        },
-    )
-    assert response.status_code == 200
-    assert response.json()["map"] == "my_custom-map_01"

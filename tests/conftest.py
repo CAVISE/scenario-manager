@@ -109,6 +109,14 @@ sys.modules["carla"] = _build_fake_carla_module()
 sys.modules["carla.libcarla"] = types.ModuleType("carla.libcarla")
 
 
+@pytest.fixture(autouse=True)
+def fresh_rate_limits():
+    """Each test starts with no requests counted against the API limits."""
+    from app.rate_limit import limiter
+
+    limiter.reset()
+
+
 @pytest.fixture
 def db_session():
     from app.models import Base
