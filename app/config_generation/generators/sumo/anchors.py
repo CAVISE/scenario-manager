@@ -5,7 +5,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from app.config_generation.generators.sumo.errors import vehicle_error
 from app.config_generation.generators.sumo.geometry import (
     Point,
     ShapeProjection,
@@ -31,91 +30,54 @@ class RouteAnchor:
     pos: float
 
 
-def nearest_lane(
-    lanes: Sequence[Lane], point: Point, direction: Point | None
-) -> RouteAnchor:
-    """The closest driving lane, preferring lanes that run along `direction`."""
-    candidates = [lane for lane in lanes if lane.is_driving] or list(lanes)
-    projected = _projections_near(candidates, point)
-    nearest = min((p.distance for p in projected.values()), default=math.inf)
-    limit = nearest + MAX_DIRECTIONAL_SNAP_DISTANCE_DELTA
-    local = [
-        (lane, projected[index])
-        for index, lane in enumerate(candidates)
-        if index in projected and projected[index].distance <= limit
-    ]
-    pool = local
-    if direction is not None:
-        pool = [
-            (lane, p)
-            for lane, p in local
-            if p.direction is not None and dot(direction, p.direction) > 0
-        ] or local
+def nearest_edge(lanes: Sequence[Lane], point: Point, direction: Point | None) -> str:
+    """The edge of the closest lane, preferring lanes that run along `direction`."""
+    near = _projections_near(lanes, point)
+    limit = min(p.distance for _, p in near) + MAX_DIRECTIONAL_SNAP_DISTANCE_DELTA
+    pool = [(lane, p) for lane, p in near if p.distance <= limit]
+    if direction is None:
+        return min(pool, key=lambda item: item[1].distance)[0].edge_id
+    pool = [(lane, p) for lane, p in pool if dot(direction, p.direction) > 0] or pool
 
-    best: RouteAnchor | None = None
-    best_score = math.inf
-    for lane, projection in pool:
-        score = projection.distance
-        if direction is not None and projection.direction is not None:
-            score += (1 - dot(direction, projection.direction)) * 10
-        if score < best_score:
-            best_score = score
-            best = lane_anchor(lane, projection)
-    if best is None:
-        raise vehicle_error("Could not match route point to a directed SUMO lane")
-    return best
+    def score(item: tuple[Lane, ShapeProjection]) -> float:
+        projection = item[1]
+        return projection.distance + (1 - dot(direction, projection.direction)) * 10
+
+    return min(pool, key=score)[0].edge_id
 
 
 def _projections_near(
     lanes: Sequence[Lane], point: Point
-) -> dict[int, ShapeProjection]:
+) -> list[tuple[Lane, ShapeProjection]]:
     """Projections onto every lane that can be within the snapping window of
-    the nearest one; far lanes are skipped by their bounding boxes, which
-    gives the same lanes as projecting onto all of them."""
-    bounds = sorted(
-        (lane.distance_bound(point), index) for index, lane in enumerate(lanes)
-    )
+    the nearest one, in lane order; far lanes are skipped by their bounding
+    boxes, which gives the same lanes as projecting onto all of them."""
+    bounds = sorted((lane.distance_bound(point), i) for i, lane in enumerate(lanes))
     projections: dict[int, ShapeProjection] = {}
     nearest = math.inf
     for bound, index in bounds:
-        # The slack covers rounding differences between the bound and the
-        # exact distance.
-        if (
-            bound - 1e-9 * max(1.0, bound)
-            > nearest + MAX_DIRECTIONAL_SNAP_DISTANCE_DELTA
-        ):
+        if bound > nearest + MAX_DIRECTIONAL_SNAP_DISTANCE_DELTA:
             break
-        projection = distance_to_shape(point, lanes[index].shape)
-        projections[index] = projection
-        nearest = min(nearest, projection.distance)
-    return projections
+        projections[index] = distance_to_shape(point, lanes[index].shape)
+        nearest = min(nearest, projections[index].distance)
+    return [(lanes[index], projections[index]) for index in sorted(projections)]
 
 
 def precise_endpoint_anchor(
     network: SumoNetwork, point: Point, edges: Sequence[str], endpoint: Endpoint
 ) -> RouteAnchor | None:
-    """The lane of the route's first or last edge within snapping distance.
-
-    No direction is used here, so only the distance counts.
-    """
-    if not edges:
-        return None
+    """The lane of the route's first or last edge within snapping distance."""
     edge_id = edges[0] if endpoint == "depart" else edges[-1]
-    best: RouteAnchor | None = None
-    best_distance = math.inf
+    best: tuple[Lane, ShapeProjection] | None = None
     for lane in network.lanes:
-        if lane.edge_id != edge_id or not lane.is_driving:
-            continue
-        if not _connects(network, lane, edges, endpoint):
+        if lane.edge_id != edge_id or not _connects(network, lane, edges, endpoint):
             continue
         projection = distance_to_shape(point, lane.shape)
-        distance = projection.distance
-        if distance > MAX_PRECISE_SNAP_DISTANCE:
-            continue
-        if distance < best_distance:
-            best_distance = distance
-            best = lane_anchor(lane, projection)
-    return best
+        if projection.distance <= MAX_PRECISE_SNAP_DISTANCE and (
+            best is None or projection.distance < best[1].distance
+        ):
+            best = (lane, projection)
+    return lane_anchor(*best) if best else None
 
 
 def _connects(
@@ -125,32 +87,15 @@ def _connects(
     if len(edges) < 2:
         return True
     if endpoint == "depart":
-        return any(
-            c.from_edge == edges[0]
-            and c.from_lane == lane.index
-            and c.to_edge == edges[1]
-            for c in network.connections
-        )
-    return any(
-        c.from_edge == edges[-2] and c.to_edge == edges[-1] and c.to_lane == lane.index
-        for c in network.connections
-    )
+        links = network.lane_links.get((edges[0], edges[1]), frozenset())
+        return any(from_lane == lane.index for from_lane, _ in links)
+    links = network.lane_links.get((edges[-2], edges[-1]), frozenset())
+    return any(to_lane == lane.index for _, to_lane in links)
 
 
 def lane_anchor(lane: Lane, projection: ShapeProjection) -> RouteAnchor:
-    geometric_length = polyline_length(lane.shape)
-    position = projection.position
-    if geometric_length > 0:
-        position = position / geometric_length * lane.length
+    position = projection.position / polyline_length(lane.shape) * lane.length
+    margin = MIN_LANE_POSITION_MARGIN
     return RouteAnchor(
-        lane.edge_id, lane.index, _clamp_lane_position(position, lane.length)
-    )
-
-
-def _clamp_lane_position(position: float, lane_length: float) -> float:
-    if lane_length <= MIN_LANE_POSITION_MARGIN * 2:
-        return max(0.0, min(lane_length, position))
-    return max(
-        MIN_LANE_POSITION_MARGIN,
-        min(lane_length - MIN_LANE_POSITION_MARGIN, position),
+        lane.edge_id, lane.index, max(margin, min(lane.length - margin, position))
     )

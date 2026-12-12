@@ -27,11 +27,7 @@ from app.config_generation.generators.sumo.files import (
 )
 from app.config_generation.generators.sumo.geometry import Point
 from app.config_generation.generators.sumo.netconvert import network_from_opendrive
-from app.config_generation.generators.sumo.network import (
-    SumoNetwork,
-    coordinate_offsets,
-    parse_network,
-)
+from app.config_generation.generators.sumo.network import SumoNetwork, parse_network
 from app.config_generation.generators.sumo.routing import build_sumo_routes
 from app.maps.catalog import has_own_carla_opendrive
 
@@ -93,7 +89,8 @@ class SumoGenerator(ConfigGenerator):
         return self._network_of_map(document.opendrive)
 
 
-def _map_offsets(document: ScenarioDocument) -> Point:
+def _shift(document: ScenarioDocument, network: SumoNetwork) -> Point:
+    """Moves editor coordinates into the SUMO network's."""
     offsets = document.map_offsets
     if offsets is None:
         raise GenerationError(
@@ -101,18 +98,18 @@ def _map_offsets(document: ScenarioDocument) -> Point:
             " open the scenario in the editor and save it once the map has loaded",
             code=MAP_OFFSETS_MISSING,
         )
-    return Point(offsets.x, offsets.y)
+    return Point(offsets.x + network.offset.x, offsets.y + network.offset.y)
 
 
 def _routes(document: ScenarioDocument, network: SumoNetwork) -> str:
     routes = []
     if document.cars:
-        routes = build_sumo_routes(network, document.cars, _map_offsets(document))
+        routes = build_sumo_routes(network, document.cars, _shift(document, network))
     return render_routes(document.settings, document.cars, routes)
 
 
 def _polygons(document: ScenarioDocument, network: SumoNetwork) -> str:
-    offsets = Point(0.0, 0.0)
+    shift = Point(0.0, 0.0)
     if document.buildings:
-        offsets = coordinate_offsets(network, _map_offsets(document))
-    return render_polygons(document.buildings, offsets)
+        shift = _shift(document, network)
+    return render_polygons(document.buildings, shift)

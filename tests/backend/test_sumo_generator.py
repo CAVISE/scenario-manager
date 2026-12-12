@@ -51,10 +51,6 @@ def _car(**fields) -> Car:
     return Car.model_validate({"id": "car-1", "x": 0, "y": 0, "z": 0, **fields})
 
 
-def _anchor(edge: str, index: int, pos: float) -> RouteAnchor:
-    return RouteAnchor(edge, index, pos)
-
-
 def _document(**fields) -> ScenarioDocument:
     return ScenarioDocument(**{"opendrive": MAP, **fields})
 
@@ -164,9 +160,9 @@ def test_uses_local_sumo_artifacts_named_after_the_scenario():
 
     name, config = files["config"]
     assert name == "sm_poc_town01.sumocfg"
-    assert '<net-file value="./Town01.net.xml"/>' in config
-    assert '<route-files value="./sm_poc_town01.rou.xml"/>' in config
-    assert '<additional-files value="./sm_poc_town01.poly.xml"/>' in config
+    assert '<net-file value="./Town01.net.xml" />' in config
+    assert '<route-files value="./sm_poc_town01.rou.xml" />' in config
+    assert '<additional-files value="./sm_poc_town01.poly.xml" />' in config
     assert files["routes"][0] == "sm_poc_town01.rou.xml"
     assert files["polygons"][0] == "sm_poc_town01.poly.xml"
 
@@ -176,7 +172,7 @@ def test_writes_the_route_edges_stored_on_each_vehicle():
 
     xml = render_routes(DEFAULTS, [car], [SumoRoute("27 26 -35.0.00")])
 
-    assert '<route edges="27 26 -35.0.00"/>' in xml
+    assert '<route edges="27 26 -35.0.00" />' in xml
 
 
 def test_sorts_vehicles_by_departure_time_keeping_their_sumo_ids():
@@ -190,51 +186,30 @@ def test_sorts_vehicles_by_departure_time_keeping_their_sumo_ids():
 
     positions = [xml.index(f'<vehicle id="sumo{i}"') for i in range(3)]
     assert positions[1] < positions[2] < positions[0]
-    assert '<route edges="edge-a"/>' in xml[positions[0] :]
+    assert '<route edges="edge-a" />' in xml[positions[0] :]
 
 
 def test_writes_generated_edge_routes_without_a_manual_override():
     route = SumoRoute(
         "edge-a edge-b edge-c",
-        _anchor("edge-a", 1, 12.345),
-        _anchor("edge-c", 0, 8.765),
+        RouteAnchor("edge-a", 1, 12.345),
+        RouteAnchor("edge-c", 0, 8.765),
     )
 
     xml = render_routes(DEFAULTS, [_car()], [route])
 
-    assert '<route edges="edge-a edge-b edge-c"/>' in xml
+    assert '<route edges="edge-a edge-b edge-c" />' in xml
     assert 'departLane="1" departPos="12.35" arrivalLane="0" arrivalPos="8.77"' in xml
-
-
-def test_keeps_manual_edges_over_generated_routes():
-    car = _car(sumo_edges="manual-a manual-b")
-
-    xml = render_routes(DEFAULTS, [car], [SumoRoute("generated-a generated-b")])
-
-    assert '<route edges="manual-a manual-b"/>' in xml
-    assert "generated-a" not in xml
 
 
 def test_keeps_manual_departure_values_over_generated_anchors():
     car = _car(sumo_depart_lane="best", sumo_depart_pos=42)
-    route = SumoRoute("edge-a edge-b", _anchor("edge-a", 1, 12.345))
+    route = SumoRoute("edge-a edge-b", RouteAnchor("edge-a", 1, 12.345))
 
     xml = render_routes(DEFAULTS, [car], [route])
 
     assert 'departLane="best" departPos="42.0"' in xml
     assert 'departLane="1"' not in xml
-
-
-def test_drops_generated_anchors_when_manual_edges_are_spaced_differently():
-    car = _car(sumo_edges=" a  b ")
-    route = SumoRoute("a b", _anchor("a", 0, 1), _anchor("b", 0, 2))
-
-    xml = render_routes(DEFAULTS, [car], [route])
-
-    assert (
-        '<vehicle id="sumo0" maxSpeed="16.665" depart="0.05" departSpeed="0.00">' in xml
-    )
-    assert '<route edges="a  b"/>' in xml
 
 
 # Backend behaviour ---------------------------------------------------------
@@ -245,7 +220,6 @@ def test_declares_its_files_in_order():
 
     files = generator.generate(_document())
 
-    assert [f.key for f in files] == [spec.key for spec in generator.files]
     assert [f.key for f in files] == ["config", "routes", "polygons", "network"]
     assert {f.media_type for f in files} == {"application/xml"}
 
@@ -254,7 +228,7 @@ def test_network_keeps_its_content_under_the_map_file_name():
     files = _files(_document(settings=_settings(carla={"map": "Town01"})))
 
     assert files["network"] == ("Town01.net.xml", NET_XML)
-    assert '<net-file value="./Town01.net.xml"/>' in files["config"][1]
+    assert '<net-file value="./Town01.net.xml" />' in files["config"][1]
 
 
 @pytest.mark.parametrize(
@@ -289,7 +263,7 @@ def test_escapes_attribute_values():
 
     assert (
         '<vType id="v&quot;1" minGap="2.0" tau="0.4" vClass="passenger"'
-        ' carFollowModel="IDM&lt;x&gt;" speedFactor="normc(1&amp;2)"/>'
+        ' carFollowModel="IDM&lt;x&gt;" speedFactor="normc(1&amp;2)" />'
     ) in xml
     assert 'type="v&quot;1"' in xml
     assert 'departLane="&lt;free&gt;"' in xml

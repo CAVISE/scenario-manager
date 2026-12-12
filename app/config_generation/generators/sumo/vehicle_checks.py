@@ -3,9 +3,8 @@
 import re
 from collections.abc import Sequence
 
-from app.config_generation.generators.sumo.anchors import RouteAnchor
 from app.config_generation.generators.sumo.errors import vehicle_error
-from app.config_generation.generators.sumo.network import Lane, SumoNetwork
+from app.config_generation.generators.sumo.network import SumoNetwork
 from app.scenario_format.entities import Car, SumoStop
 
 DEPART_LANE_KEYWORDS = frozenset(
@@ -14,23 +13,33 @@ DEPART_LANE_KEYWORDS = frozenset(
 _LANE_INDEX = re.compile(r"[0-9]+")
 
 
+def check_manual_edges(network: SumoNetwork, label: str, edges: list[str]) -> None:
+    for edge in edges:
+        if edge not in network.edge_lengths:
+            raise vehicle_error(
+                f'Vehicle {label}: route edge "{edge}" is not a passenger edge'
+                " of the SUMO network"
+            )
+    for edge, following in zip(edges, edges[1:]):
+        if following not in network.successors[edge]:
+            raise vehicle_error(
+                f"Vehicle {label}: route edges {edge} and {following} are not connected"
+            )
+
+
 def check_vehicle_settings(
     network: SumoNetwork, car: Car, label: str, edges: Sequence[str]
 ) -> None:
-    if not edges:
-        return
-    depart_lane = _depart_lane(network, car, label, edges[0])
-    _check_depart_pos(network, car, label, edges[0], depart_lane)
+    _check_depart_lane(network, car, label, edges[0])
+    _check_depart_pos(network, car, label, edges[0])
     if car.sumo_stop is not None:
         _check_stop(network, car, label, edges, car.sumo_stop)
 
 
-def assert_manual_departure_matches(
-    car: Car, label: str, edges: Sequence[str], depart: RouteAnchor | None
-) -> None:
-    if depart is not None:
-        return
-    if (car.sumo_depart_lane or "").strip() and car.sumo_depart_pos is not None:
+def assert_manual_departure_matches(car: Car, label: str, edges: Sequence[str]) -> None:
+    """A manual route that does not start at the scene spawn needs its
+    departure set by hand."""
+    if car.sumo_depart_lane and car.sumo_depart_pos is not None:
         return
     raise vehicle_error(
         f"Vehicle {label}: its scene spawn is not on the first manual SUMO edge"
@@ -39,53 +48,34 @@ def assert_manual_departure_matches(
     )
 
 
-def _depart_lane(
+def _check_depart_lane(
     network: SumoNetwork, car: Car, label: str, first_edge: str
-) -> Lane | None:
-    value = (car.sumo_depart_lane or "").strip()
-    if not value:
-        return None
+) -> None:
+    value = car.sumo_depart_lane
+    if not value or value in DEPART_LANE_KEYWORDS:
+        return
     if not _LANE_INDEX.fullmatch(value):
-        if value not in DEPART_LANE_KEYWORDS:
-            raise vehicle_error(
-                f'Vehicle {label}: unsupported SUMO departLane "{value}"'
-            )
-        return None
-    index = float(value)
-    lane = next(
-        (
-            lane
-            for lane in network.lanes
-            if lane.edge_id == first_edge and lane.index == index
-        ),
-        None,
-    )
-    if lane is None or not lane.is_driving:
+        raise vehicle_error(f'Vehicle {label}: unsupported SUMO departLane "{value}"')
+    if not any(
+        lane.edge_id == first_edge and lane.index == int(value)
+        for lane in network.lanes
+    ):
         raise vehicle_error(
             f"Vehicle {label}: departLane {value} is not a passenger driving lane"
             f" on edge {first_edge}"
         )
-    return lane
 
 
 def _check_depart_pos(
-    network: SumoNetwork,
-    car: Car,
-    label: str,
-    first_edge: str,
-    depart_lane: Lane | None,
+    network: SumoNetwork, car: Car, label: str, first_edge: str
 ) -> None:
     position = car.sumo_depart_pos
     if position is None:
         return
     if position < 0:
         raise vehicle_error(f"Vehicle {label}: departPos must be a non-negative number")
-    length = (
-        depart_lane.length
-        if depart_lane is not None
-        else network.edge_lengths.get(first_edge)
-    )
-    if length is not None and position >= length:
+    length = network.edge_lengths[first_edge]  # every lane of an edge has it
+    if position >= length:
         raise vehicle_error(
             f"Vehicle {label}: departPos {position} is outside edge"
             f" {first_edge} (length {length:.2f})"
@@ -99,21 +89,20 @@ def _check_stop(
     edges: Sequence[str],
     stop: SumoStop,
 ) -> None:
-    lane_id = stop.lane.strip()
-    if not lane_id:
+    if not stop.lane:
         raise vehicle_error(
             f"Vehicle {label}: Static stop is enabled but its Lane field is empty"
         )
-    lane = next((lane for lane in network.lanes if lane.id == lane_id), None)
-    if lane is None or not lane.is_driving:
+    lane = next((lane for lane in network.lanes if lane.id == stop.lane), None)
+    if lane is None:
         raise vehicle_error(
-            f'Vehicle {label}: stop lane "{lane_id}" is not a passenger driving lane'
+            f'Vehicle {label}: stop lane "{stop.lane}" is not a passenger driving lane'
         )
     if lane.edge_id not in edges:
         raise vehicle_error(
-            f'Vehicle {label}: stop lane "{lane_id}" is not part of its route'
+            f'Vehicle {label}: stop lane "{stop.lane}" is not part of its route'
         )
-    if not _stop_fits(stop, lane.length):
+    if not 0 <= stop.startPos < stop.endPos <= lane.length:
         raise vehicle_error(
             f"Vehicle {label}: stop positions must satisfy"
             f" 0 <= startPos < endPos <= {lane.length:.2f}"
@@ -130,9 +119,5 @@ def _check_stop(
         and stop.endPos <= departs_at
     ):
         raise vehicle_error(
-            f"Vehicle {label}: stop on {lane_id} is behind departPos {departs_at}"
+            f"Vehicle {label}: stop on {stop.lane} is behind departPos {departs_at}"
         )
-
-
-def _stop_fits(stop: SumoStop, lane_length: float) -> bool:
-    return 0 <= stop.startPos < stop.endPos <= lane_length

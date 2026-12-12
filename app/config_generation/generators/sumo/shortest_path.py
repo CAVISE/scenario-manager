@@ -20,7 +20,7 @@ def shortest_path(network: SumoNetwork, start: str, destination: str) -> list[st
         if edge_id == destination:
             break
         for successor in network.successors.get(edge_id, ()):
-            candidate = distance + network.edge_lengths.get(successor, 1)
+            candidate = distance + network.edge_lengths[successor]
             if candidate >= distances.get(successor, math.inf):
                 continue
             distances[successor] = candidate
@@ -32,9 +32,5 @@ def shortest_path(network: SumoNetwork, start: str, destination: str) -> list[st
 def _walk_back(previous: dict[str, str], start: str, destination: str) -> list[str]:
     path = [destination]
     while path[-1] != start:
-        predecessor = previous.get(path[-1])
-        if not predecessor:
-            return []
-        path.append(predecessor)
-    path.reverse()
-    return path
+        path.append(previous[path[-1]])
+    return path[::-1]

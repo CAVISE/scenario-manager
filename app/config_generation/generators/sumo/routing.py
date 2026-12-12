@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from app.config_generation.generators.sumo.anchors import (
     MIN_LANE_POSITION_MARGIN,
     RouteAnchor,
-    nearest_lane,
+    nearest_edge,
     precise_endpoint_anchor,
 )
 from app.config_generation.generators.sumo.errors import vehicle_error, vehicle_label
@@ -15,6 +15,7 @@ from app.config_generation.generators.sumo.network import SumoNetwork
 from app.config_generation.generators.sumo.shortest_path import shortest_path
 from app.config_generation.generators.sumo.vehicle_checks import (
     assert_manual_departure_matches,
+    check_manual_edges,
     check_vehicle_settings,
 )
 from app.scenario_format.entities import Car, Position
@@ -28,50 +29,40 @@ class SumoRoute:
 
 
 def build_sumo_routes(
-    network: SumoNetwork, cars: Sequence[Car], map_offsets: Point
+    network: SumoNetwork, cars: Sequence[Car], shift: Point
 ) -> list[SumoRoute]:
-    """One route per car, in the order of `cars`."""
+    """One route per car, in the order of `cars`; `shift` moves editor
+    coordinates into SUMO ones."""
     return [
-        _route(network, car, vehicle_label(car, index), map_offsets)
+        _route(network, car, vehicle_label(car, index), shift)
         for index, car in enumerate(cars)
     ]
 
 
-def _route(network: SumoNetwork, car: Car, label: str, map_offsets: Point) -> SumoRoute:
+def _route(network: SumoNetwork, car: Car, label: str, shift: Point) -> SumoRoute:
     manual_edges = (car.sumo_edges or "").split()
-    spawn = _to_sumo(car, network, map_offsets)
-    if not car.points:
-        return _manual_route(network, car, label, manual_edges, spawn)
-
-    points = [spawn] + [_to_sumo(p, network, map_offsets) for p in car.points]
-    edges = manual_edges or _edge_route(network, points, label)
+    points = [_to_sumo(point, shift) for point in (car, *car.points)]
+    if manual_edges:
+        check_manual_edges(network, label, manual_edges)
+        edges = manual_edges
+    elif car.points:
+        edges = _edge_route(network, points, label)
+    else:
+        raise vehicle_error(f"Vehicle {label} has no route points")
     check_vehicle_settings(network, car, label, edges)
     depart = precise_endpoint_anchor(network, points[0], edges, "depart")
-    arrival = precise_endpoint_anchor(network, points[-1], edges, "arrival")
+    arrival = None
+    if car.points:
+        arrival = precise_endpoint_anchor(network, points[-1], edges, "arrival")
     if depart is None and manual_edges:
-        assert_manual_departure_matches(car, label, edges, depart)
+        assert_manual_departure_matches(car, label, edges)
     if _arrives_behind(depart, arrival, edges):
         depart = arrival = None
     return SumoRoute(" ".join(edges), depart, arrival)
 
 
-def _manual_route(
-    network: SumoNetwork, car: Car, label: str, edges: list[str], spawn: Point
-) -> SumoRoute:
-    """A vehicle without route points needs its edges set by hand."""
-    if not edges:
-        raise vehicle_error(f"Vehicle {label} has no route points")
-    check_vehicle_settings(network, car, label, edges)
-    depart = precise_endpoint_anchor(network, spawn, edges, "depart")
-    assert_manual_departure_matches(car, label, edges, depart)
-    return SumoRoute(" ".join(edges), depart)
-
-
-def _to_sumo(point: Position, network: SumoNetwork, map_offsets: Point) -> Point:
-    return Point(
-        point.x + map_offsets.x + network.offset.x,
-        point.y + map_offsets.y + network.offset.y,
-    )
+def _to_sumo(point: Position, shift: Point) -> Point:
+    return Point(point.x + shift.x, point.y + shift.y)
 
 
 def _arrives_behind(
@@ -89,10 +80,10 @@ def _arrives_behind(
 def _edge_route(network: SumoNetwork, points: list[Point], label: str) -> list[str]:
     """Snaps every point to a lane and joins them by shortest paths."""
     snapped = [
-        nearest_lane(network.lanes, point, route_direction(points, index)).edge_id
+        nearest_edge(network.lanes, point, route_direction(points, index))
         for index, point in enumerate(points)
     ]
-    route: list[str] = []
+    route = snapped[:1]
     for start, destination in zip(snapped, snapped[1:]):
         segment = shortest_path(network, start, destination)
         if not segment:
@@ -100,5 +91,5 @@ def _edge_route(network: SumoNetwork, points: list[Point], label: str) -> list[s
                 f"No connected SUMO route for vehicle {label}"
                 f" between edges {start} and {destination}"
             )
-        route += segment[1:] if route and route[-1] == segment[0] else segment
-    return [edge for i, edge in enumerate(route) if i == 0 or route[i - 1] != edge]
+        route += segment[1:]
+    return route

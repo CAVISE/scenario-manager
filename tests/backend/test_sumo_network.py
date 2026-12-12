@@ -55,15 +55,13 @@ def _car(destination: tuple[float, float] | None = (29, 0), **fields) -> Car:
 
 
 def _routes(net_xml: str, *cars: Car, offsets: Point = NO_OFFSETS) -> list[SumoRoute]:
-    return build_sumo_routes(parse_network(net_xml), cars, offsets)
+    network = parse_network(net_xml)
+    shift = Point(offsets.x + network.offset.x, offsets.y + network.offset.y)
+    return build_sumo_routes(network, cars, shift)
 
 
 def _route(net_xml: str, car: Car) -> SumoRoute:
     return _routes(net_xml, car)[0]
-
-
-def _anchor(edge: str, index: int, pos: float):
-    return RouteAnchor(edge, index, pos)
 
 
 def test_uses_opendrive_map_offsets_for_distinct_town01_vehicle_spawns():
@@ -87,8 +85,8 @@ def test_uses_opendrive_map_offsets_for_distinct_town01_vehicle_spawns():
 def test_maps_carla_coordinates_and_fills_intermediate_sumo_edges():
     assert _route(NET_XML, _car()) == SumoRoute(
         "edge-a edge-b edge-c",
-        _anchor("edge-a", 0, 1),
-        _anchor("edge-c", 0, 9),
+        RouteAnchor("edge-a", 0, 1),
+        RouteAnchor("edge-c", 0, 9),
     )
 
 
@@ -102,8 +100,8 @@ def test_prefers_driving_lanes_over_sidewalk_geometry():
 
     assert _route(network, _car((18, 0), x=2)) == SumoRoute(
         "edge-a",
-        _anchor("edge-a", 1, 2),
-        _anchor("edge-a", 1, 18),
+        RouteAnchor("edge-a", 1, 2),
+        RouteAnchor("edge-a", 1, 18),
     )
 
 
@@ -121,8 +119,8 @@ def test_uses_a_departure_lane_that_connects_to_the_next_route_edge():
 
     assert _route(network, _car((19, 0))) == SumoRoute(
         "edge-a edge-b",
-        _anchor("edge-a", 1, 1),
-        _anchor("edge-b", 0, 9),
+        RouteAnchor("edge-a", 1, 1),
+        RouteAnchor("edge-b", 0, 9),
     )
 
 
@@ -137,7 +135,9 @@ def test_leaves_out_a_departure_too_far_from_the_route():
 def test_anchors_a_manually_configured_route_from_the_vehicle_spawn():
     car = _car(None, sumo_edges="edge-a edge-b")
 
-    assert _route(NET_XML, car) == SumoRoute("edge-a edge-b", _anchor("edge-a", 0, 1))
+    assert _route(NET_XML, car) == SumoRoute(
+        "edge-a edge-b", RouteAnchor("edge-a", 0, 1)
+    )
 
 
 def test_adds_endpoint_anchors_to_a_manual_edge_route_when_points_exist():
@@ -145,8 +145,8 @@ def test_adds_endpoint_anchors_to_a_manual_edge_route_when_points_exist():
 
     assert _route(NET_XML, car) == SumoRoute(
         "edge-a edge-b edge-c",
-        _anchor("edge-a", 0, 1),
-        _anchor("edge-c", 0, 9),
+        RouteAnchor("edge-a", 0, 1),
+        RouteAnchor("edge-c", 0, 9),
     )
 
 
@@ -208,8 +208,8 @@ def test_equal_routes_are_chosen_by_edge_id():
 
 def test_reports_disconnected_route_points():
     network = _net(
-        '<edge id="a"><lane id="a_0" index="0" shape="0,0 10,0"/></edge>',
-        '<edge id="b"><lane id="b_0" index="0" shape="20,0 30,0"/></edge>',
+        '<edge id="a"><lane id="a_0" index="0" length="10" shape="0,0 10,0"/></edge>',
+        '<edge id="b"><lane id="b_0" index="0" length="10" shape="20,0 30,0"/></edge>',
     )
 
     with pytest.raises(GenerationError, match="between edges a and b"):
@@ -306,15 +306,29 @@ def test_labels_a_vehicle_without_id_by_its_sumo_id():
         _route(NET_XML, car)
 
 
-def test_rejects_a_manual_route_starting_on_a_non_driving_lane():
+def test_rejects_manual_edges_cars_cannot_drive_on():
     network = _net(
-        '<edge id="edge-a">',
-        '  <lane id="edge-a_0" index="0" type="sidewalk" length="10" shape="0,0 10,0"/>',
-        "</edge>",
+        '<edge id="walk"><lane id="walk_0" index="0" type="sidewalk" length="10" shape="0,0 10,0"/></edge>',
+        '<edge id="road"><lane id="road_0" index="0" length="10" shape="0,5 10,5"/></edge>',
     )
 
-    with pytest.raises(GenerationError, match="spawn is not on the first manual"):
-        _route(network, _car(None, x=2, sumo_edges="edge-a"))
+    with pytest.raises(
+        GenerationError, match='route edge "walk" is not a passenger edge'
+    ):
+        _route(network, _car(None, x=2, sumo_edges="walk"))
+
+
+def test_rejects_manual_edges_that_are_not_connected():
+    with pytest.raises(GenerationError, match="edge-a and edge-c are not connected"):
+        _route(
+            NET_XML,
+            _car(
+                None,
+                sumo_edges="edge-a edge-c",
+                sumo_depart_lane="best",
+                sumo_depart_pos=1,
+            ),
+        )
 
 
 @pytest.mark.parametrize("disallow", ["passenger", "all"])
@@ -331,35 +345,26 @@ def test_rejects_a_network_without_passenger_lanes(disallow):
     assert error.value.code == "sumo.network_invalid"
 
 
-@pytest.mark.parametrize(
-    "lane",
-    [
-        'allow="bus"',  # an allow list without passenger
-        'shape="0,0"',  # fewer than two points
-    ],
-)
-def test_skips_lanes_cars_cannot_drive_on(lane):
-    attributes = {"id": "a_0", "index": "0", "shape": "0,0 10,0"}
-    name, value = lane.split("=", 1)
-    attributes[name] = value.strip('"')
-    text = " ".join(f'{k}="{v}"' for k, v in attributes.items())
+@pytest.mark.parametrize("attribute", ['allow="bus"', 'type="bicycle"'])
+def test_skips_lanes_cars_cannot_drive_on(attribute):
+    lane = f'<lane id="a_0" index="0" length="10" shape="0,0 10,0" {attribute}/>'
 
     with pytest.raises(GenerationError, match="no passenger vehicle edges"):
-        parse_network(_net(f'<edge id="a"><lane {text}/></edge>'))
+        parse_network(_net(f'<edge id="a">{lane}</edge>'))
 
 
 def test_keeps_internal_edges_out_of_the_graph():
     network = parse_network(
         _net(
-            '<edge id=":j_0" function="internal"><lane id=":j_0_0" index="0" shape="0,0 1,0"/></edge>',
-            '<edge id="a"><lane id="a_0" index="0" shape="0,0 10,0"/></edge>',
+            '<edge id=":j_0" function="internal"><lane id=":j_0_0" index="0" length="1" shape="0,0 1,0"/></edge>',
+            '<edge id="a"><lane id="a_0" index="0" length="10" shape="0,0 10,0"/></edge>',
             '<connection from="a" to=":j_0" fromLane="0" toLane="0"/>',
         )
     )
 
     assert [lane.id for lane in network.lanes] == ["a_0"]
     assert network.successors == {"a": ()}
-    assert network.connections == ()
+    assert network.lane_links == {}
 
 
 @pytest.mark.parametrize("text", ["not valid xml", ""])
