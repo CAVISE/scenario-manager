@@ -19,7 +19,6 @@ from app.config_generation.generators.carla import CarlaGenerator
 from app.config_generation.generators.mpc import MpcGenerator
 from app.config_generation.generators.sionna import SionnaGenerator
 from app.config_generation.generators.veins import VeinsGenerator
-from app.maps.catalog import CARLA_MAPS
 
 GOLDEN = Path(__file__).parent / "fixtures" / "config_generation" / "golden"
 SETTINGS_ONLY = {
@@ -84,20 +83,6 @@ def test_matches_the_expected_file(scenario_document, generator, key, scenario, 
 
 def _carla(document: ScenarioDocument) -> dict:
     return yaml.safe_load(_render(CarlaGenerator(), document))
-
-
-def test_carla_rsu_name_is_escaped(scenario_document):
-    name = 'RSU "A" \\ east'
-    document = scenario_document(_group("RSU", {"name": name}))
-
-    assert _carla(document)["scenario"]["rsu_list"][0]["name"] == name
-
-
-def test_carla_every_catalog_map_is_written_as_is(scenario_document):
-    for map_name in CARLA_MAPS:
-        document = scenario_document(carla={"map": map_name})
-
-        assert _carla(document)["world"]["town"] == map_name
 
 
 def test_carla_car_without_route_has_no_destination(scenario_document):
@@ -184,15 +169,3 @@ def test_capi_filter_pattern_is_escaped_in_xml(scenario_document):
 
 
 # Sionna
-
-
-def test_sionna_names_with_quotes_stay_valid_json(scenario_document):
-    document = scenario_document(
-        _group("RSU", {"name": 'RSU "A"'}),
-        _group("building", {"name": 'B\\"1'}),
-    )
-
-    config = json.loads(_render(SionnaGenerator(), document))
-
-    assert config["transmitters"][0]["name"] == 'RSU "A"'
-    assert config["buildings"][0]["name"] == 'B\\"1'

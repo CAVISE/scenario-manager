@@ -25,7 +25,7 @@ class ScenarioDocument(StrictModel):
     settings: SimulationSettings = Field(default_factory=SimulationSettings)
     map_offsets: EditorMapOffsets | None = None
     opendrive: str | None = None
-    """The saved OpenDRIVE map (up to 40 MB), when a generator asked for it."""
+    """The saved OpenDRIVE map (up to 40M characters), when a generator asked for it."""
 
     @property
     def map(self) -> str:

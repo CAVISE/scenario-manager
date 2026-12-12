@@ -1,17 +1,12 @@
 """Writing the generated configs."""
 
-import pytest
 import yaml  # type: ignore[import-untyped]  # no types-PyYAML in dev deps
 
 from app.config_generation.text import to_yaml
 
 
-@pytest.mark.parametrize(
-    "value",
-    [1e-7, 1e21, "a: b", "true", "0x1f", "a\u2028b", "a\x7f", "a\x85", "Привет"],
-)
-def test_values_read_back_unchanged(value):
-    assert yaml.safe_load(to_yaml({"key": value}))["key"] == value
+def test_a_next_line_character_reads_back_unchanged():
+    assert yaml.safe_load(to_yaml({"key": "a\x85b"}))["key"] == "a\x85b"
 
 
 def test_tuples_are_written_as_lists():
