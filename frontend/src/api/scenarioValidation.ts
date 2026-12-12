@@ -1,18 +1,11 @@
 import {
-  ALLOWED_VEHICLES,
   MAX_DESCRIPTION_LEN,
   MAX_NAME_LEN,
   MAX_OPENDRIVE_LEN,
   MAX_PREVIEW_LEN,
   SCENARIO_ID_RE,
 } from './constants/scenarioConstants';
-import {
-  ValidationResult,
-  type ScenarioGroup,
-  type ScenarioPayload,
-} from './types/IScenarioTypes';
-import type { StartSimulationPayload } from '@editor/hooks/useApiHooks/useSimulationMutation/types/useSimulationMutationTypes';
-import { scenarioGroupsFromPayload } from './scenarioRequest';
+import { ValidationResult, type ScenarioPayload } from './types/IScenarioTypes';
 import type { ScenarioIdValidationOptions } from './types/scenarioValidationTypes';
 
 export function validateScenarioId(
@@ -92,31 +85,6 @@ function validatePreview(preview: string | null | undefined): ValidationResult {
   return { ok: true };
 }
 
-function validateScenarioGroups(groups: ScenarioGroup[]): ValidationResult {
-  for (let i = 0; i < groups.length; i++) {
-    const group = groups[i];
-    if (!ALLOWED_VEHICLES.has(group.vehicle)) {
-      return {
-        ok: false,
-        message: `Unknown vehicle type in group ${i + 1}: ${group.vehicle}`,
-      };
-    }
-    for (let j = 0; j < group.path.length; j++) {
-      const item = group.path[j];
-      for (const coord of ['x', 'y', 'z'] as const) {
-        const value = item[coord];
-        if (typeof value !== 'number' || !Number.isFinite(value)) {
-          return {
-            ok: false,
-            message: `Group ${i + 1}, item ${j + 1}: coordinate "${coord}" must be a number.`,
-          };
-        }
-      }
-    }
-  }
-  return { ok: true };
-}
-
 function firstFailure(...checks: ValidationResult[]): ValidationResult {
   return checks.find((c) => !c.ok) ?? { ok: true };
 }
@@ -132,8 +100,7 @@ export function validateUploadPayload(
     validateScenarioName(payload.name_of_scenario),
     validateDescription(payload.description),
     validateOpenDrive(payload.file_),
-    validatePreview(payload.preview),
-    validateScenarioGroups(scenarioGroupsFromPayload(payload.scenario))
+    validatePreview(payload.preview)
   );
 }
 
@@ -148,63 +115,10 @@ export function validateUpdatePayload(
       : { ok: true },
     validateDescription(payload.description),
     validateOpenDrive(payload.file_ ?? null),
-    validatePreview(payload.preview),
-    payload.scenario != null
-      ? validateScenarioGroups(scenarioGroupsFromPayload(payload.scenario))
-      : { ok: true }
+    validatePreview(payload.preview)
   );
 }
 
 export function validateDeletePayload(scenarioId: string): ValidationResult {
   return validateScenarioId(scenarioId, { required: true });
-}
-
-export function validateStartSimulationPayload(
-  payload: StartSimulationPayload
-): ValidationResult {
-  const map = payload.map?.trim() ?? '';
-  if (!map) {
-    return { ok: false, message: 'Map is required to start simulation.' };
-  }
-  if (map.length > 128) {
-    return { ok: false, message: 'Map name is too long (max 128 characters).' };
-  }
-  if (!payload.opencda_config_yaml?.trim()) {
-    return {
-      ok: false,
-      message: 'OpenCDA YAML is required to start simulation.',
-    };
-  }
-  if (!payload.xodr?.trim()) {
-    return {
-      ok: false,
-      message: 'OpenDRIVE map failed to load — try selecting the map again.',
-    };
-  }
-
-  const groups = payload.scenario ?? [];
-  const cars = groups.filter((g) => g.vehicle === 'car');
-  if (cars.length === 0) {
-    return {
-      ok: false,
-      message: 'Add at least one vehicle before starting simulation.',
-    };
-  }
-
-  const hasRoute = cars.some((group) =>
-    group.path.some((car) => Array.isArray(car.points) && car.points.length > 0)
-  );
-  if (!hasRoute) {
-    return {
-      ok: false,
-      message: 'Add route points to at least one vehicle.',
-    };
-  }
-
-  return firstFailure(
-    validateDescription(payload.description),
-    validateOpenDrive(payload.xodr),
-    validateScenarioGroups(groups),
-    payload.scenario_id ? validateScenarioId(payload.scenario_id) : { ok: true }
-  );
 }
