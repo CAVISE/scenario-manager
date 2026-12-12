@@ -222,9 +222,9 @@ sessions.
 1. The frontend creates or imports a road network and scenario objects.
 2. The backend validates and stores scenarios in PostgreSQL.
 3. The backend builds the simulator configs from a saved scenario revision,
-   both for export and for runs. Clients send no configs, only the CARLA
-   OpenDRIVE of maps whose CARLA map differs from the editor's
-   (`app/maps/catalog.py`).
+   both for export and for runs, and from the editor's unsaved scenario to
+   check it. Clients send no configs, only the CARLA OpenDRIVE of maps whose
+   CARLA map differs from the editor's (`app/maps/catalog.py`).
 4. The backend launches OpenCDA against CARLA and streams status over WebSocket.
 5. Evaluation reports, plots, and diagnostic logs are exposed as run results.
 
@@ -249,7 +249,7 @@ The current request and response schemas are documented at `/docs`.
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
-| `POST` | `/api/v1/scenarios/{scenario_id}/validate` | Check that a saved revision can run. |
+| `POST` | `/api/v1/scenarios/validate` | Check that the editor's scenario can run, unsaved changes included; nothing is stored. |
 | `POST` | `/api/v1/scenarios/{scenario_id}/runs` | Queue a run of a saved revision. |
 | `GET` | `/api/v1/runs` | List runs. |
 | `GET` | `/api/v1/runs/{run_id}` | Read a run's status and queue position. |

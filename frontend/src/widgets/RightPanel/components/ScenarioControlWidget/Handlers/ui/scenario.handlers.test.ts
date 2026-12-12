@@ -16,7 +16,7 @@ import type {
 import type { useStartSimulationMutation } from '@editor/hooks/useApiHooks/useSimulationMutation';
 import { handleLoad } from './scenarioLoadHandler';
 import { saveScenario } from './scenarioCrudHandlers';
-import { handleRunSimulation } from './simulationHandlers';
+import { handleRunSimulation, scenarioDraftCheck } from './simulationHandlers';
 
 const mocks = vi.hoisted(() => ({ getScenario: vi.fn(), carlaXodr: vi.fn() }));
 
@@ -309,6 +309,36 @@ describe('handleRunSimulation', () => {
     expect(useEditorStore.getState().simulationSession).toMatchObject({
       phase: 'error',
       error: 'No free simulator.',
+    });
+  });
+});
+
+describe('scenarioDraftCheck', () => {
+  it('sends the map and scenario the editor holds', async () => {
+    useEditorStore.getState().updateSimConfigCarla({ map: 'Town05' });
+    useEditorStore.getState().addRSU(1, 2, 0);
+
+    const check = await scenarioDraftCheck({ x: 3, y: 4 });
+
+    expect(check).not.toHaveProperty('xodr');
+    expect(check.map).toBe('Town05');
+    expect(check.scenario.map_offsets).toEqual({ x: 3, y: 4 });
+    expect(check.scenario.scenario_text).toContainEqual(
+      expect.objectContaining({ vehicle: 'RSU' })
+    );
+  });
+
+  it('sends the CARLA OpenDRIVE of a map CARLA loads from another file', async () => {
+    useEditorStore
+      .getState()
+      .updateSimConfigCarla({ map: 'strogino_modified_viewer' });
+    mocks.carlaXodr.mockResolvedValue(VALID_XODR);
+
+    const check = await scenarioDraftCheck(null);
+
+    expect(check).toMatchObject({
+      map: 'strogino_modified_viewer',
+      xodr: VALID_XODR,
     });
   });
 });

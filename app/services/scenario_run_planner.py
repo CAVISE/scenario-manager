@@ -1,19 +1,22 @@
-"""What a run of a saved scenario needs, built on the backend.
-
-Replaces the run payload the editor assembles today (simulationHandlers.ts):
-the OpenCDA config is generated from the saved revision instead of being sent.
-"""
+"""What a run of a scenario needs, built on the backend from the saved
+revision, or from the editor's unsaved scenario to check it."""
 
 import dataclasses
 import hashlib
 from dataclasses import dataclass
 from typing import Any
 
+from app.config_generation.document import ScenarioDocument
 from app.config_generation.generator import ConfigGenerator, GenerationError
 from app.log_config import get_logger
 from app.maps.catalog import MAP_OFFSETS, carla_map_name, has_own_carla_opendrive
 from app.repositories.scenario_reader_interface import IScenarioReader
 from app.scenario_format.base import EditorMapOffsets
+from app.scenario_format.content import (
+    ScenarioContent,
+    prepare_scenario_blob,
+    read_scenario_content,
+)
 from app.services.scenario_documents import load_scenario
 
 log = get_logger(__name__)
@@ -31,8 +34,7 @@ class RunPlanError(ValueError):
 
 @dataclass(frozen=True)
 class RunPlan:
-    scenario_id: str
-    scenario_revision: int
+    scenario_id: str | None
     scenario_name: str
     map: str
     max_ticks: int
@@ -60,25 +62,65 @@ class ScenarioRunPlanner:
         max_ticks: int | None = None,
         carla_opendrive: str | None = None,
     ) -> RunPlan:
+        """The run of the given saved revision."""
         loaded = load_scenario(self._reader, scenario_id, revision, with_opendrive=True)
-        document = loaded.document
+        return self._plan(
+            loaded.content,
+            loaded.document,
+            scenario_id=scenario_id,
+            scenario_name=loaded.stored.name,
+            opendrive=loaded.stored.opendrive,
+            max_ticks=max_ticks,
+            carla_opendrive=carla_opendrive,
+        )
+
+    def plan_draft(
+        self,
+        scenario: dict[str, Any] | list[Any],
+        map_name: str | None,
+        *,
+        carla_opendrive: str | None = None,
+    ) -> RunPlan:
+        """The run an unsaved scenario would get, to check it; nothing is
+        stored. Raises pydantic.ValidationError when a save would."""
+        content = read_scenario_content(prepare_scenario_blob(scenario))
+        return self._plan(
+            content,
+            ScenarioDocument.from_content(content, map_name=map_name),
+            scenario_id=None,
+            scenario_name="",
+            opendrive=None,
+            max_ticks=None,
+            carla_opendrive=carla_opendrive,
+        )
+
+    def _plan(
+        self,
+        content: ScenarioContent,
+        document: ScenarioDocument,
+        *,
+        scenario_id: str | None,
+        scenario_name: str,
+        opendrive: str | None,
+        max_ticks: int | None,
+        carla_opendrive: str | None,
+    ) -> RunPlan:
         try:
             (config,) = self._opencda.generate(document)
         except GenerationError as exc:
             raise RunPlanError(str(exc), code=exc.code) from exc
-        opendrive = loaded.stored.opendrive
         carla_map = carla_map_name(document.map)
-        offsets = document.map_offsets  # load_scenario filled it in
+        # load_scenario filled it in for a saved scenario; a draft brings its own.
+        offsets = document.map_offsets
         return RunPlan(
             scenario_id=scenario_id,
-            scenario_revision=loaded.stored.revision,
-            scenario_name=loaded.stored.name,
+            scenario_name=scenario_name,
             map=carla_map,
             max_ticks=max_ticks or document.settings.max_ticks or DEFAULT_MAX_TICKS,
             opencda_config_yaml=config.content,
             scenario=[
                 group.model_dump(mode="json", exclude_none=True)
-                for group in loaded.content.scenario_text
+                for group in content.scenario_text
             ],
             attacks=document.settings.attacks,
             map_offsets=_carla_offsets(offsets, carla_map),

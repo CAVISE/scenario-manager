@@ -38,15 +38,9 @@ def test_saved_scenario_run_reports_plan_errors_as_issues(
     saved_scenario(_group(ROUTED_CAR), map_name="osm-area.viewer")
 
     run = scenario_client.post("/api/v1/scenarios/sc-1/runs", json={"revision": 1})
-    check = scenario_client.post(
-        "/api/v1/scenarios/sc-1/validate", json={"revision": 1}
-    )
 
     assert run.status_code == 422
     assert run.json()["detail"]["issues"][0]["code"] == "run.xodr_required"
-    assert check.status_code == 200
-    assert check.json()["valid"] is False
-    assert check.json()["issues"][0]["code"] == "run.xodr_required"
 
 
 @pytest.mark.parametrize(
@@ -64,14 +58,15 @@ def test_saved_scenario_run_checks_the_scenario(
     assert response.status_code == status
 
 
-def test_preflight_reports_structured_validation_issues(
-    scenario_client, saved_scenario
-):
-    saved_scenario(_group(CAR))
-
-    response = scenario_client.post(
-        "/api/v1/scenarios/sc-1/validate", json={"revision": 1}
+def _check_draft(client, *groups, **body):
+    return client.post(
+        "/api/v1/scenarios/validate",
+        json={"map": "Town01", "scenario": list(groups), **body},
     )
+
+
+def test_preflight_reports_structured_validation_issues(scenario_client):
+    response = _check_draft(scenario_client, _group(CAR))
 
     assert response.status_code == 200
     assert response.json()["valid"] is False
@@ -81,12 +76,8 @@ def test_preflight_reports_structured_validation_issues(
     assert issue["path"] == ["scenario"]
 
 
-def test_preflight_accepts_a_valid_scenario(scenario_client, saved_scenario):
-    saved_scenario(_group(ROUTED_CAR))
-
-    response = scenario_client.post(
-        "/api/v1/scenarios/sc-1/validate", json={"revision": 1}
-    )
+def test_preflight_accepts_a_valid_scenario(scenario_client):
+    response = _check_draft(scenario_client, _group(ROUTED_CAR))
 
     assert response.status_code == 200
     assert response.json() == {
@@ -101,6 +92,49 @@ def test_preflight_accepts_a_valid_scenario(scenario_client, saved_scenario):
             }
         ],
     }
+
+
+def test_preflight_checks_the_draft_without_saving_it(
+    scenario_client, saved_scenario, db_session
+):
+    from app.models import Scenario
+    from app.routers import simulation
+
+    row = saved_scenario(_group(CAR))
+    saved = (row.revision, row.scenario_text)
+
+    response = _check_draft(scenario_client, _group(ROUTED_CAR))
+
+    assert response.json()["valid"] is True
+    db_session.refresh(row)
+    assert (row.revision, row.scenario_text) == saved
+    assert db_session.query(Scenario).count() == 1
+    assert simulation._run_repository.method_calls == []
+
+
+def test_preflight_needs_the_carla_opendrive_of_a_profile_map(scenario_client):
+    group = _group(ROUTED_CAR)
+    xodr = "<?xml version='1.0'?><OpenDRIVE></OpenDRIVE>"
+
+    missing = _check_draft(scenario_client, group, map="osm-area.viewer")
+    sent = _check_draft(scenario_client, group, map="osm-area.viewer", xodr=xodr)
+
+    assert missing.json()["valid"] is False
+    assert missing.json()["issues"][0]["code"] == "run.xodr_required"
+    assert sent.json()["valid"] is True
+
+
+def test_preflight_reports_content_a_save_would_refuse(scenario_client):
+    draft = {"format_version": 2, "scenario_text": [], "settings": {"max_ticks": 10001}}
+
+    response = scenario_client.post(
+        "/api/v1/scenarios/validate", json={"map": "Town01", "scenario": draft}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["valid"] is False
+    paths = [issue["path"] for issue in response.json()["issues"]]
+    assert paths == [["scenario", "settings", "max_ticks"]]
 
 
 def test_a_stored_map_outside_the_catalog_runs_on_the_default_map(

@@ -171,11 +171,7 @@ class ChangePasswordRequest(ResetPasswordRequest):
     current_password: str = Field(..., min_length=1, max_length=256)
 
 
-class SavedScenarioRunRequest(BaseModel):
-    """A run of a saved scenario; the backend builds the configs."""
-
-    revision: int = Field(ge=1, description="The revision the user saw")
-    max_ticks: Optional[MaxTicks] = None
+class _CarlaOpenDriveRequest(BaseModel):
     xodr: Optional[str] = Field(
         default=None,
         max_length=MAX_OPENDRIVE_LEN,
@@ -187,6 +183,22 @@ class SavedScenarioRunRequest(BaseModel):
     @classmethod
     def validate_xodr(cls, value: Any) -> str | None:
         return validate_opendrive(value)
+
+
+class SavedScenarioRunRequest(_CarlaOpenDriveRequest):
+    """A run of a saved scenario; the backend builds the configs."""
+
+    revision: int = Field(ge=1, description="The revision the user saw")
+    max_ticks: Optional[MaxTicks] = None
+
+
+class ScenarioDraftCheckRequest(_CarlaOpenDriveRequest):
+    """The editor's scenario as it would be saved; it is checked, not stored."""
+
+    map: Optional[str] = Field(default=None, max_length=128)
+    scenario: Union[dict, list] = Field(
+        description="The scenario content, unsaved changes included"
+    )
 
 
 class StartSimulationResponse(BaseModel):

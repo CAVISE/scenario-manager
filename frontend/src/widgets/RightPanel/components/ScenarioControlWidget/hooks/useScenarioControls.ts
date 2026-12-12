@@ -18,7 +18,7 @@ import { useStartSimulationMutation } from '@editor/hooks/useApiHooks/useSimulat
 import {
   handleRunSimulation,
   saveScenario,
-  savedRunRequest,
+  scenarioDraftCheck,
 } from '../Handlers';
 import type {
   ScenarioControls,
@@ -39,12 +39,14 @@ export function useScenarioControls(): ScenarioControls {
   );
   const notify = useNoticeWithToast(setNotice);
 
+  const mapOffsets = () => getOdrMapOffsets(odrMapRef.current);
+
   const saveCurrent = () =>
     saveScenario({
       notify,
       createMutation,
       patchMutation,
-      mapOffsets: getOdrMapOffsets(odrMapRef.current),
+      mapOffsets: mapOffsets(),
     });
 
   /** The backend builds configs from a saved revision, so save first if
@@ -93,15 +95,12 @@ export function useScenarioControls(): ScenarioControls {
     }
   };
 
+  /** Checks what the editor holds, so the user sees what to fix before
+   * deciding to save. */
   const validate = async () => {
     setPreflight(null);
-    const saved = await ensureSaved();
-    if (!saved) return;
     setPreflight(
-      await simulationApi.validate(
-        saved.id,
-        await savedRunRequest(saved.revision)
-      )
+      await simulationApi.validate(await scenarioDraftCheck(mapOffsets()))
     );
   };
 

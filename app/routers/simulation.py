@@ -48,6 +48,7 @@ from app.schemas import (
     RunDetailResponse,
     ScenarioValidationIssue,
     SavedScenarioRunRequest,
+    ScenarioDraftCheckRequest,
     ScenarioValidationResponse,
     SimulationRunResponse,
     RunRequest,
@@ -336,14 +337,6 @@ def _start_simulation(
     )
 
 
-def _plan(
-    planner: ScenarioRunPlanner, scenario_id: str, body: SavedScenarioRunRequest
-) -> RunPlan:
-    return planner.plan(
-        scenario_id, body.revision, max_ticks=body.max_ticks, carla_opendrive=body.xodr
-    )
-
-
 def _check(plan: RunPlan) -> tuple[RunRequest | None, ScenarioValidationResponse]:
     """The run request of the plan, if it can run, and the issues found."""
     payload = plan.as_request()
@@ -358,10 +351,12 @@ def _check(plan: RunPlan) -> tuple[RunRequest | None, ScenarioValidationResponse
     return run, ScenarioValidationResponse(valid=True, issues=warnings)
 
 
-def _schema_issues(error: ValidationError) -> list[ScenarioValidationIssue]:
+def _schema_issues(
+    error: ValidationError, prefix: tuple[str, ...] = ()
+) -> list[ScenarioValidationIssue]:
     return [
         ScenarioValidationIssue(
-            code=item["type"], message=item["msg"], path=list(item["loc"])
+            code=item["type"], message=item["msg"], path=[*prefix, *item["loc"]]
         )
         for item in error.errors()
     ]
@@ -384,32 +379,39 @@ def run_saved_scenario(
 ):
     """Queue a run of the given saved revision; the backend builds its configs."""
     try:
-        plan = _plan(planner, scenario_id, body)
+        plan = planner.plan(
+            scenario_id,
+            body.revision,
+            max_ticks=body.max_ticks,
+            carla_opendrive=body.xodr,
+        )
     except RunPlanError as exc:
         raise _issues_error([_plan_issue(exc)]) from exc
     run, checked = _check(plan)
     if run is None:
         raise _issues_error(checked.issues)
-    started = _start_simulation(run, plan.scenario_revision)
+    started = _start_simulation(run, body.revision)
     response.headers["Location"] = f"/api/v1/runs/{started.run_id}"
     return started
 
 
 @router.post(
-    "/v1/scenarios/{scenario_id}/validate",
+    "/v1/scenarios/validate",
     response_model=ScenarioValidationResponse,
     dependencies=[Depends(require_roles("admin", "operator"))],
 )
-@limiter.shared_limit("30/minute", scope="scenario-run-checks")
-def validate_saved_scenario(
-    request: Request,
-    scenario_id: str,
-    body: SavedScenarioRunRequest,
-    planner: RunPlanner,
+@limiter.limit("30/minute")
+def validate_scenario_draft(
+    request: Request, body: ScenarioDraftCheckRequest, planner: RunPlanner
 ):
-    """Check that the given saved revision can run, without creating a run."""
+    """Check that the editor's scenario, unsaved changes included, can run.
+    Nothing is stored: no scenario, revision or run is created."""
     try:
-        plan = _plan(planner, scenario_id, body)
+        plan = planner.plan_draft(body.scenario, body.map, carla_opendrive=body.xodr)
+    except ValidationError as error:
+        return ScenarioValidationResponse(
+            valid=False, issues=_schema_issues(error, prefix=("scenario",))
+        )
     except RunPlanError as exc:
         return ScenarioValidationResponse(valid=False, issues=[_plan_issue(exc)])
     return _check(plan)[1]

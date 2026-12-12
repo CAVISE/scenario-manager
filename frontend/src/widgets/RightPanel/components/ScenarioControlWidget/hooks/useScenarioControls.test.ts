@@ -15,7 +15,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../Handlers', () => ({
   saveScenario: mocks.save,
   handleRunSimulation: mocks.run,
-  savedRunRequest: async (revision: number) => ({ revision }),
+  scenarioDraftCheck: async (mapOffsets: unknown) => ({
+    map: 'Town05',
+    mapOffsets,
+  }),
 }));
 vi.mock('@/api/simulation', () => ({
   simulationApi: { validate: mocks.validate },
@@ -115,18 +118,29 @@ describe('scenario run workflow', () => {
     expect(mocks.run).toHaveBeenCalledTimes(2);
   });
 
-  it('uses a saved scenario without unsaved changes as it is', async () => {
-    useEditorStore.getState().updateScenario({ id: 'sc-1', revision: 7 });
-    useEditorStore.getState().markScenarioClean();
-    mocks.validate.mockResolvedValue({ valid: true, issues: [] });
+  it('checks the unsaved scenario without saving it, even during a run', async () => {
+    useEditorStore.getState().updateSimulationSession({ phase: 'running' });
+    mocks.validate.mockResolvedValue({ valid: false, issues: [] });
     const { result } = renderHook(() => useScenarioControls());
 
     await act(() => result.current.validate());
+
+    expect(mocks.save).not.toHaveBeenCalled();
+    expect(mocks.validate).toHaveBeenCalledWith({
+      map: 'Town05',
+      mapOffsets: { x: 100, y: 200 },
+    });
+    expect(result.current.preflight).toEqual({ valid: false, issues: [] });
+  });
+
+  it('exports a saved scenario without unsaved changes as it is', async () => {
+    useEditorStore.getState().updateScenario({ id: 'sc-1', revision: 7 });
+    useEditorStore.getState().markScenarioClean();
+    const { result } = renderHook(() => useScenarioControls());
+
     await act(() => result.current.exportConfigs('all'));
 
     expect(mocks.save).not.toHaveBeenCalled();
-    expect(mocks.validate).toHaveBeenCalledWith('sc-1', { revision: 7 });
-    expect(result.current.preflight).toEqual({ valid: true, issues: [] });
     expect(mocks.download).toHaveBeenCalledWith(
       { id: 'sc-1', revision: 7 },
       'all'
@@ -153,7 +167,7 @@ describe('scenario run workflow', () => {
     );
   });
 
-  it('does not save during a simulation to check or export changes', async () => {
+  it('does not save during a simulation to export changes', async () => {
     useEditorStore.getState().updateSimulationSession({ phase: 'running' });
     const { result } = renderHook(() => useScenarioControls());
 
@@ -167,8 +181,6 @@ describe('scenario run workflow', () => {
   });
 
   it('clears the previous check when a new one cannot run', async () => {
-    useEditorStore.getState().updateScenario({ id: 'sc-1', revision: 7 });
-    useEditorStore.getState().markScenarioClean();
     mocks.validate.mockResolvedValue({ valid: true, issues: [] });
     const { result } = renderHook(() => useScenarioControls());
     await act(() => result.current.validate());

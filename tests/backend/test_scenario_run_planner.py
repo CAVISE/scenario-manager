@@ -1,5 +1,6 @@
 import pytest
 import yaml
+from pydantic import ValidationError
 
 from app.config_generation.generators.opencda.generator import OpenCdaGenerator
 from app.schemas import RunRequest
@@ -35,7 +36,7 @@ def test_plan_is_a_valid_run_request_built_from_the_saved_revision(planner):
 
     request = RunRequest.model_validate(plan.as_request())
 
-    assert (request.scenario_id, plan.scenario_revision) == ("sc-1", 4)
+    assert request.scenario_id == "sc-1"
     assert (request.scenario_name, request.map) == ("Saved", "Town05")
     assert request.attacks == [{"name": "a"}]
     config = yaml.safe_load(request.opencda_config_yaml)
@@ -119,3 +120,24 @@ def test_other_maps_refuse_a_sent_opendrive(planner):
         planner().plan("sc-1", 4, carla_opendrive="<OpenDRIVE/>")
 
     assert exc.value.code == "run.xodr_unexpected"
+
+
+def test_draft_is_planned_from_what_the_editor_sent(planner):
+    draft = {
+        "format_version": 2,
+        "scenario_text": [{"vehicle": "car", "path": [CAR]}],
+        "settings": {"max_ticks": 70},
+    }
+
+    plan = planner().plan_draft(draft, "town10")
+
+    assert (plan.scenario_id, plan.map, plan.max_ticks) == (None, "Town10HD", 70)
+    assert plan.scenario[0]["path"][0]["points"] == [{"x": 5, "y": 6, "z": 0}]
+    assert plan.xodr is None
+
+
+def test_draft_a_save_would_refuse_is_refused(planner):
+    draft = {"format_version": 2, "scenario_text": [], "settings": {"max_ticks": 0}}
+
+    with pytest.raises(ValidationError):
+        planner().plan_draft(draft, "Town01")

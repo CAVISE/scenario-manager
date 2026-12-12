@@ -1,20 +1,37 @@
 import { getApiErrorMessage } from '@/api/errors';
-import type { SavedRunRequest } from '@/api/types/simulationTypes';
+import type {
+  SavedRunRequest,
+  ScenarioDraftCheck,
+} from '@/api/types/simulationTypes';
 import { useStartSimulationMutation } from '@editor/hooks/useApiHooks/useSimulationMutation';
 import { fetchCarlaOnlyXodr } from '@editor/hooks/useThreeScene/hooks/useOdrLoader/utils/xodrRepository';
 import { useEditorStore } from '@/store';
 import type { SavedScenarioRevision } from '@/entities/scenario';
+import type { MapOffsets } from '@/shared/types/coordinateTransformTypes';
 import type { Notify } from '@/shared/ui/AppToast';
+import { buildScenarioDraft } from './buildScenarioPayload';
 
-/** What a run or a preflight of the saved revision sends to the backend. */
-export const savedRunRequest = async (
-  revision: number
-): Promise<SavedRunRequest> => {
+/** The CARLA OpenDRIVE of the editor's map, if CARLA loads another file. */
+const carlaOpenDrive = async (): Promise<{ xodr?: string }> => {
   const xodr = await fetchCarlaOnlyXodr(
     useEditorStore.getState().simConfig.carla.map
   );
-  return xodr ? { revision, xodr } : { revision };
+  return xodr ? { xodr } : {};
 };
+
+/** What a run of the saved revision sends to the backend. */
+const savedRunRequest = async (revision: number): Promise<SavedRunRequest> => ({
+  revision,
+  ...(await carlaOpenDrive()),
+});
+
+/** What a check of the editor's scenario sends; nothing is saved. */
+export const scenarioDraftCheck = async (
+  mapOffsets: MapOffsets | null
+): Promise<ScenarioDraftCheck> => ({
+  ...buildScenarioDraft(mapOffsets),
+  ...(await carlaOpenDrive()),
+});
 
 export const handleRunSimulation = async (
   notify: Notify,

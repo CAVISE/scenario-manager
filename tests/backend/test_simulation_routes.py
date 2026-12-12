@@ -189,9 +189,7 @@ def test_the_carla_opendrive_goes_to_a_file_not_the_run_record(client, saved_sce
         assert stored.read() == xodr
 
 
-@pytest.mark.parametrize(
-    "path", ["/api/start_opencda", "/api/v1/runs", "/api/v1/scenarios/validate"]
-)
+@pytest.mark.parametrize("path", ["/api/start_opencda", "/api/v1/runs"])
 def test_runs_cannot_be_started_from_a_client_yaml(client, open_cda_yaml, path):
     body = {
         "map": "Town01",
