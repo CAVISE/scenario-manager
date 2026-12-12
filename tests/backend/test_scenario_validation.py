@@ -97,6 +97,14 @@ def test_start_simulation_accepts_valid_payload(open_cda_yaml):
     assert body.map == "Town10HD"
 
 
+ROUTED_SCENARIO = [
+    {
+        "vehicle": "car",
+        "path": [{"x": 0, "y": 0, "z": 0, "points": [{"x": 10, "y": 0, "z": 0}]}],
+    }
+]
+
+
 @pytest.mark.parametrize(
     "bad_map",
     [
@@ -108,13 +116,9 @@ def test_start_simulation_accepts_valid_payload(open_cda_yaml):
     ],
 )
 def test_run_request_rejects_map_path_traversal(open_cda_yaml, bad_map):
-    route = {"x": 0, "y": 0, "z": 0, "points": [{"x": 10, "y": 0, "z": 0}]}
-
     with pytest.raises(ValidationError):
         RunRequest(
-            map=bad_map,
-            opencda_config_yaml=open_cda_yaml,
-            scenario=[{"vehicle": "car", "path": [route]}],
+            map=bad_map, opencda_config_yaml=open_cda_yaml, scenario=ROUTED_SCENARIO
         )
 
 
@@ -122,12 +126,8 @@ def test_run_request_rejects_map_path_traversal(open_cda_yaml, bad_map):
 def test_run_request_accepts_map_names_with_dashes_and_underscores(
     open_cda_yaml, map_name
 ):
-    route = {"x": 0, "y": 0, "z": 0, "points": [{"x": 10, "y": 0, "z": 0}]}
-
     body = RunRequest(
-        map=map_name,
-        opencda_config_yaml=open_cda_yaml,
-        scenario=[{"vehicle": "car", "path": [route]}],
+        map=map_name, opencda_config_yaml=open_cda_yaml, scenario=ROUTED_SCENARIO
     )
 
     assert body.map == map_name

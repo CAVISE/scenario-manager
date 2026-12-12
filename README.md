@@ -223,7 +223,8 @@ sessions.
 2. The backend validates and stores scenarios in PostgreSQL.
 3. The backend builds the simulator configs from a saved scenario revision,
    both for export and for runs. Clients send no configs, only the CARLA
-   OpenDRIVE of the osm-area and strogino maps, which the backend lacks.
+   OpenDRIVE of maps whose CARLA map differs from the editor's
+   (`app/maps/catalog.py`).
 4. The backend launches OpenCDA against CARLA and streams status over WebSocket.
 5. Evaluation reports, plots, and diagnostic logs are exposed as run results.
 
