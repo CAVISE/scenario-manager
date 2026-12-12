@@ -331,12 +331,11 @@ class FakeScenarioReader(IScenarioReader):
     def __init__(
         self, blob, *, scenario_id="sc-1", revision=1, map_name=None, opendrive=None
     ):
-        self.stored = StoredScenario(
-            scenario_id, revision, "Saved", map_name, blob, opendrive
-        )
+        self.scenario_id = scenario_id
+        self.stored = StoredScenario(revision, "Saved", map_name, blob, opendrive)
 
     def get(self, scenario_id, *, with_opendrive=False):
-        if scenario_id != self.stored.scenario_id:
+        if scenario_id != self.scenario_id:
             return None
         if with_opendrive:
             return self.stored

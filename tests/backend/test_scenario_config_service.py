@@ -85,9 +85,8 @@ def test_file_is_built_from_the_saved_scenario(service):
 
 def test_requested_revision_must_be_current(service):
     assert service().file("sc-1", "summary", "cars", revision=3).content == "1"
-    with pytest.raises(RevisionMismatchError) as exc:
+    with pytest.raises(RevisionMismatchError, match="at revision 3"):
         service().file("sc-1", "summary", "cars", revision=2)
-    assert exc.value.current == 3
 
 
 @pytest.mark.parametrize(

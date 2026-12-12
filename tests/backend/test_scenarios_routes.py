@@ -532,15 +532,8 @@ def test_format_1_save_onto_a_format_2_scenario_is_a_conflict(
     assert "newer editor" in response.json()["detail"]
 
 
-def test_format_2_save_is_checked_and_keeps_the_stored_settings(
-    scenario_client, db_session
-):
-    add_scenario(
-        db_session,
-        scenario_text=json.dumps(
-            {"format_version": 2, "settings": {"sim_duration": 30}}
-        ),
-    )
+def test_format_2_save_is_checked(scenario_client, db_session):
+    add_scenario(db_session, scenario_text=json.dumps({"format_version": 2}))
     red_car = {"vehicle": "car", "path": [{"x": 1, "y": 2, "z": 0, "color": "red"}]}
 
     def save(*groups):
@@ -558,7 +551,6 @@ def test_format_2_save_is_checked_and_keeps_the_stored_settings(
     stored = _stored_blob(db_session, "sc-1")
     assert stored["format_version"] == 2
     assert stored["scenario_text"][0]["path"][0]["x"] == 1
-    assert stored["settings"]["sim_duration"] == 30
 
 
 def test_map_change_drops_the_stored_map_offsets(scenario_client, db_session):

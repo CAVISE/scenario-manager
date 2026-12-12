@@ -1,146 +1,61 @@
-"""Format 1 objects → format 2, as the editor's scenarioLoadHandler.ts reads them.
+"""Format 1 objects → format 2.
 
-Unlike the editor, saved car overrides (opencda_max_speed, opencda_v2x_*, …)
-are kept: the editor drops them on load, which loses what the user set.
+Only what changed shape is converted here; unknown keys and invalid values
+are dropped by the lenient validation that reads the result.
 """
 
 from collections.abc import Callable, Mapping
 from contextlib import suppress
 from typing import Any
 
+from app.scenario_format.entities import CarV2x, RsuSensing
+
 # The editor stores car angles as floor(radians * 57.32).
 _LEGACY_DEGREES_PER_RADIAN = 57.32
 
-_CAR_KEYS = (
-    "x",
-    "y",
-    "z",
-    "model",
-    "scale",
-    "opencda_max_speed",
-    "opencda_ignore_traffic_light",
-    "opencda_overtake_allowed",
-    "opencda_collision_time_ahead",
-    "opencda_local_planner_debug",
-    "opencda_local_planner_debug_trajectory",
-    "opencda_carla_model",
-    "opencda_color",
-    "sumo_depart",
-    "sumo_depart_lane",
-    "sumo_depart_pos",
-    "sumo_max_speed",
-    "sumo_edges",
-    "sumo_vtype",
-    "sumo_stop",
-)
-_LIDAR_KEYS = ("x", "y", "z", "rotation", "range", "channels", "rotation_frequency")
-_RSU_KEYS = (
-    "x",
-    "y",
-    "z",
-    "tx_power",
-    "frequency",
-    "range",
-    "protocol",
-    "beacon_interval",
-    "scenario",
-    "opencda_name",
-    "opencda_id",
-    "opencda_color",
-    "opencda_behavior_services",
-)
-_RSU_SENSING_KEYS = (
-    "perception_activate",
-    "detection_range",
-    "camera_visualize",
-    "camera_num",
-    "camera_positions",
-    "lidar_visualize",
-    "lidar_channels",
-    "lidar_range",
-    "lidar_points_per_second",
-    "lidar_rotation_frequency",
-    "lidar_upper_fov",
-    "lidar_lower_fov",
-    "lidar_dropoff_general_rate",
-    "lidar_dropoff_intensity_limit",
-    "lidar_dropoff_zero_intensity",
-    "lidar_noise_stddev",
-    "localization_activate",
-    "gnss_noise_alt_stddev",
-    "gnss_noise_lat_stddev",
-    "gnss_noise_lon_stddev",
-)
-_PEDESTRIAN_KEYS = (
-    "x",
-    "y",
-    "z",
-    "speed",
-    "cross_factor",
-    "is_invincible",
-    "tx_power",
-    "frequency",
-    "protocol",
-    "beacon_interval",
-)
-_BUILDING_KEYS = ("x", "y", "z", "height", "material")
+
+def _set(item: Mapping[str, Any]) -> dict[str, Any]:
+    """The keys that hold a value; null means 'not set' in format 1."""
+    return {key: value for key, value in item.items() if value is not None}
 
 
-def _present(
-    item: Mapping[str, Any], keys: tuple[str, ...], prefix: str = ""
-) -> dict[str, Any]:
-    """The listed keys (stored with `prefix`) that hold a value; null means
-    'not set' in format 1."""
-    return {
-        key: item[prefix + key] for key in keys if item.get(prefix + key) is not None
-    }
+def _nest(item: dict[str, Any], prefix: str, keys: Mapping[str, Any]) -> dict[str, Any]:
+    """Moves `prefix + key` entries of `item` into a dict of their own."""
+    return {key: item.pop(prefix + key) for key in keys if prefix + key in item}
 
 
 def _car(item: Mapping[str, Any]) -> dict[str, Any]:
-    car = _present(item, _CAR_KEYS)
-    color = item.get("color")
+    car = _set(item)
+    color = car.pop("color", None)
     if isinstance(color, int) and not isinstance(color, bool):
         car["color"] = format(color & 0xFFFFFF, "06x")
-    rotation = item.get("rotation")
+    rotation = car.pop("rotation", None)
     if isinstance(rotation, (int, float)) and not isinstance(rotation, bool):
         with suppress(OverflowError):
             car["rotation"] = rotation / _LEGACY_DEGREES_PER_RADIAN
-    if v2x := _present(item, ("enabled", "communication_range"), "opencda_v2x_"):
+    if v2x := _nest(car, "opencda_v2x_", CarV2x.model_fields):
         car["opencda_v2x"] = v2x
-    car["points"] = [
-        _present(point, ("x", "y", "z")) for point in _mappings(item, "points")
-    ]
-    car["lidars"] = [
-        _present(lidar, _LIDAR_KEYS) for lidar in _mappings(item, "lidars")
-    ]
     return car
 
 
-def _mappings(item: Mapping[str, Any], key: str) -> list[Mapping[str, Any]]:
-    values = item.get(key)
-    if not isinstance(values, list):
-        return []
-    return [value for value in values if isinstance(value, Mapping)]
-
-
 def _rsu(item: Mapping[str, Any]) -> dict[str, Any]:
-    rsu = _present(item, _RSU_KEYS)
-    if item.get("model") == "traffic-light":
-        rsu["model"] = "traffic-light"
-    if sensing := _present(item, _RSU_SENSING_KEYS, "opencda_"):
+    rsu = _set(item)
+    if rsu.get("model") != "traffic-light":
+        rsu.pop("model", None)
+    if sensing := _nest(rsu, "opencda_", RsuSensing.model_fields):
         rsu["opencda_sensing"] = sensing
     return rsu
 
 
 def _building(item: Mapping[str, Any]) -> dict[str, Any]:
-    # The editor restores buildings at half scale and without a name.
-    return {**_present(item, _BUILDING_KEYS), "scale": 0.5}
+    # The editor restores buildings at half scale.
+    return {**_set(item), "scale": 0.5}
 
 
 LEGACY_UPGRADES: dict[str, Callable[[Mapping[str, Any]], dict[str, Any]]] = {
     "car": _car,
     "RSU": _rsu,
-    "pedestrian": lambda item: _present(item, _PEDESTRIAN_KEYS),
+    "pedestrian": _set,
     "building": _building,
 }
 """Format 1 path item → format 2, by the vehicle of its group."""

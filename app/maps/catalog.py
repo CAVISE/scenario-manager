@@ -1,7 +1,5 @@
 """Map names the editor offers and the XODR files CARLA needs for them."""
 
-from typing import Any
-
 CARLA_MAPS = (
     "Town01",
     "Town02",
@@ -24,10 +22,8 @@ CARLA_MAPS = (
 DEFAULT_CARLA_MAP = "Town03"
 
 
-def normalize_carla_map(value: Any) -> str:
+def normalize_carla_map(value: str) -> str:
     """The map name the frontend would keep; unknown names fall back to Town03."""
-    if not isinstance(value, str):
-        return DEFAULT_CARLA_MAP
     name = value.strip()
     if name == "town10":
         return "Town10HD"

@@ -22,7 +22,6 @@ class ScenarioNotFoundError(Exception):
 class RevisionMismatchError(Exception):
     def __init__(self, current: int):
         super().__init__(f"The scenario is at revision {current}; reload it first")
-        self.current = current
 
 
 @dataclass(frozen=True)

@@ -75,7 +75,6 @@ def test_settings_keep_partial_sections_and_fill_the_rest():
         ("town10", "Town10HD"),
         ("strogino-valid-20261029", "strogino-valid-20261029"),
         ("Atlantis", "Town03"),
-        (5, "Town03"),
     ],
 )
 def test_map_column_is_normalized_like_the_editor(given, expected):
@@ -103,7 +102,6 @@ def test_attacks_are_kept_as_written():
         {"max_ticks": 10001},
         {"attacks": [{"stages": []}]},
         {"attacks": [{"name": "a", "params": {"x": math.nan}}]},
-        {"attacks": [{"name": "a", "params": {"n": 2**60}}]},
     ],
 )
 def test_invalid_settings_are_rejected(settings):
@@ -180,17 +178,11 @@ def test_legacy_save_stores_only_the_groups():
     assert blob == {"scenario_text": groups}
 
 
-def test_save_without_settings_keeps_the_stored_ones_cleaned_leniently():
-    previous = _current(
-        settings={"sim_duration": 5, "carla": {"client_port": 0, "seed": 3}},
-        map_offsets={"x": 1, "y": 2},
-    )
+def test_save_without_map_offsets_keeps_the_stored_ones():
+    previous = _current(map_offsets={"x": 1, "y": 2})
 
     blob = prepare_scenario_blob(_current(), previous=previous)
 
-    assert blob["settings"]["sim_duration"] == 5
-    assert blob["settings"]["carla"]["client_port"] == 2000
-    assert blob["settings"]["carla"]["seed"] == 3
     assert blob["map_offsets"] == {"x": 1, "y": 2}
 
 
@@ -251,7 +243,7 @@ def test_several_invalid_list_items_are_dropped_without_touching_valid_ones():
         ],
         "settings": {
             "sumo": {"scenario_name": "mine", "vtypes": [{"id": "a"}, {"id": "b"}]},
-            "attacks": [{"name": "good"}, {"name": ""}, {"name": "big", "n": 2**60}],
+            "attacks": [{"name": "good"}, {"name": ""}],
         },
     }
 
@@ -284,11 +276,3 @@ def test_reading_skips_groups_with_odd_types():
     blob = {"format_version": 2, "scenario_text": [{"vehicle": ["car"], "path": []}]}
 
     assert read_scenario_content(blob).scenario_text == []
-
-
-def test_only_the_first_legacy_group_of_a_type_counts():
-    group = {"vehicle": "car", "path": [LEGACY_CAR]}
-
-    content = read_scenario_content({"scenario_text": [group, group]})
-
-    assert len(content.scenario_text) == 1

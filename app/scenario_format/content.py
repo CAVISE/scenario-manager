@@ -10,6 +10,7 @@
 Nothing is migrated in the database: format 1 is upgraded when read.
 """
 
+import json
 from collections.abc import Mapping
 from typing import Annotated, Any, Literal, TypeVar
 
@@ -21,11 +22,7 @@ from app.scenario_format.legacy import LEGACY_UPGRADES
 from app.scenario_format.settings import SimulationSettings
 
 ModelT = TypeVar("ModelT", bound=StrictModel)
-_CARRIED: dict[str, type[StrictModel]] = {
-    "settings": SimulationSettings,
-    "map_offsets": EditorMapOffsets,
-}
-_BLOB_KEYS = frozenset({"format_version", "scenario_text", *_CARRIED})
+_BLOB_KEYS = frozenset({"format_version", "scenario_text", "settings", "map_offsets"})
 # Each pass removes every reported error (deepest first), so a few passes
 # suffice; the cap only guards against a loop.
 _MAX_REPAIRS = 50
@@ -77,9 +74,9 @@ class OlderFormatError(Exception):
 def prepare_scenario_blob(raw: Any, previous: Any = None) -> dict[str, Any]:
     """The blob to store for a save; raises pydantic.ValidationError.
 
-    Format 1 groups are stored as sent. Format 2 is checked strictly; the
-    settings and map offsets it leaves out are kept from `previous`, cleaned
-    leniently as on read. A format 1 save onto a format 2 scenario raises
+    Format 1 groups are stored as sent. Format 2 is checked strictly; map
+    offsets it leaves out are kept from `previous`, cleaned leniently as on
+    read. A format 1 save onto a format 2 scenario raises
     OlderFormatError: it comes from an old editor that misreads angles and
     loses fields.
     """
@@ -94,31 +91,37 @@ def prepare_scenario_blob(raw: Any, previous: Any = None) -> dict[str, Any]:
     stored = ScenarioContent.model_validate(blob).model_dump(
         mode="json", exclude_none=True
     )
-    for key, model in _CARRIED.items():
-        if key not in blob and (kept := _validate_leniently(model, previous.get(key))):
-            stored[key] = kept.model_dump(mode="json", exclude_none=True)
+    if "map_offsets" not in blob and (
+        offsets := _validate_leniently(EditorMapOffsets, previous.get("map_offsets"))
+    ):
+        stored["map_offsets"] = offsets.model_dump(mode="json")
     return stored
+
+
+def parse_stored_blob(text: str | None) -> Any:
+    """Scenario.scenario_text as JSON; None when it is empty or not JSON."""
+    if not text:
+        return None
+    try:
+        return json.loads(text)
+    except (TypeError, ValueError):
+        return None
 
 
 def read_scenario_content(blob: Any) -> ScenarioContent:
     """Parse a stored blob in either format; never raises.
 
     Invalid values fall back to their defaults and objects without a valid
-    position are skipped, so an old or damaged scenario still opens. In
-    format 1 only the first group of each type counts, as in the editor.
+    position are skipped, so an old or damaged scenario still opens.
     """
     blob = _as_blob(blob)
     legacy = "format_version" not in blob
     groups = blob.get("scenario_text")
     parsed: list[Any] = []
-    seen: set[str] = set()
     for group in groups if isinstance(groups, list) else []:
         vehicle = group.get("vehicle") if isinstance(group, Mapping) else None
         if not isinstance(vehicle, str) or vehicle not in _GROUPS:
             continue
-        if legacy and vehicle in seen:
-            continue
-        seen.add(vehicle)
         group_model, item_model = _GROUPS[vehicle]
         items = group.get("path")
         items = items if isinstance(items, list) else []

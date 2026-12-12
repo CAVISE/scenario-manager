@@ -14,6 +14,7 @@ from app.auth import require_roles
 from app.log_config import get_logger
 from app.models import Scenario
 from app.scenario_format.content import (
+    parse_stored_blob,
     OlderFormatError,
     prepare_scenario_blob,
     read_scenario_content,
@@ -41,7 +42,7 @@ def _prepare_blob(
     previous_text: str | None = None,
     keep_offsets: bool = True,
 ) -> dict[str, Any]:
-    previous = _parse_json(previous_text)
+    previous = parse_stored_blob(previous_text)
     if isinstance(previous, dict) and not keep_offsets:
         previous.pop("map_offsets", None)
     try:
@@ -53,15 +54,6 @@ def _prepare_blob(
         raise RequestValidationError(
             [{**error, "loc": ("body", "scenario", *error["loc"])} for error in errors]
         ) from exc
-
-
-def _parse_json(text: str | None) -> Any:
-    if not text:
-        return None
-    try:
-        return json.loads(text)
-    except (TypeError, ValueError):
-        return None
 
 
 def _scenario_text_has_content(scenario_text: str | None) -> bool:
@@ -290,7 +282,7 @@ def _update_scenario(
         )
         row.scenario_text = json.dumps(blob)
     elif not same_map:
-        stored = _parse_json(row.scenario_text)
+        stored = parse_stored_blob(row.scenario_text)
         if isinstance(stored, dict) and stored.pop("map_offsets", None) is not None:
             row.scenario_text = json.dumps(stored)
     if body.scenario_name is not None:

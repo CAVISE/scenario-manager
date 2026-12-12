@@ -5,7 +5,6 @@ from typing import Any
 
 @dataclass(frozen=True)
 class StoredScenario:
-    scenario_id: str
     revision: int
     name: str
     map: str | None
@@ -26,5 +25,5 @@ class IScenarioReader(ABC):
     def get(
         self, scenario_id: str, *, with_opendrive: bool = False
     ) -> StoredScenario | None:
-        """The scenario; `with_opendrive` also reads the OpenDRIVE (up to 32 MB)
-        in the same query, so it belongs to the same revision."""
+        """The scenario; `with_opendrive` also reads the OpenDRIVE (up to 40M
+        characters) in the same query, so it belongs to the same revision."""
