@@ -43,7 +43,7 @@ class RunPlan:
     xodr: str | None
 
     def as_request(self) -> dict[str, Any]:
-        """The body of the existing run endpoint (StartSimulationRequest)."""
+        """The fields of the RunRequest the run starts from."""
         request = dataclasses.asdict(self)
         del request["scenario_revision"]  # recorded by the backend, not sent
         return request

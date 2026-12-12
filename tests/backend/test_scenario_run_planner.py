@@ -2,7 +2,7 @@ import pytest
 import yaml
 
 from app.config_generation.generators.opencda.generator import OpenCdaGenerator
-from app.schemas import StartSimulationRequest
+from app.schemas import RunRequest
 from app.services.scenario_documents import RevisionMismatchError
 from app.services.scenario_run_planner import RunPlanError, ScenarioRunPlanner
 
@@ -33,7 +33,7 @@ def planner(fake_scenario_reader):
 def test_plan_is_a_valid_run_request_built_from_the_saved_revision(planner):
     plan = planner(settings={"attacks": [{"name": "a"}]}).plan("sc-1", 4)
 
-    request = StartSimulationRequest.model_validate(plan.as_request())
+    request = RunRequest.model_validate(plan.as_request())
 
     assert (request.scenario_id, plan.scenario_revision) == ("sc-1", 4)
     assert (request.scenario_name, request.map) == ("Saved", "Town05")

@@ -46,8 +46,8 @@ from app.schemas import (
     SavedScenarioRunRequest,
     ScenarioValidationResponse,
     SimulationRunResponse,
+    RunRequest,
     SimulationStatusResponse,
-    StartSimulationRequest,
     StartSimulationResponse,
     StopSimulationResponse,
 )
@@ -261,33 +261,17 @@ def _broadcast_state() -> None:
 
 
 def _start_simulation(
-    body: StartSimulationRequest,
-    *,
-    allow_queue: bool = False,
-    scenario_revision: int | None = None,
+    body: RunRequest, scenario_revision: int
 ) -> StartSimulationResponse:
+    """Queue the run; the worker starts it once CARLA is free."""
     settings = get_settings()
-
-    if not allow_queue:
-        active = next(
-            (
-                record
-                for record in _run_lifecycle_service().list_all()
-                if record.status in {"queued", "running", "stopping"}
-            ),
-            None,
-        )
-        with _sim_lock:
-            legacy_running = simulation_state["running"]
-        if active is not None or legacy_running:
-            raise HTTPException(status_code=409, detail="Simulation already running")
 
     try:
         map_name = _normalize_map_name(body.map)
         current_time = datetime.now().strftime("%Y_%m_%d_%H_%M_%S_%f")
         run_id = f"{map_name}_{current_time}"
 
-        log.debug("start_opencda map=%s max_ticks=%d", map_name, body.max_ticks)
+        log.debug("start run map=%s max_ticks=%d", map_name, body.max_ticks)
 
         custom_xodr_path = None
         if body.xodr:
@@ -351,7 +335,7 @@ def _start_simulation(
     except HTTPException:
         raise
     except Exception:
-        log.exception("start_opencda failed before the simulation task started")
+        log.exception("The run could not be queued")
         raise HTTPException(
             status_code=500,
             detail="Failed to start simulation; see server logs for details",
@@ -364,41 +348,9 @@ def _start_simulation(
     )
 
 
-@router.post(
-    "/start_opencda",
-    response_model=StartSimulationResponse,
-    dependencies=[Depends(require_roles("admin", "operator"))],
-)
-@limiter.limit("5/minute")
-async def start_opencda(request: Request, body: StartSimulationRequest):
-    return _start_simulation(body)
-
-
-@router.post(
-    "/v1/runs",
-    response_model=StartSimulationResponse,
-    dependencies=[Depends(require_roles("admin", "operator"))],
-)
-@limiter.limit("5/minute")
-async def create_run(request: Request, body: StartSimulationRequest):
-    """Start a run immediately or enqueue it behind the active CARLA run."""
-    return _start_simulation(body, allow_queue=True)
-
-
-@router.post(
-    "/v1/scenarios/validate",
-    response_model=ScenarioValidationResponse,
-    dependencies=[Depends(require_roles("admin", "operator"))],
-)
-@limiter.limit("30/minute")
-async def validate_scenario(request: Request, body: dict[str, Any]):
-    """Validate a run payload without reserving CARLA or creating a run."""
-    return _validation_response(body)
-
-
 def _validation_response(body: dict[str, Any]) -> ScenarioValidationResponse:
     try:
-        StartSimulationRequest.model_validate(body)
+        RunRequest.model_validate(body)
     except ValidationError as error:
         return ScenarioValidationResponse(
             valid=False,
@@ -452,9 +404,7 @@ def run_saved_scenario(
     if not checked.valid:
         raise _issues_error(checked.issues)
     started = _start_simulation(
-        StartSimulationRequest.model_validate(payload),
-        allow_queue=True,
-        scenario_revision=plan.scenario_revision,
+        RunRequest.model_validate(payload), plan.scenario_revision
     )
     response.headers["Location"] = f"/api/v1/runs/{started.run_id}"
     return started

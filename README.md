@@ -221,13 +221,13 @@ sessions.
 
 1. The frontend creates or imports a road network and scenario objects.
 2. The backend validates and stores scenarios in PostgreSQL.
-3. Export uses the same canonical OpenCDA YAML builder as simulation startup.
+3. The backend builds the simulator configs from a saved scenario revision,
+   both for export and for runs. Clients send no configs, only the CARLA
+   OpenDRIVE of the osm-area and strogino maps, which the backend lacks.
 4. The backend launches OpenCDA against CARLA and streams status over WebSocket.
 5. Evaluation reports, plots, and diagnostic logs are exposed as run results.
 
-The simulation request keeps its JSON structure and includes the generated
-OpenCDA YAML as the `opencda_config_yaml` string. The current request and
-response schemas are documented at `/docs`.
+The current request and response schemas are documented at `/docs`.
 
 ## API Summary
 
@@ -240,12 +240,21 @@ response schemas are documented at `/docs`.
 | `POST` | `/api/v1/scenarios` | Create a scenario. |
 | `PATCH` | `/api/v1/scenarios/{scenario_id}` | Update a scenario. |
 | `DELETE` | `/api/v1/scenarios/{scenario_id}` | Delete a scenario. |
+| `GET` | `/api/v1/config-generators` | List the config generators and their files. |
+| `GET` | `/api/v1/scenarios/{scenario_id}/configs/{generator}/{file}` | Download one config of the saved scenario. |
+| `GET` | `/api/v1/scenarios/{scenario_id}/configs.zip` | Download all its configs as a ZIP. |
 
 ### Simulation
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
-| `POST` | `/api/start_opencda` | Start a simulation run. |
+| `POST` | `/api/v1/scenarios/{scenario_id}/validate` | Check that a saved revision can run. |
+| `POST` | `/api/v1/scenarios/{scenario_id}/runs` | Queue a run of a saved revision. |
+| `GET` | `/api/v1/runs` | List runs. |
+| `GET` | `/api/v1/runs/{run_id}` | Read a run's status and queue position. |
+| `GET` | `/api/v1/runs/{run_id}/details` | Read a run's details. |
+| `POST` | `/api/v1/runs/{run_id}/cancel` | Cancel a queued run or stop the active one. |
+| `WS` | `/api/v1/ws/runs/{run_id}` | Stream a run's status updates. |
 | `GET` | `/api/status` | Read current simulation status. |
 | `POST` | `/api/stop` | Stop the current simulation. |
 | `WS` | `/api/ws/simulation` | Stream simulation status updates. |

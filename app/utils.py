@@ -609,7 +609,7 @@ def yaml_to_runtime_scenario(
     json_data: dict,
     carla_map=None,
 ) -> tuple[dict, list, list[dict]]:
-    """Compile the frontend YAML scenario into CARLA world coordinates."""
+    """Compile the run's OpenCDA YAML scenario into CARLA world coordinates."""
     if "scenario" not in json_data or not isinstance(json_data["scenario"], list):
         raise ValueError("Invalid payload: 'scenario' must be a list")
 

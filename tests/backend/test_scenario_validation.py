@@ -2,7 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.schemas import (
-    StartSimulationRequest,
+    RunRequest,
     UpdateScenarioRequest,
     UploadScenarioRequest,
 )
@@ -49,7 +49,7 @@ def test_update_requires_valid_scenario_id():
 
 def test_start_simulation_requires_car_with_route(open_cda_yaml):
     with pytest.raises(ValidationError):
-        StartSimulationRequest(
+        RunRequest(
             map="Town10HD",
             opencda_config_yaml=open_cda_yaml,
             scenario=[{"vehicle": "car", "path": [{"x": 0, "y": 0, "z": 0}]}],
@@ -58,7 +58,7 @@ def test_start_simulation_requires_car_with_route(open_cda_yaml):
 
 def test_start_simulation_requires_open_cda_yaml():
     with pytest.raises(ValidationError):
-        StartSimulationRequest(
+        RunRequest(
             map="Town10HD",
             scenario=[
                 {
@@ -77,7 +77,7 @@ def test_start_simulation_requires_open_cda_yaml():
 
 
 def test_start_simulation_accepts_valid_payload(open_cda_yaml):
-    body = StartSimulationRequest(
+    body = RunRequest(
         map="Town10HD",
         opencda_config_yaml=open_cda_yaml,
         scenario=[
@@ -95,3 +95,39 @@ def test_start_simulation_accepts_valid_payload(open_cda_yaml):
         ],
     )
     assert body.map == "Town10HD"
+
+
+@pytest.mark.parametrize(
+    "bad_map",
+    [
+        "../escaped_marker",
+        "../../tmp/pwned",
+        "/etc/passwd",
+        "a/../../b",
+        "..\\..\\windows",
+    ],
+)
+def test_run_request_rejects_map_path_traversal(open_cda_yaml, bad_map):
+    route = {"x": 0, "y": 0, "z": 0, "points": [{"x": 10, "y": 0, "z": 0}]}
+
+    with pytest.raises(ValidationError):
+        RunRequest(
+            map=bad_map,
+            opencda_config_yaml=open_cda_yaml,
+            scenario=[{"vehicle": "car", "path": [route]}],
+        )
+
+
+@pytest.mark.parametrize("map_name", ["osm-area", "my_custom-map_01"])
+def test_run_request_accepts_map_names_with_dashes_and_underscores(
+    open_cda_yaml, map_name
+):
+    route = {"x": 0, "y": 0, "z": 0, "points": [{"x": 10, "y": 0, "z": 0}]}
+
+    body = RunRequest(
+        map=map_name,
+        opencda_config_yaml=open_cda_yaml,
+        scenario=[{"vehicle": "car", "path": [route]}],
+    )
+
+    assert body.map == map_name
