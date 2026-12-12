@@ -82,6 +82,27 @@ def test_standard_map_without_opendrive_uses_the_runner_table(planner):
     assert plan.xodr is None
 
 
+@pytest.mark.parametrize(
+    ("map_column", "settings_map", "expected"),
+    [
+        (None, "Town01", "Town01"),
+        (None, "town10", "Town10HD"),
+        (None, "Town99", "Town03"),
+        (None, "Town01.xodr", "Town03"),
+        ("Town02", "Town05", "Town02"),
+    ],
+)
+def test_map_from_the_settings_is_checked_like_the_map_column(
+    planner, map_column, settings_map, expected
+):
+    saved = planner(map_name=map_column, settings={"carla": {"map": settings_map}})
+
+    plan = saved.plan("sc-1", 4)
+
+    assert plan.map == expected
+    assert yaml.safe_load(plan.opencda_config_yaml)["world"]["town"] == expected
+
+
 def test_profile_map_runs_on_the_sent_carla_opendrive(planner):
     profile = planner(map_name="osm-area.viewer", opendrive=OPENDRIVE)
 

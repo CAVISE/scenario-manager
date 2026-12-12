@@ -35,14 +35,14 @@ class ScenarioDocument(StrictModel):
     def from_content(
         cls, content: ScenarioContent, *, map_name: str | None = None
     ) -> "ScenarioDocument":
-        """The stored map column wins over settings.carla.map, the same way
-        the editor restores a scenario, so the map guard cannot be bypassed."""
+        """The stored map column wins over settings.carla.map. Either one is
+        checked against the map catalog the way the editor restores a
+        scenario, so the map guard cannot be bypassed."""
         settings = content.settings
-        if map_name:
-            carla = settings.carla.model_copy(
-                update={"map": normalize_carla_map(map_name)}
-            )
-            settings = settings.model_copy(update={"carla": carla})
+        carla = settings.carla.model_copy(
+            update={"map": normalize_carla_map(map_name or settings.carla.map)}
+        )
+        settings = settings.model_copy(update={"carla": carla})
         groups = content.scenario_text
         return cls(
             cars=_items(groups, CarGroup),
