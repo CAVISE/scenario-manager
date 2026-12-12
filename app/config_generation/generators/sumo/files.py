@@ -1,16 +1,10 @@
-"""The text of the SUMO files (sumo.ts).
-
-Values the editor inserted into attributes unescaped are escaped here; that
-changes nothing for ordinary ids and names.
-"""
+"""The text of the SUMO files."""
 
 import re
 from collections.abc import Sequence
 
 from app.config_generation.generators.sumo.geometry import Point
-from app.config_generation.generators.sumo.js import js_trim
 from app.config_generation.generators.sumo.routing import SumoRoute
-from app.config_generation.text import js_fixed, js_number
 from app.scenario_format.entities import Building, Car, SumoStop
 from app.scenario_format.settings import SimulationSettings
 from app.scenario_format.settings.simulators import SumoVehicleType
@@ -22,9 +16,6 @@ ADDITIONAL_ROOT = (
 )
 DEFAULT_DEPART = 0.05
 DEFAULT_MAX_SPEED = 16.665
-_LINE_START = re.compile(r"^[^\n\r\u2028\u2029]*[/\\]")  # JS /^.*[/\\]/
-_NET_SUFFIX = re.compile(r"\.net\.xml\Z", re.IGNORECASE | re.ASCII)
-_XODR_SUFFIX = re.compile(r"\.xodr\Z", re.IGNORECASE | re.ASCII)
 _UNSAFE_NAME = re.compile(r"[^A-Za-z0-9_-]+")
 
 
@@ -37,19 +28,8 @@ def xml_attribute(value: str) -> str:
     )
 
 
-def sumo_net_filename(map_name: str) -> str:
-    """getSumoNetFilename: the map's base name with .net.xml."""
-    name = _LINE_START.sub("", js_trim(map_name), count=1)
-    name = _XODR_SUFFIX.sub("", _NET_SUFFIX.sub("", name))
-    return f"{name or 'Town03'}.net.xml"
-
-
 def artifact_base_name(scenario_name: str) -> str:
-    """The base name of the cfg/rou/poly files.
-
-    The editor took it from the download dialog; the backend sanitizes the
-    scenario name instead, so it is always a safe file name.
-    """
+    """The base name of the cfg/rou/poly files: the scenario name made safe."""
     name = _UNSAFE_NAME.sub("_", scenario_name.strip())
     return name if re.search(r"[A-Za-z0-9]", name) else "scenario"
 
@@ -72,7 +52,7 @@ def render_sumocfg(settings: SimulationSettings, net_file: str, base: str) -> st
         ]
     lines += [
         "  <time>",
-        f'    <step-length value="{js_number(settings.artery.sumo_step_length)}"/>',
+        f'    <step-length value="{settings.artery.sumo_step_length}"/>',
         "  </time>",
         '  <num-clients value="1"/>',
         "</configuration>",
@@ -100,8 +80,8 @@ def render_polygons(buildings: Sequence[Building], offsets: Point) -> str:
 def _vtype(vtype: SumoVehicleType) -> str:
     return (
         f'  <vType id="{xml_attribute(vtype.id)}"'
-        f' minGap="{js_number(vtype.minGap)}"'
-        f' tau="{js_number(vtype.tau)}"'
+        f' minGap="{vtype.minGap}"'
+        f' tau="{vtype.tau}"'
         f' vClass="{xml_attribute(vtype.vClass)}"'
         f' carFollowModel="{xml_attribute(vtype.carFollowModel)}"'
         f' speedFactor="{xml_attribute(vtype.speedFactor)}"/>'
@@ -113,9 +93,9 @@ def _depart(car: Car) -> float:
 
 
 def _vehicle(car: Car, index: int, route: SumoRoute) -> str:
-    edges = js_trim(car.sumo_edges or "") or js_trim(route.edges)
+    edges = (car.sumo_edges or "").strip() or route.edges.strip()
     # Manual edges spaced unlike the generated route keep no generated anchors.
-    anchors = route if js_trim(route.edges) == edges else None
+    anchors = route if route.edges.strip() == edges else None
     stop = _stop(car.sumo_stop)
     attributes = " ".join(_vehicle_attributes(car, index, anchors))
     return (
@@ -133,20 +113,20 @@ def _vehicle_attributes(car: Car, index: int, anchors: SumoRoute | None) -> list
     if car.sumo_vtype:
         attributes.append(f'type="{xml_attribute(car.sumo_vtype)}"')
     attributes += [
-        f'maxSpeed="{js_number(max_speed)}"',
-        f'depart="{js_number(_depart(car))}"',
+        f'maxSpeed="{max_speed}"',
+        f'depart="{_depart(car)}"',
     ]
     if car.sumo_depart_lane:
         attributes.append(f'departLane="{xml_attribute(car.sumo_depart_lane)}"')
     elif depart:
-        attributes.append(f'departLane="{js_number(depart.lane_index)}"')
+        attributes.append(f'departLane="{depart.lane_index}"')
     if car.sumo_depart_pos is not None:
-        attributes.append(f'departPos="{js_number(car.sumo_depart_pos)}"')
+        attributes.append(f'departPos="{car.sumo_depart_pos}"')
     elif depart:
-        attributes.append(f'departPos="{js_fixed(depart.pos, 2)}"')
+        attributes.append(f'departPos="{depart.pos:.2f}"')
     if arrival:
-        attributes.append(f'arrivalLane="{js_number(arrival.lane_index)}"')
-        attributes.append(f'arrivalPos="{js_fixed(arrival.pos, 2)}"')
+        attributes.append(f'arrivalLane="{arrival.lane_index}"')
+        attributes.append(f'arrivalPos="{arrival.pos:.2f}"')
     attributes.append('departSpeed="0.00"')
     return attributes
 
@@ -156,9 +136,9 @@ def _stop(stop: SumoStop | None) -> str:
     if stop is None:
         return ""
     return (
-        f'\n    <stop lane="{xml_attribute(js_trim(stop.lane))}"'
-        f' startPos="{js_number(stop.startPos)}" endPos="{js_number(stop.endPos)}"'
-        f' duration="{js_number(stop.duration)}"/>'
+        f'\n    <stop lane="{xml_attribute(stop.lane.strip())}"'
+        f' startPos="{stop.startPos}" endPos="{stop.endPos}"'
+        f' duration="{stop.duration}"/>'
     )
 
 
@@ -174,7 +154,7 @@ def _polygon(building: Building, index: int, offsets: Point) -> str:
         (x - half_width, y + half_depth),
         (x - half_width, y - half_depth),
     ]
-    shape = " ".join(f"{js_fixed(cx, 6)},{js_fixed(cy, 6)}" for cx, cy in corners)
+    shape = " ".join(f"{cx:.6f},{cy:.6f}" for cx, cy in corners)
     name = xml_attribute(building.name or f"building_{index}")
     return (
         f'  <poly id="{name}" type="building" color="172,187,173" fill="1"'

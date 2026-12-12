@@ -1,13 +1,10 @@
-"""Unlike the editor's artery.ts, quoted strings are escaped (the editor put
-them between quotes as is)."""
-
 from app.config_generation.document import ScenarioDocument
 from app.config_generation.generator import (
     ConfigFileSpec,
     ConfigGenerator,
     GeneratedFile,
 )
-from app.config_generation.text import js_fixed, js_value, omnet_string
+from app.config_generation.text import omnet_string
 from app.scenario_format.entities import Pedestrian, Rsu
 from app.scenario_format.settings.simulators import ArterySettings
 
@@ -50,22 +47,22 @@ def _render_ini(document: ScenarioDocument) -> str:
     )
     return f"""[General]
 network = artery.inet.PoweredInetRadioMedium
-sim-time-limit = {js_value(settings.sim_duration)}s
+sim-time-limit = {settings.sim_duration}s
 debug-on-errors = true
 
 *.traci.core.version = -1
 *.traci.launcher.typename = "PosixLauncher"
 *.traci.launcher.sumocfg = {omnet_string(artery.sumo_config)}
-*.traci.launcher.stepLength = {js_value(artery.sumo_step_length)}s
-*.traci.launcher.seed = {js_value(artery.sumo_seed)}
+*.traci.launcher.stepLength = {artery.sumo_step_length}s
+*.traci.launcher.seed = {artery.sumo_seed}
 
-*.node[*].middleware.updateInterval = {js_value(artery.middleware_update_interval)}ms
+*.node[*].middleware.updateInterval = {artery.middleware_update_interval}ms
 *.node[*].middleware.datetime = {omnet_string(artery.datetime)}
 *.node[*].middleware.services = {vehicle_services}
-*.node[*].wlan[0].radio.transmitter.power = {js_value(omnet.tx_power)}dBm
-*.node[*].wlan[0].mac.bitrate = {js_value(omnet.bitrate)}Mbps
-*.node[*].vanetza[0].cam.minInterval = {js_value(artery.cam_interval_min)}ms
-*.node[*].vanetza[0].cam.maxInterval = {js_value(artery.cam_interval_max)}ms
+*.node[*].wlan[0].radio.transmitter.power = {omnet.tx_power}dBm
+*.node[*].wlan[0].mac.bitrate = {omnet.bitrate}Mbps
+*.node[*].vanetza[0].cam.minInterval = {artery.cam_interval_min}ms
+*.node[*].vanetza[0].cam.maxInterval = {artery.cam_interval_max}ms
 
 **.numRSU = {len(document.rsus)}
 {rsus}
@@ -86,33 +83,33 @@ def _rsu(index: int, rsu: Rsu, artery: ArterySettings, bitrate: float) -> str:
         DENM_SERVICE if artery.rsu_denm_enabled else "",
     )
     return f"""
-{node}.mobility.x = {js_fixed(rsu.x, 1)}
-{node}.mobility.y = {js_fixed(rsu.y, 1)}
-{node}.mobility.z = {js_fixed(rsu.z, 1)}
-{node}.middleware.updateInterval = {js_value(artery.middleware_update_interval)}ms
+{node}.mobility.x = {rsu.x:.1f}
+{node}.mobility.y = {rsu.y:.1f}
+{node}.mobility.z = {rsu.z:.1f}
+{node}.middleware.updateInterval = {artery.middleware_update_interval}ms
 {node}.middleware.datetime = {omnet_string(artery.datetime)}
 {node}.middleware.services = {services}
-{node}.wlan[0].radio.transmitter.power = {js_value(rsu.tx_power)}dBm
-{node}.wlan[0].radio.centerFrequency = {js_value(rsu.frequency)}Hz
-{node}.wlan[0].mac.bitrate = {js_value(bitrate)}Mbps
-{node}.appl.communicationRange = {js_value(rsu.range)}m
+{node}.wlan[0].radio.transmitter.power = {rsu.tx_power}dBm
+{node}.wlan[0].radio.centerFrequency = {rsu.frequency}Hz
+{node}.wlan[0].mac.bitrate = {bitrate}Mbps
+{node}.appl.communicationRange = {rsu.range}m
 {node}.vanetza[0].access.protocol = {omnet_string(rsu.protocol)}
 {node}.vanetza[0].network.protocol = {omnet_string(rsu.network_protocol)}
 {node}.antenna.type = {omnet_string(rsu.antenna_type)}
-{node}.antenna.height = {js_value(rsu.antenna_height)}m
-{node}.antenna.gain = {js_value(rsu.antenna_gain)}dBi
-{node}.antenna.azimuth = {js_value(rsu.azimuth)}
-{node}.antenna.tilt = {js_value(rsu.tilt)}
-{node}.appl.camInterval = {js_value(rsu.cam_interval)}ms"""
+{node}.antenna.height = {rsu.antenna_height}m
+{node}.antenna.gain = {rsu.antenna_gain}dBi
+{node}.antenna.azimuth = {rsu.azimuth}
+{node}.antenna.tilt = {rsu.tilt}
+{node}.appl.camInterval = {rsu.cam_interval}ms"""
 
 
 def _pedestrian(index: int, pedestrian: Pedestrian) -> str:
     node = f"*.pedestrian[{index}]"
     return f"""
-{node}.mobility.x = {js_fixed(pedestrian.x, 1)}
-{node}.mobility.y = {js_fixed(pedestrian.y, 1)}
-{node}.mobility.z = {js_fixed(pedestrian.z, 1)}
-{node}.wlan[0].radio.transmitter.power = {js_value(pedestrian.tx_power)}dBm
-{node}.wlan[0].radio.centerFrequency = {js_value(pedestrian.frequency)}Hz
+{node}.mobility.x = {pedestrian.x:.1f}
+{node}.mobility.y = {pedestrian.y:.1f}
+{node}.mobility.z = {pedestrian.z:.1f}
+{node}.wlan[0].radio.transmitter.power = {pedestrian.tx_power}dBm
+{node}.wlan[0].radio.centerFrequency = {pedestrian.frequency}Hz
 {node}.vanetza[0].access.protocol = {omnet_string(pedestrian.protocol)}
-{node}.appl.beaconInterval = {js_value(pedestrian.beacon_interval)}ms"""
+{node}.appl.beaconInterval = {pedestrian.beacon_interval}ms"""

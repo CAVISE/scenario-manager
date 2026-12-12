@@ -1,6 +1,6 @@
 {
   "scene": {
-    "carrier_frequency": 5900000000,
+    "carrier_frequency": 5900000000.0,
     "synthetic_array": true
   },
   "transmitters": [],

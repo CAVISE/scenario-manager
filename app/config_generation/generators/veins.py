@@ -4,7 +4,6 @@ from app.config_generation.generator import (
     ConfigGenerator,
     GeneratedFile,
 )
-from app.config_generation.text import js_fixed, js_value
 from app.scenario_format.entities import Pedestrian, Rsu
 
 
@@ -28,7 +27,7 @@ def _render_ini(document: ScenarioDocument) -> str:
     service_channel = "false" if omnet.protocol == "ITS-G5" else "true"
     return f"""[General]
 network = V2XScenario
-sim-time-limit = {js_value(settings.sim_duration)}s
+sim-time-limit = {settings.sim_duration}s
 debug-on-errors = true
 
 *.playgroundSizeX = 5000m
@@ -36,11 +35,11 @@ debug-on-errors = true
 *.playgroundSizeZ = 50m
 
 *.connectionManager.sendDirect = true
-*.connectionManager.maxInterfDist = {js_value(omnet.max_interf_dist)}m
+*.connectionManager.maxInterfDist = {omnet.max_interf_dist}m
 *.connectionManager.drawMaxInterfDist = false
 
-*.node[*].nic.mac1609_4.txPower = {js_value(omnet.tx_power)}dBm
-*.node[*].nic.mac1609_4.bitrate = {js_value(omnet.bitrate)}Mbps
+*.node[*].nic.mac1609_4.txPower = {omnet.tx_power}dBm
+*.node[*].nic.mac1609_4.bitrate = {omnet.bitrate}Mbps
 *.node[*].nic.phy80211p.sensitivity = -89dBm
 *.node[*].nic.phy80211p.useThermalNoise = true
 *.node[*].nic.phy80211p.thermalNoise = -110dBm
@@ -48,7 +47,7 @@ debug-on-errors = true
 *.node[*].nic.phy80211p.analogueModels = xmldoc("config.xml")
 
 *.node[*].appl.headerLength = 80 bit
-*.node[*].appl.beaconInterval = {js_value(omnet.beaconing_interval)}ms
+*.node[*].appl.beaconInterval = {omnet.beaconing_interval}ms
 *.node[*].appl.dataOnSch = false
 *.node[*].nic.mac1609_4.useServiceChannel = {service_channel}
 
@@ -64,18 +63,18 @@ debug-on-errors = true
 def _rsu(index: int, rsu: Rsu) -> str:
     node = f"*.rsu[{index}]"
     return f"""
-{node}.mobility.x = {js_fixed(rsu.x, 1)}
-{node}.mobility.y = {js_fixed(rsu.y, 1)}
-{node}.mobility.z = {js_fixed(rsu.z, 1)}
-{node}.appl.txPower = {js_value(rsu.tx_power)}dBm
-{node}.appl.communicationRange = {js_value(rsu.range)}m"""
+{node}.mobility.x = {rsu.x:.1f}
+{node}.mobility.y = {rsu.y:.1f}
+{node}.mobility.z = {rsu.z:.1f}
+{node}.appl.txPower = {rsu.tx_power}dBm
+{node}.appl.communicationRange = {rsu.range}m"""
 
 
 def _pedestrian(index: int, pedestrian: Pedestrian) -> str:
     node = f"*.pedestrian[{index}]"
     return f"""
-{node}.mobility.x = {js_fixed(pedestrian.x, 1)}
-{node}.mobility.y = {js_fixed(pedestrian.y, 1)}
-{node}.mobility.z = {js_fixed(pedestrian.z, 1)}
-{node}.appl.txPower = {js_value(pedestrian.tx_power)}dBm
-{node}.appl.beaconInterval = {js_value(pedestrian.beacon_interval)}ms"""
+{node}.mobility.x = {pedestrian.x:.1f}
+{node}.mobility.y = {pedestrian.y:.1f}
+{node}.mobility.z = {pedestrian.z:.1f}
+{node}.appl.txPower = {pedestrian.tx_power}dBm
+{node}.appl.beaconInterval = {pedestrian.beacon_interval}ms"""

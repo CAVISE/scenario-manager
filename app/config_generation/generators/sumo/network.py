@@ -1,22 +1,13 @@
-"""The passenger road graph of a SUMO network (parseNetwork in sumoNetwork.ts)."""
+"""The passenger road graph of a SUMO network written by netconvert."""
 
 import math
+import xml.etree.ElementTree as ET
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 
 from app.config_generation.generators.sumo.errors import network_error
 from app.config_generation.generators.sumo.geometry import Point, polyline_length
-from app.config_generation.generators.sumo.js import (
-    js_split_whitespace,
-    js_to_number,
-    js_trim,
-)
-from app.config_generation.generators.sumo.net_xml import (
-    Attributes,
-    NetXml,
-    read_net_xml,
-)
 
 NON_DRIVING_LANE_TYPES = frozenset(
     {"biking", "border", "bus_stop", "parking", "shoulder", "sidewalk", "walking"}
@@ -70,102 +61,86 @@ def parse_network(text: str) -> SumoNetwork:
 
 
 def _parse(text: str) -> SumoNetwork:
-    xml = read_net_xml(text)
-    offset = _net_offset(xml)
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError:
+        raise network_error("SUMO network contains invalid XML") from None
+    location = root.find("location")
+    offset = _point(location.get("netOffset", "0,0") if location is not None else "0,0")
     lanes: list[Lane] = []
     edge_lengths: dict[str, float] = {}
-    for edge in xml.edges:
-        edge_id = edge.attributes.get("id")
-        if not edge_id or edge.attributes.get("function") == "internal":
+    for edge in root.iter("edge"):
+        edge_id = edge.get("id", "")
+        if not edge_id or edge.get("function") == "internal":
             continue
-        kept = [lane for lane in (_lane(edge_id, a) for a in edge.lanes) if lane]
+        parsed = (_lane(edge_id, lane) for lane in edge.findall("lane"))
+        kept = [lane for lane in parsed if lane is not None]
         lanes += kept
         if kept:
             edge_lengths[edge_id] = max(lane.length for lane in kept)
     if not lanes:
         raise network_error("SUMO network contains no passenger vehicle edges")
-    successors, connections = _connections(xml, edge_lengths)
+    successors, connections = _connections(root, edge_lengths)
     return SumoNetwork(offset, tuple(lanes), connections, edge_lengths, successors)
 
 
-def _net_offset(xml: NetXml) -> Point:
-    value = (xml.location or {}).get("netOffset", "0,0")
-    numbers = [js_to_number(item) for item in value.split(",")]
-    if len(numbers) != 2 or not all(math.isfinite(n) for n in numbers):
-        raise network_error(f"Invalid SUMO coordinate pair: {value}")
-    return Point(numbers[0], numbers[1])
+def _point(text: str) -> Point:
+    x, y = text.split(",")[:2]
+    return Point(float(x), float(y))
 
 
-def _lane(edge_id: str, attributes: Attributes) -> Lane | None:
-    if not _allows_passenger(attributes):
+def _lane(edge_id: str, lane: ET.Element) -> Lane | None:
+    if not _allows_passenger(lane):
         return None
-    shape = _shape(attributes.get("shape", ""))
+    shape = tuple(_point(item) for item in lane.get("shape", "").split())
     if len(shape) < 2:
         return None
-    length = js_to_number(attributes.get("length", ""))
-    if not (math.isfinite(length) and length > 0):
-        length = polyline_length(shape)
-    index = _integer(attributes.get("index"))
-    lane_id = attributes.get("id")
-    if not lane_id or index is None or length <= 0:
-        return None
-    lane_type = js_trim(attributes.get("type", "")).lower()
+    length = float(lane.get("length", 0)) or polyline_length(shape)
     xs = [point.x for point in shape]
     ys = [point.y for point in shape]
     bounds = (min(xs), min(ys), max(xs), max(ys))
-    return Lane(lane_id, edge_id, index, length, lane_type, shape, bounds)
+    return Lane(
+        id=lane.get("id", ""),
+        edge_id=edge_id,
+        index=int(lane.get("index", 0)),
+        length=length,
+        type=lane.get("type", "").lower(),
+        shape=shape,
+        bounds=bounds,
+    )
 
 
-def _allows_passenger(attributes: Attributes) -> bool:
-    allowed = js_trim(attributes.get("allow", ""))
-    if allowed and "passenger" not in js_split_whitespace(allowed):
+def _allows_passenger(lane: ET.Element) -> bool:
+    allowed = lane.get("allow", "").split()
+    if allowed and "passenger" not in allowed:
         return False
-    disallowed = js_split_whitespace(attributes.get("disallow", ""))
+    disallowed = lane.get("disallow", "").split()
     return "all" not in disallowed and "passenger" not in disallowed
 
 
-def _shape(value: str) -> tuple[Point, ...]:
-    points = []
-    for item in js_split_whitespace(value):
-        numbers = [js_to_number(part) for part in item.split(",")[:2]]
-        if len(numbers) == 2 and all(math.isfinite(n) for n in numbers):
-            points.append(Point(numbers[0], numbers[1]))
-    return tuple(points)
-
-
-def _integer(value: str | None) -> int | None:
-    """An attribute that Number() turns into an integer; None otherwise."""
-    if value is None:
-        return None
-    number = js_to_number(value)
-    return int(number) if number.is_integer() else None
-
-
 def _connections(
-    xml: NetXml, edge_lengths: Mapping[str, float]
+    root: ET.Element, edge_lengths: Mapping[str, float]
 ) -> tuple[dict[str, tuple[str, ...]], tuple[LaneConnection, ...]]:
     successors: dict[str, dict[str, None]] = {edge: {} for edge in edge_lengths}
     lane_connections = []
-    for attributes in xml.connections:
-        source = attributes.get("from")
-        destination = attributes.get("to")
-        if not source or not destination:
-            continue
+    for connection in root.iter("connection"):
+        source = connection.get("from", "")
+        destination = connection.get("to", "")
         if source not in successors or destination not in edge_lengths:
             continue
         successors[source][destination] = None  # an insertion-ordered set
-        from_lane = _integer(attributes.get("fromLane"))
-        to_lane = _integer(attributes.get("toLane"))
+        from_lane = connection.get("fromLane")
+        to_lane = connection.get("toLane")
         if from_lane is not None and to_lane is not None:
             lane_connections.append(
-                LaneConnection(source, from_lane, destination, to_lane)
+                LaneConnection(source, int(from_lane), destination, int(to_lane))
             )
     ordered = {edge: tuple(targets) for edge, targets in successors.items()}
     return ordered, tuple(lane_connections)
 
 
 def coordinate_offsets(network: SumoNetwork, map_offsets: Point) -> Point:
-    """Editor-to-SUMO shift for polygons (getSumoCoordinateOffsets)."""
+    """Editor-to-SUMO shift for polygons."""
     return Point(
         map_offsets.x + network.offset.x,
         map_offsets.y + network.offset.y,

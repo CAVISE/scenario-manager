@@ -1,14 +1,13 @@
-# Config generation goldens
+# Config generation fixtures
 
-The expected files were printed by the editor's TypeScript generators
-(`frontend/src/features/scenario-export/model/exporters/`) at commit 0ec76c9,
-run under Node with only their imports rewritten:
+The expected files are the generators' output for the inputs next to them:
 
-- `opencda/*.yaml`: `opencda.ts` on the matching `*.json`.
-- `golden/`: `golden/README.golden.ts.txt`.
-- `sumo/`: `sumo/golden_sumo.ts.txt`; its header has the command line.
+- `opencda/*.yaml`: the matching `opencda/*.json` scenario.
+- `golden/`: default settings and `golden/custom.json`.
+- `sumo/town01.*`: `sumo/town01.json` with `sumo/Town01.net.xml`.
 
-To regenerate, copy the script next to the generators and run it with Node.
+When a generator change is intended, check the new output and write it over
+the file.
 
 `sumo/Town01.net.xml` is netconvert 1.27.0 on CARLA's Town01.xodr with the
 options in `app/config_generation/generators/sumo/netconvert.py`.

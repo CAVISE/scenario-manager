@@ -1,10 +1,8 @@
-"""Plane geometry of SUMO lane shapes (sumoNetwork.ts helpers)."""
+"""Plane geometry of SUMO lane shapes."""
 
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-
-from app.config_generation.generators.sumo.js import js_hypot
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,10 +29,7 @@ def dot(a: Point, b: Point) -> float:
 
 
 def polyline_length(shape: Sequence[Point]) -> float:
-    result = 0.0  # a plain loop: sum() compensates on Python 3.12+
-    for start, end in zip(shape, shape[1:]):
-        result += js_hypot(end.x - start.x, end.y - start.y)
-    return result
+    return sum(math.hypot(b.x - a.x, b.y - a.y) for a, b in zip(shape, shape[1:]))
 
 
 def distance_to_shape(point: Point, shape: Sequence[Point]) -> ShapeProjection:
@@ -72,5 +67,5 @@ def route_direction(points: Sequence[Point], index: int) -> Point | None:
         return None
     dx = end.x - start.x
     dy = end.y - start.y
-    length = js_hypot(dx, dy)
+    length = math.hypot(dx, dy)
     return None if length < 1e-6 else Point(dx / length, dy / length)

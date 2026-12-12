@@ -1,7 +1,5 @@
-"""Unlike the editor's carla.ts, the RSU name is escaped as a JSON string (the
-editor put it between quotes as is), a car model that is not a plain YAML
-scalar is quoted, and numbers in exponent form get the dot YAML needs.
-"""
+import math
+from typing import Any
 
 from app.config_generation.document import ScenarioDocument
 from app.config_generation.generator import (
@@ -9,17 +7,11 @@ from app.config_generation.generator import (
     ConfigGenerator,
     GeneratedFile,
 )
-from app.config_generation.text import (
-    js_fixed,
-    js_fixed_xyz,
-    json_string,
-    yaml_scalar,
-)
+from app.config_generation.text import position_xyz, to_yaml
 from app.scenario_format.entities import Car, Rsu
 from app.scenario_format.settings.carla import CarlaSettings
 
 DEFAULT_MODEL = "vehicle.tesla.model3"
-DEGREES_PER_RADIAN = 57.2958  # the editor's rounded factor; yaw must match it
 
 
 class CarlaGenerator(ConfigGenerator):
@@ -28,132 +20,118 @@ class CarlaGenerator(ConfigGenerator):
     files = (ConfigFileSpec("config", "Scenario config"),)
 
     def generate(self, document: ScenarioDocument) -> list[GeneratedFile]:
-        yaml_text = _render_yaml(document)
+        yaml_text = to_yaml(_config(document))
         return [
             GeneratedFile("config", "carla_config.yaml", yaml_text, "application/yaml")
         ]
 
 
-def _render_yaml(document: ScenarioDocument) -> str:
+def _config(document: ScenarioDocument) -> dict[str, Any]:
     settings = document.settings
     carla = settings.carla
-    lines = [
-        "world:",
-        f"  town: {document.map}",
-        f"  weather: {carla.weather_preset}",
-        f"  sync_mode: {yaml_scalar(carla.synchronous_mode)}",
-        f"  fixed_delta_seconds: {yaml_scalar(carla.fixed_delta_seconds)}",
-        f"  client_port: {yaml_scalar(carla.client_port)}",
-        f"  seed: {yaml_scalar(carla.seed)}",
-        f"  simulation_time: {yaml_scalar(settings.sim_duration)}",
-        "",
-        "traffic_manager:",
-        f"  port: {yaml_scalar(carla.traffic_manager_port)}",
-        f"  num_vehicles: {yaml_scalar(carla.num_vehicles)}",
-        f"  num_pedestrians: {yaml_scalar(carla.num_pedestrians)}",
-        "",
-        "scenario:",
-    ]
+    scenario: dict[str, Any] = {}
     if document.cars:
-        lines.append("  single_cav_list:")
-        for index, car in enumerate(document.cars):
-            _car(lines, index, car, settings.omnet.max_interf_dist)
+        communication_range = settings.omnet.max_interf_dist
+        scenario["single_cav_list"] = [
+            _car(index, car, communication_range)
+            for index, car in enumerate(document.cars)
+        ]
     if document.rsus:
-        lines.append("  rsu_list:")
-        for index, rsu in enumerate(document.rsus):
-            _rsu(lines, index, rsu)
-    _sensors(lines, carla)
-    return "\n".join(lines)
+        scenario["rsu_list"] = [
+            _rsu(index, rsu) for index, rsu in enumerate(document.rsus)
+        ]
+    return {
+        "world": {
+            "town": document.map,
+            "weather": carla.weather_preset,
+            "sync_mode": carla.synchronous_mode,
+            "fixed_delta_seconds": carla.fixed_delta_seconds,
+            "client_port": carla.client_port,
+            "seed": carla.seed,
+            "simulation_time": settings.sim_duration,
+        },
+        "traffic_manager": {
+            "port": carla.traffic_manager_port,
+            "num_vehicles": carla.num_vehicles,
+            "num_pedestrians": carla.num_pedestrians,
+        },
+        "scenario": scenario,
+        "sensor": _sensors(carla),
+    }
 
 
-def _car(lines: list[str], index: int, car: Car, communication_range: float) -> None:
-    yaw = js_fixed(car.rotation * DEGREES_PER_RADIAN, 1) if car.rotation else "0.0"
-    color = car.color.rjust(6, "0")
-    lines += [
-        f"    - id: {index}",
-        f"      model: {yaml_scalar(car.model or DEFAULT_MODEL)}",
-        f'      color: "0x{color}"',
-        "      spawn_position:",
-        f"        - [{js_fixed_xyz(car)}, 0.0, {yaw}, 0.0]",
-    ]
+def _car(index: int, car: Car, communication_range: float) -> dict[str, Any]:
+    yaw = round(math.degrees(car.rotation or 0), 1)
+    entry: dict[str, Any] = {
+        "id": index,
+        "model": car.model or DEFAULT_MODEL,
+        "color": f"0x{car.color.rjust(6, '0')}",
+        "spawn_position": [[*position_xyz(car), 0.0, yaw, 0.0]],
+    }
     if car.points:
-        lines.append("      destination:")
-        lines += [f"        - [{js_fixed_xyz(point)}]" for point in car.points]
-    lines += [
-        "      v2x:",
-        f"        communication_range: {yaml_scalar(communication_range)}",
-        "",
-    ]
+        entry["destination"] = [position_xyz(point) for point in car.points]
+    entry["v2x"] = {"communication_range": communication_range}
+    return entry
 
 
-def _rsu(lines: list[str], index: int, rsu: Rsu) -> None:
-    lines.append(f"    - id: {index}")
+def _rsu(index: int, rsu: Rsu) -> dict[str, Any]:
+    entry: dict[str, Any] = {"id": index}
     if rsu.name:
-        lines.append(f"      name: {json_string(rsu.name)}")
-    lines += [
-        "      spawn_position:",
-        f"        - [{js_fixed_xyz(rsu)}, 0.0, {js_fixed(rsu.azimuth, 1)}, 0.0]",
-        "      v2x:",
-        f"        communication_range: {yaml_scalar(rsu.range)}",
-        f"        tx_power: {yaml_scalar(rsu.tx_power)}",
-        f"        frequency: {yaml_scalar(rsu.frequency)}",
-        f"        protocol: {rsu.protocol}",
-        f"        network_protocol: {rsu.network_protocol}",
-        f"        cam_interval: {yaml_scalar(rsu.cam_interval)}",
-        "      antenna:",
-        f"        type: {rsu.antenna_type}",
-        f"        height: {yaml_scalar(rsu.antenna_height)}",
-        f"        gain: {yaml_scalar(rsu.antenna_gain)}",
-        f"        polarization: {rsu.polarization}",
-        "",
-    ]
+        entry["name"] = rsu.name
+    entry["spawn_position"] = [[*position_xyz(rsu), 0.0, round(rsu.azimuth, 1), 0.0]]
+    entry["v2x"] = {
+        "communication_range": rsu.range,
+        "tx_power": rsu.tx_power,
+        "frequency": rsu.frequency,
+        "protocol": rsu.protocol,
+        "network_protocol": rsu.network_protocol,
+        "cam_interval": rsu.cam_interval,
+    }
+    entry["antenna"] = {
+        "type": rsu.antenna_type,
+        "height": rsu.antenna_height,
+        "gain": rsu.antenna_gain,
+        "polarization": rsu.polarization,
+    }
+    return entry
 
 
-def _sensors(lines: list[str], carla: CarlaSettings) -> None:
+def _sensors(carla: CarlaSettings) -> dict[str, Any]:
     sensors = carla.sensors
-    lines.append("sensor:")
+    result: dict[str, Any] = {}
     if sensors.camera:
-        lines += [
-            "  camera:",
-            "    - name: front_camera",
-            f"      fov: {yaml_scalar(carla.camera_fov)}",
-            "      image_size_x: 1280",
-            "      image_size_y: 720",
-            "      spawn_point: [1.5, 0.0, 2.4, 0.0, 0.0, 0.0]",
-            "",
+        result["camera"] = [
+            {
+                "name": "front_camera",
+                "fov": carla.camera_fov,
+                "image_size_x": 1280,
+                "image_size_y": 720,
+                "spawn_point": [1.5, 0.0, 2.4, 0.0, 0.0, 0.0],
+            }
         ]
     if sensors.lidar:
-        lines += [
-            "  lidar:",
-            "    - name: lidar",
-            f"      channels: {yaml_scalar(carla.lidar_channels)}",
-            f"      range: {yaml_scalar(carla.lidar_range)}",
-            "      points_per_second: 100000",
-            "      rotation_frequency: 20",
-            "      spawn_point: [0.0, 0.0, 2.5, 0.0, 0.0, 0.0]",
-            "",
+        result["lidar"] = [
+            {
+                "name": "lidar",
+                "channels": carla.lidar_channels,
+                "range": carla.lidar_range,
+                "points_per_second": 100000,
+                "rotation_frequency": 20,
+                "spawn_point": [0.0, 0.0, 2.5, 0.0, 0.0, 0.0],
+            }
         ]
     if sensors.radar:
-        lines += [
-            "  radar:",
-            "    - name: radar",
-            "      horizontal_fov: 30",
-            "      vertical_fov: 10",
-            "      range: 100",
-            "      spawn_point: [2.0, 0.0, 1.0, 0.0, 0.0, 0.0]",
-            "",
+        result["radar"] = [
+            {
+                "name": "radar",
+                "horizontal_fov": 30,
+                "vertical_fov": 10,
+                "range": 100,
+                "spawn_point": [2.0, 0.0, 1.0, 0.0, 0.0, 0.0],
+            }
         ]
     if sensors.gnss:
-        lines += [
-            "  gnss:",
-            "    - name: gnss",
-            "      spawn_point: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]",
-            "",
-        ]
+        result["gnss"] = [{"name": "gnss", "spawn_point": [0.0] * 6}]
     if sensors.imu:
-        lines += [
-            "  imu:",
-            "    - name: imu",
-            "      spawn_point: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]",
-            "",
-        ]
+        result["imu"] = [{"name": "imu", "spawn_point": [0.0] * 6}]
+    return result

@@ -1,4 +1,3 @@
-# system
 NX: 4
 NU: 2
 T: 3
@@ -7,16 +6,14 @@ dist_stop: 1.5
 speed_stop: 0.5
 time_max: 500
 iter_max: 5
-target_speed: 10
+target_speed: 10.0
 n_ind: 10
 dt: 0.1
-d_dist: 1
+d_dist: 1.0
 du_res: 0.25
-# mpc
-Qf: [5, 5, 0, 20]
+Qf: [5.0, 5.0, 0.0, 20.0]
 R: [0.01, 5.8]
 Rd: [0.01, 10.1]
-# vehicle
 RF: 3.3
 RB: 0.8
 W: 2.4
@@ -24,11 +21,10 @@ wd_ratio: 0.7
 WB: 2.5
 TR: 0.44
 TW: 0.7
-steer_deg: 60
-steer_change_deg: 30
-speed_max_kph: 55
-speed_min_kph: -20
-acceleration_max: 1
-# consts
+steer_deg: 60.0
+steer_change_deg: 30.0
+speed_max_kph: 55.0
+speed_min_kph: -20.0
+acceleration_max: 1.0
 kph_to_mps: 3.6
 deg_to_rad: 0.0174533

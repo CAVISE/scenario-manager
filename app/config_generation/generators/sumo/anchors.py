@@ -1,4 +1,4 @@
-"""Snapping scene points to SUMO lanes (nearestLane, preciseEndpointAnchor)."""
+"""Snapping scene points to SUMO lanes."""
 
 import math
 from collections.abc import Sequence
@@ -96,7 +96,7 @@ def precise_endpoint_anchor(
 ) -> RouteAnchor | None:
     """The lane of the route's first or last edge within snapping distance.
 
-    The editor passes no direction here, so only the distance counts.
+    No direction is used here, so only the distance counts.
     """
     if not edges:
         return None

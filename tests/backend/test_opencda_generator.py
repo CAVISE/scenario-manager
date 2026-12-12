@@ -1,7 +1,7 @@
-"""The backend OpenCDA generator against the editor's TypeScript output.
+"""The OpenCDA generator.
 
-The *.yaml goldens were produced by running the editor's opencda.ts on the
-matching *.json scenario (see fixtures/config_generation/README.md).
+Each *.yaml in fixtures/config_generation/opencda is the expected config for
+the matching *.json scenario.
 """
 
 import json
@@ -40,7 +40,7 @@ def _fixture(scenario_document, case: str) -> ScenarioDocument:
 
 
 @pytest.mark.parametrize("case", ["full", "aim_check"])
-def test_matches_the_editor_output(scenario_document, case):
+def test_matches_the_expected_config(scenario_document, case):
     document = _fixture(scenario_document, case)
 
     assert _yaml(document) == (FIXTURES / f"{case}.yaml").read_text()
@@ -52,7 +52,8 @@ def test_matches_the_runtime_contract(scenario_document):
         _group("RSU", {"x": 1, "y": 2, "z": 3, "range": 300, "beacon_interval": 100}),
     )
 
-    assert _yaml(document) == CONTRACT.read_text().rstrip("\n")
+    # The contract is shared with other implementations, so it is compared as data.
+    assert yaml.safe_load(_yaml(document)) == yaml.safe_load(CONTRACT.read_text())
 
 
 @pytest.mark.parametrize("case", ["full", "aim_check"])
@@ -123,11 +124,11 @@ def test_numbers_without_a_finite_value_are_refused(scenario_document):
     assert exc.value.code == "generation.number_out_of_range"
 
 
-def test_free_form_text_is_escaped_so_the_yaml_still_loads(scenario_document):
+def test_free_form_text_reads_back_unchanged(scenario_document):
     document = scenario_document(
         attacks=[{"name": "a\x7f", "params": {"note\ud800": "b\x85"}}]
     )
 
     attack = yaml.safe_load(_yaml(document))["attacks"][0]
 
-    assert attack["name"] == "a\x7f"
+    assert attack == {"name": "a\x7f", "params": {"note\ud800": "b\x85"}}

@@ -1,8 +1,7 @@
-"""The CARLA, Veins, Artery, CAPI, MPC and Sionna generators against the editor.
+"""The CARLA, Veins, Artery, CAPI, MPC and Sionna generators.
 
-The goldens in fixtures/config_generation/golden were printed by the editor's
-TypeScript generators for default settings and for the scenario in
-golden/custom.json; the harness inputs are in golden/README.golden.ts.txt.
+The expected files in fixtures/config_generation/golden are the generators'
+output for default settings and for the scenario in golden/custom.json.
 """
 
 import json
@@ -70,7 +69,7 @@ GOLDENS = [
 
 
 @pytest.mark.parametrize(("generator", "key", "scenario", "golden"), GOLDENS)
-def test_matches_the_editor_output(scenario_document, generator, key, scenario, golden):
+def test_matches_the_expected_file(scenario_document, generator, key, scenario, golden):
     if scenario in SETTINGS_ONLY:
         document = scenario_document(**SETTINGS_ONLY[scenario])
     else:
@@ -94,7 +93,7 @@ def test_carla_rsu_name_is_escaped(scenario_document):
     assert _carla(document)["scenario"]["rsu_list"][0]["name"] == name
 
 
-def test_carla_every_editor_map_is_a_plain_yaml_scalar(scenario_document):
+def test_carla_every_catalog_map_is_written_as_is(scenario_document):
     for map_name in CARLA_MAPS:
         document = scenario_document(carla={"map": map_name})
 
@@ -109,12 +108,12 @@ def test_carla_car_without_route_has_no_destination(scenario_document):
     assert "destination" not in cav
 
 
-def test_carla_sensor_header_stays_when_every_sensor_is_off(scenario_document):
+def test_carla_sensor_section_stays_when_every_sensor_is_off(scenario_document):
     off = dict.fromkeys(("camera", "lidar", "radar", "gnss", "imu"), False)
 
-    yaml_text = _render(CarlaGenerator(), scenario_document(carla={"sensors": off}))
+    document = scenario_document(carla={"sensors": off})
 
-    assert yaml_text.endswith("\nscenario:\nsensor:")
+    assert _carla(document)["sensor"] == {}
 
 
 # Artery

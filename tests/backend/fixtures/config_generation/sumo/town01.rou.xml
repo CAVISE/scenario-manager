@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <routes>
-  <vType id="vType_0" minGap="2" tau="0.4" vClass="passenger" carFollowModel="IDMM" speedFactor="normc(1.00,0.00)"/>
-  <vehicle id="sumo6" maxSpeed="16.665" depart="0" departSpeed="0.00">
+  <vType id="vType_0" minGap="2.0" tau="0.4" vClass="passenger" carFollowModel="IDMM" speedFactor="normc(1.00,0.00)"/>
+  <vehicle id="sumo6" maxSpeed="16.665" depart="0.0" departSpeed="0.00">
     <route edges="4  -23"/>
   </vehicle>
   <vehicle id="sumo0" maxSpeed="16.665" depart="0.05" departLane="2" departPos="85.72" arrivalLane="2" arrivalPos="20.31" departSpeed="0.00">
@@ -25,14 +25,14 @@
   <vehicle id="sumo4" maxSpeed="16.665" depart="0.5" departLane="2" departPos="110.10" arrivalLane="2" arrivalPos="57.61" departSpeed="0.00">
     <route edges="4 22 -9 -10 -17 -18 12 23 22 21 2 -25 9 21 2 -25 -10"/>
   </vehicle>
-  <vehicle id="sumo9" maxSpeed="16.665" depart="1" departLane="2" departPos="3.25" departSpeed="0.00">
+  <vehicle id="sumo9" maxSpeed="16.665" depart="1.0" departLane="2" departPos="3.25" departSpeed="0.00">
     <route edges="24 23"/>
   </vehicle>
-  <vehicle id="sumo7" maxSpeed="16.665" depart="2" departLane="best" departPos="12.5" departSpeed="0.00">
+  <vehicle id="sumo7" maxSpeed="16.665" depart="2.0" departLane="best" departPos="12.5" departSpeed="0.00">
     <route edges="24 23"/>
-    <stop lane="23_2" startPos="5" endPos="15.25" duration="20"/>
+    <stop lane="23_2" startPos="5.0" endPos="15.25" duration="20.0"/>
   </vehicle>
-  <vehicle id="sumo10" maxSpeed="16.665" depart="3" arrivalLane="2" arrivalPos="20.31" departSpeed="0.00">
+  <vehicle id="sumo10" maxSpeed="16.665" depart="3.0" arrivalLane="2" arrivalPos="20.31" departSpeed="0.00">
     <route edges="-10 16 -1 -25 9"/>
   </vehicle>
 </routes>

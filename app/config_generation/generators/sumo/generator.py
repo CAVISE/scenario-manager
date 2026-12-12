@@ -1,11 +1,9 @@
-"""SUMO config, routes, polygons and network, ported from the editor's
-exporters/ui/sumo.ts and sumoNetwork.ts.
+"""SUMO config, routes, polygons and network.
 
 The network is converted from the scenario's saved OpenDRIVE map by
-netconvert; routes come from it exactly as the editor built them. Deliberate
-differences: file names come from settings.sumo.scenario_name (sanitized),
-attribute values are escaped, a DOCTYPE in the network is refused, and map
-offsets are required only when a vehicle or building needs them.
+netconvert, and the routes are built on it. File names come from
+settings.sumo.scenario_name; map offsets are required only when a vehicle or
+building needs them.
 """
 
 from collections.abc import Callable
@@ -26,7 +24,6 @@ from app.config_generation.generators.sumo.files import (
     render_polygons,
     render_routes,
     render_sumocfg,
-    sumo_net_filename,
 )
 from app.config_generation.generators.sumo.geometry import Point
 from app.config_generation.generators.sumo.netconvert import network_from_opendrive
@@ -64,8 +61,8 @@ class SumoGenerator(ConfigGenerator):
 
     def generate_file(self, document: ScenarioDocument, key: str) -> GeneratedFile:
         """Each file needs only what it uses: the config needs no network,
-        the network no routing, as in the editor's separate exports."""
-        net_file = sumo_net_filename(document.map)
+        the network no routing."""
+        net_file = f"{document.map}.net.xml"
         base = artifact_base_name(document.settings.sumo.scenario_name)
         if key == "config":
             config = render_sumocfg(document.settings, net_file, base)

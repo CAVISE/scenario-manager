@@ -1,3 +1,4 @@
+import json
 from typing import Any
 
 from app.config_generation.document import ScenarioDocument
@@ -6,8 +7,8 @@ from app.config_generation.generator import (
     ConfigGenerator,
     GeneratedFile,
 )
-from app.config_generation.text import js_fixed, js_json
-from app.scenario_format.entities import Building, Pedestrian, Position, Rsu
+from app.config_generation.text import position_xyz
+from app.scenario_format.entities import Building, Pedestrian, Rsu
 
 
 class SionnaGenerator(ConfigGenerator):
@@ -16,7 +17,7 @@ class SionnaGenerator(ConfigGenerator):
     files = (ConfigFileSpec("config", "Ray tracing config"),)
 
     def generate(self, document: ScenarioDocument) -> list[GeneratedFile]:
-        json_text = js_json(_build_config(document))
+        json_text = json.dumps(_build_config(document), indent=2, ensure_ascii=False)
         return [
             GeneratedFile("config", "sionna_config.json", json_text, "application/json")
         ]
@@ -37,7 +38,7 @@ def _build_config(document: ScenarioDocument) -> dict[str, Any]:
             ),
         ],
         "receivers": [
-            {"name": f"vehicle_{index}", "position": _position(car)}
+            {"name": f"vehicle_{index}", "position": position_xyz(car)}
             for index, car in enumerate(document.cars)
         ],
         "buildings": [
@@ -56,15 +57,10 @@ def _build_config(document: ScenarioDocument) -> dict[str, Any]:
     }
 
 
-def _position(position: Position) -> list[float]:
-    """`+value.toFixed(2)` for each coordinate."""
-    return [float(js_fixed(value, 2)) for value in (position.x, position.y, position.z)]
-
-
 def _rsu(index: int, rsu: Rsu) -> dict[str, Any]:
     return {
         "name": rsu.name or f"rsu_{index}",
-        "position": _position(rsu),
+        "position": position_xyz(rsu),
         "frequency": rsu.frequency,
         "antenna": {
             "type": rsu.antenna_type,
@@ -84,7 +80,7 @@ def _rsu(index: int, rsu: Rsu) -> dict[str, Any]:
 def _pedestrian(index: int, pedestrian: Pedestrian) -> dict[str, Any]:
     return {
         "name": f"pedestrian_{index}",
-        "position": _position(pedestrian),
+        "position": position_xyz(pedestrian),
         "frequency": pedestrian.frequency,
         "antenna": {
             "type": "isotropic",
@@ -100,7 +96,7 @@ def _pedestrian(index: int, pedestrian: Pedestrian) -> dict[str, Any]:
 def _building(index: int, building: Building) -> dict[str, Any]:
     return {
         "name": building.name or f"building_{index}",
-        "position": _position(building),
+        "position": position_xyz(building),
         "width": building.width,
         "depth": building.depth,
         "height": building.height,

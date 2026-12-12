@@ -1,4 +1,4 @@
-"""SUMO routes for the scene's vehicles (buildSumoRoutes in sumoNetwork.ts)."""
+"""SUMO routes for the scene's vehicles."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -11,7 +11,6 @@ from app.config_generation.generators.sumo.anchors import (
 )
 from app.config_generation.generators.sumo.errors import vehicle_error, vehicle_label
 from app.config_generation.generators.sumo.geometry import Point, route_direction
-from app.config_generation.generators.sumo.js import js_words
 from app.config_generation.generators.sumo.network import SumoNetwork
 from app.config_generation.generators.sumo.shortest_path import shortest_path
 from app.config_generation.generators.sumo.vehicle_checks import (
@@ -39,7 +38,7 @@ def build_sumo_routes(
 
 
 def _route(network: SumoNetwork, car: Car, label: str, map_offsets: Point) -> SumoRoute:
-    manual_edges = js_words(car.sumo_edges)
+    manual_edges = (car.sumo_edges or "").split()
     spawn = _to_sumo(car, network, map_offsets)
     if not car.points:
         return _manual_route(network, car, label, manual_edges, spawn)

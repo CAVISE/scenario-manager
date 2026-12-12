@@ -18,7 +18,9 @@ class StrictModel(BaseModel):
     """Immutable part of a scenario; unknown keys are ignored and non-finite
     numbers rejected."""
 
-    model_config = ConfigDict(extra="ignore", frozen=True, allow_inf_nan=False)
+    model_config = ConfigDict(
+        extra="ignore", frozen=True, allow_inf_nan=False, validate_default=True
+    )
 
 
 class EditorMapOffsets(StrictModel):

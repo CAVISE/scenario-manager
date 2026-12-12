@@ -74,8 +74,10 @@ def test_archive_of_a_revision_is_byte_stable(scenario_client, saved_scenario):
 
 
 def test_numbers_out_of_range_are_reported_not_crashed(scenario_client, saved_scenario):
+    # In radians; its yaw in degrees does not fit in a float.
     saved_scenario(
         {"vehicle": "car", "path": [{"x": 1, "y": 2, "z": 0, "rotation": 1e308}]},
+        format_version=2,
     )
 
     response = scenario_client.get(OPENCDA)

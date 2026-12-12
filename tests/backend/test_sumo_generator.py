@@ -1,9 +1,9 @@
-"""The backend SUMO generator against the editor's sumo.ts.
+"""The SUMO generator.
 
-Goldens: fixtures/config_generation/golden (the editor's generators on the
-inputs in README.golden.ts.txt) and fixtures/config_generation/sumo (the
-editor's code on town01.json with the Town01 network). The network itself
-comes from netconvert (test_sumo_netconvert.py); here it is given.
+The expected files are in fixtures/config_generation/golden and, for
+town01.json with the Town01 network, in fixtures/config_generation/sumo. The
+network itself comes from netconvert (test_sumo_netconvert.py); here it is
+given.
 """
 
 import json
@@ -19,7 +19,6 @@ from app.config_generation.generators.sumo.files import (
     render_polygons,
     render_routes,
     render_sumocfg,
-    sumo_net_filename,
 )
 from app.config_generation.generators.sumo.generator import SumoGenerator
 from app.config_generation.generators.sumo.geometry import Point
@@ -76,10 +75,10 @@ def _town01_document() -> ScenarioDocument:
     return document.model_copy(update={"opendrive": MAP})
 
 
-# Goldens -------------------------------------------------------------------
+# Expected files ------------------------------------------------------------
 
 
-def test_town01_files_match_the_editor():
+def test_town01_files_match_the_expected_files():
     files = _files(_town01_document(), TOWN01.read_text())
 
     assert files == {
@@ -90,7 +89,7 @@ def test_town01_files_match_the_editor():
     }
 
 
-def test_default_config_matches_the_editor():
+def test_default_config_matches_the_expected_file():
     files = _files(_document())
 
     assert files["config"] == (
@@ -99,9 +98,7 @@ def test_default_config_matches_the_editor():
     )
 
 
-def test_full_output_config_matches_the_editor_with_the_sanitized_name():
-    # The editor took "My Run" from the download dialog; the backend writes
-    # the scenario name with unsafe characters replaced.
+def test_full_output_config_is_named_after_the_sanitized_scenario_name():
     settings = _settings(
         sumo={"scenario_name": "My Run", "full_output": True},
         carla={"map": "Town01"},
@@ -110,10 +107,10 @@ def test_full_output_config_matches_the_editor_with_the_sanitized_name():
 
     config = render_sumocfg(settings, "Town01.net.xml", artifact_base_name("My Run"))
 
-    assert config == expected.replace("./My Run.", "./My_Run.")
+    assert config == expected
 
 
-def test_sample_routes_match_the_editor():
+def test_sample_routes_match_the_expected_file():
     stop = {"lane": "e2_0", "startPos": 1, "endPos": 5.5, "duration": 10}
     cars = [
         _car(
@@ -136,11 +133,11 @@ def test_sample_routes_match_the_editor():
     assert xml == (GOLDEN / "sample.rou.xml").read_text()
 
 
-def test_empty_routes_match_the_editor():
+def test_empty_routes_match_the_expected_file():
     assert render_routes(DEFAULTS, [], []) == (GOLDEN / "empty.rou.xml").read_text()
 
 
-def test_sample_polygons_match_the_editor():
+def test_sample_polygons_match_the_expected_file():
     buildings = [
         Building(x=0.0078125, y=1, z=0, width=20, depth=10),
         Building(x=5, y=5, z=0, name="Tower"),
@@ -151,19 +148,11 @@ def test_sample_polygons_match_the_editor():
     assert xml == (GOLDEN / "sample.poly.xml").read_text()
 
 
-def test_empty_polygons_match_the_editor():
+def test_empty_polygons_match_the_expected_file():
     assert render_polygons([], Point(0, 0)) == (GOLDEN / "empty.poly.xml").read_text()
 
 
-def test_network_file_names_match_the_editor():
-    maps = ["Town01", " maps/Town05.xodr ", "x.net.xml", "", "a/b.NET.XML"]
-
-    names = "\n".join(sumo_net_filename(name) for name in maps)
-
-    assert names == (GOLDEN / "net_filename.txt").read_text()
-
-
-# sumo.test.ts --------------------------------------------------------------
+# Files -------------------------------------------------------------------
 
 
 def test_uses_local_sumo_artifacts_named_after_the_scenario():
@@ -232,7 +221,7 @@ def test_keeps_manual_departure_values_over_generated_anchors():
 
     xml = render_routes(DEFAULTS, [car], [route])
 
-    assert 'departLane="best" departPos="42"' in xml
+    assert 'departLane="best" departPos="42.0"' in xml
     assert 'departLane="1"' not in xml
 
 
@@ -284,7 +273,7 @@ def test_file_names_are_sanitized_scenario_names(name, base):
     assert artifact_base_name(name) == base
 
 
-def test_escapes_attribute_values_the_editor_wrote_raw():
+def test_escapes_attribute_values():
     vtype = {
         "id": 'v"1',
         "minGap": 2,
@@ -299,7 +288,7 @@ def test_escapes_attribute_values_the_editor_wrote_raw():
     xml = render_routes(settings, [car], [SumoRoute("a")])
 
     assert (
-        '<vType id="v&quot;1" minGap="2" tau="0.4" vClass="passenger"'
+        '<vType id="v&quot;1" minGap="2.0" tau="0.4" vClass="passenger"'
         ' carFollowModel="IDM&lt;x&gt;" speedFactor="normc(1&amp;2)"/>'
     ) in xml
     assert 'type="v&quot;1"' in xml

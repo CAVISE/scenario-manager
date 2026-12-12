@@ -1,25 +1,16 @@
-"""Numbers and strings printed the way the editor's JavaScript prints them;
-Python's str() and format() differ (20.0, 1e-07, banker's rounding of ties).
-"""
+"""Helpers shared by the generators for writing config files."""
 
-import json
 import math
-import re
-from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
+
+import yaml
 
 from app.config_generation.generator import GenerationError
 from app.scenario_format.entities import Position
 
-# Characters YAML readers refuse or read as line breaks, and lone surrogates,
-# which Python cannot encode; JSON.stringify escapes the surrogates the same way.
-_UNPRINTABLE = re.compile("[\x7f-\x9f  \ud800-\udfff￾￿]")
-_PLAIN_YAML_STRING = re.compile(r"[A-Za-z_][A-Za-z0-9_./]*")
-_YAML_KEYWORDS = frozenset({"true", "false", "null", "yes", "no", "on", "off", "~"})
-
 
 class NumberOutOfRangeError(GenerationError):
-    """A computed number has no finite JavaScript representation."""
+    """A computed number is infinite or NaN."""
 
     def __init__(self, value: float):
         super().__init__(
@@ -27,124 +18,45 @@ class NumberOutOfRangeError(GenerationError):
         )
 
 
-def json_string(value: str) -> str:
-    """A double-quoted string any JSON or YAML reader accepts."""
-    quoted = json.dumps(value, ensure_ascii=False)
-    return _UNPRINTABLE.sub(lambda match: f"\\u{ord(match.group()):04x}", quoted)
+class _Dumper(yaml.SafeDumper):
+    def ignore_aliases(self, data: Any) -> bool:
+        return True  # write a repeated list out again, not as an &id001 alias
 
 
-def js_number(value: float) -> str:
-    """Number#toString: shortest round-trip digits in the ECMAScript layout.
-
-    Raises NumberOutOfRangeError for NaN and infinities; the editor printed
-    those as text no reader takes for a number.
-    """
-    number = float(value)
-    if not math.isfinite(number):
-        raise NumberOutOfRangeError(number)
-    if number == 0:
-        return "0"
-    sign = "-" if number < 0 else ""
-    mantissa, _, exponent = repr(abs(number)).partition("e")
-    integer, _, fraction = mantissa.partition(".")
-    if fraction == "0":
-        fraction = ""
-    digits = (integer + fraction).lstrip("0").rstrip("0") or "0"
-    if integer != "0":
-        point = len(integer) + int(exponent or 0)
-    else:
-        point = int(exponent or 0) - (len(fraction) - len(fraction.lstrip("0")))
-    count = len(digits)
-    if count <= point <= 21:
-        text = digits + "0" * (point - count)
-    elif 0 < point <= 21:
-        text = f"{digits[:point]}.{digits[point:]}"
-    elif -6 < point <= 0:
-        text = "0." + "0" * -point + digits
-    else:
-        power = point - 1
-        mantissa_text = digits[0] + (f".{digits[1:]}" if count > 1 else "")
-        text = f"{mantissa_text}e{'+' if power >= 0 else '-'}{abs(power)}"
-    return sign + text
+def _finite_float(dumper: _Dumper, value: float) -> yaml.Node:
+    if not math.isfinite(value):
+        raise NumberOutOfRangeError(value)
+    return dumper.represent_float(value)
 
 
-def js_fixed(value: float, digits: int) -> str:
-    """Number#toFixed: exact decimal value, ties rounded away from zero."""
-    number = float(value)
-    if not math.isfinite(number) or abs(number) >= 1e21:
-        return js_number(number)
-    if number == 0:
-        number = 0.0  # -0 prints without a sign
-    rounded = Decimal(number).quantize(Decimal(1).scaleb(-digits), ROUND_HALF_UP)
-    return f"{rounded:.{digits}f}"
+def _sequence(dumper: _Dumper, value: list | tuple) -> yaml.Node:
+    """Lists of plain values on one line, like coordinates: [1.0, 2.0, 0.0]."""
+    flat = not any(isinstance(item, (list, tuple, dict)) for item in value)
+    return dumper.represent_sequence("tag:yaml.org,2002:seq", value, flow_style=flat)
 
 
-def js_fixed_xyz(position: Position) -> str:
-    return ", ".join(
-        js_fixed(value, 2) for value in (position.x, position.y, position.z)
-    )
+def _string(dumper: _Dumper, value: str) -> yaml.Node:
+    # PyYAML would write NEL raw between single quotes, where it reads back as
+    # a space; between double quotes it is escaped.
+    style = '"' if "\x85" in value else None
+    return dumper.represent_scalar("tag:yaml.org,2002:str", value, style=style)
 
 
-def js_value(value: Any) -> str:
-    """`${value}` for the scalars the generators interpolate."""
-    if value is None:
-        return "null"
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, (int, float)):
-        return js_number(value)
-    return str(value)
+_Dumper.add_representer(float, _finite_float)
+_Dumper.add_representer(str, _string)
+_Dumper.add_representer(list, _sequence)
+_Dumper.add_representer(tuple, _sequence)
 
 
-def _yaml_number(value: float) -> str:
-    """js_number, except exponents get the dot and sign YAML 1.1 needs:
-    PyYAML reads JavaScript's `1e-7` as a string, but `1.0e-7` as a float."""
-    text = js_number(value)
-    mantissa, marker, power = text.partition("e")
-    if marker and "." not in mantissa:
-        return f"{mantissa}.0e{power}"
-    return text
+def to_yaml(data: Any) -> str:
+    return yaml.dump(data, Dumper=_Dumper, sort_keys=False, allow_unicode=True)
 
 
-def yaml_scalar(value: Any) -> str:
-    """A YAML scalar the way opencda.ts prints one: plain when safe, else JSON."""
-    if isinstance(value, str):
-        plain = _PLAIN_YAML_STRING.fullmatch(value) is not None
-        if plain and value.lower() not in _YAML_KEYWORDS:
-            return value
-        return json_string(value)
-    if value is None or isinstance(value, bool):
-        return js_value(value)
-    if isinstance(value, (int, float)):
-        return _yaml_number(value)
-    return json_string(value)
+def position_xyz(position: Position) -> list[float]:
+    return [round(position.x, 2), round(position.y, 2), round(position.z, 2)]
 
 
 def omnet_string(value: str) -> str:
-    """A quoted OMNeT++ ini string; the editor printed it without escaping."""
+    """A quoted OMNeT++ ini string."""
     escaped = value.replace("\\", "\\\\").replace('"', '\\"')
     return f'"{escaped}"'
-
-
-def js_json(value: Any, level: int = 0) -> str:
-    """JSON.stringify(value, null, 2) for JSON-like data nested `level` deep."""
-    if value is None or isinstance(value, (bool, int, float)):
-        return js_value(value)
-    if isinstance(value, str):
-        return json_string(value)
-    pad = "  " * (level + 1)
-    end = "  " * level
-    if isinstance(value, (list, tuple)):
-        if not value:
-            return "[]"
-        items = (pad + js_json(item, level + 1) for item in value)
-        return "[\n" + ",\n".join(items) + f"\n{end}]"
-    if isinstance(value, dict):
-        if not value:
-            return "{}"
-        entries = (
-            f"{pad}{json_string(str(key))}: " + js_json(item, level + 1)
-            for key, item in value.items()
-        )
-        return "{\n" + ",\n".join(entries) + f"\n{end}}}"
-    raise TypeError(f"cannot serialize {type(value).__name__}")
