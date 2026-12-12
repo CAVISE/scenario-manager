@@ -72,17 +72,17 @@ def parse_network(text: str) -> SumoNetwork:
     edge_lengths: dict[str, float] = {}
     for lane in lanes:
         edge_lengths[lane.edge_id] = max(lane.length, edge_lengths.get(lane.edge_id, 0))
+    drivable = {(lane.edge_id, lane.index) for lane in lanes}
     successors: dict[str, dict[str, None]] = {edge: {} for edge in edge_lengths}
     lane_links: dict[tuple[str, str], set[tuple[int, int]]] = defaultdict(set)
     for connection in root.iter("connection"):
         source, destination = connection.get("from", ""), connection.get("to", "")
-        if source in successors and destination in edge_lengths:
+        from_lane = int(connection.get("fromLane", -1))
+        to_lane = int(connection.get("toLane", -1))
+        # Shoulders are linked too; only links between drivable lanes count.
+        if (source, from_lane) in drivable and (destination, to_lane) in drivable:
             successors[source][destination] = None  # an insertion-ordered set
-            lanes_linked = (
-                int(connection.attrib["fromLane"]),
-                int(connection.attrib["toLane"]),
-            )
-            lane_links[source, destination].add(lanes_linked)
+            lane_links[source, destination].add((from_lane, to_lane))
     location = next(root.iter("location"))
     return SumoNetwork(
         offset=_point(location.attrib["netOffset"]),

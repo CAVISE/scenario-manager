@@ -14,7 +14,7 @@ from app.log_config import get_logger
 from app.maps.catalog import MAP_OFFSETS, carla_map_name, has_own_carla_opendrive
 from app.repositories.scenario_reader_interface import IScenarioReader
 from app.scenario_format.base import EditorMapOffsets
-from app.services.scenario_documents import editor_map_offsets_of, load_scenario
+from app.services.scenario_documents import load_scenario
 
 log = get_logger(__name__)
 
@@ -70,7 +70,7 @@ class ScenarioRunPlanner:
             raise RunPlanError(str(exc), code=exc.code) from exc
         opendrive = loaded.stored.opendrive
         carla_map = carla_map_name(document.map)
-        offsets = editor_map_offsets_of(document, opendrive)
+        offsets = document.map_offsets  # load_scenario filled it in
         return RunPlan(
             scenario_id=scenario_id,
             scenario_revision=loaded.stored.revision,

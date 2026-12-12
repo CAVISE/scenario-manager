@@ -178,6 +178,24 @@ def test_legacy_save_stores_only_the_groups():
     assert blob == {"scenario_text": groups}
 
 
+def test_save_without_settings_stores_the_defaults():
+    previous = _current(settings={"sim_duration": 5})
+
+    blob = prepare_scenario_blob(_current(), previous=previous)
+
+    assert blob["settings"] == SimulationSettings().model_dump(
+        mode="json", exclude_none=True
+    )
+
+
+def test_every_legacy_group_is_read():
+    group = {"vehicle": "car", "path": [LEGACY_CAR]}
+
+    content = read_scenario_content({"scenario_text": [group, group]})
+
+    assert [len(group.path) for group in content.scenario_text] == [1, 1]
+
+
 def test_save_without_map_offsets_keeps_the_stored_ones():
     previous = _current(map_offsets={"x": 1, "y": 2})
 

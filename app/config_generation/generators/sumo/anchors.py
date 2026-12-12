@@ -95,7 +95,10 @@ def _connects(
 
 def lane_anchor(lane: Lane, projection: ShapeProjection) -> RouteAnchor:
     position = projection.position / polyline_length(lane.shape) * lane.length
-    margin = MIN_LANE_POSITION_MARGIN
+    # netconvert writes lanes down to 0.1 m, too short for the margin.
+    margin = (
+        MIN_LANE_POSITION_MARGIN if lane.length > 2 * MIN_LANE_POSITION_MARGIN else 0
+    )
     return RouteAnchor(
         lane.edge_id, lane.index, max(margin, min(lane.length - margin, position))
     )

@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 
 from app.config_generation.generator import GenerationError
-from app.config_generation.generators.sumo.anchors import RouteAnchor
-from app.config_generation.generators.sumo.geometry import Point
+from app.config_generation.generators.sumo.anchors import RouteAnchor, lane_anchor
+from app.config_generation.generators.sumo.geometry import Point, ShapeProjection
 from app.config_generation.generators.sumo.network import (
     parse_network,
 )
@@ -375,3 +375,36 @@ def test_rejects_invalid_xml(text):
 
 def test_a_parsed_network_is_cached():
     assert parse_network(NET_XML) is parse_network(NET_XML)
+
+
+def test_manual_edges_win_over_the_route_built_from_points():
+    car = _car((29, 0), sumo_edges="edge-a edge-b")
+
+    assert _route(NET_XML, car).edges == "edge-a edge-b"
+
+
+def test_lanes_linked_only_by_their_shoulders_are_not_connected():
+    shoulder = 'type="shoulder" disallow="all"'
+    network = _net(
+        '<edge id="a"><lane id="a_0" index="0" length="10" shape="0,0 10,0"/>'
+        f'<lane id="a_1" index="1" length="10" shape="0,3 10,3" {shoulder}/></edge>',
+        '<edge id="b"><lane id="b_0" index="0" length="10" shape="10,0 20,0"/>'
+        f'<lane id="b_1" index="1" length="10" shape="10,3 20,3" {shoulder}/></edge>',
+        '<connection from="a" to="b" fromLane="1" toLane="1"/>',
+    )
+
+    assert parse_network(network).successors == {"a": (), "b": ()}
+    with pytest.raises(GenerationError, match="a and b are not connected"):
+        _route(network, _car(None, sumo_edges="a b"))
+
+
+def test_positions_on_very_short_lanes_stay_on_the_lane():
+    network = parse_network(
+        _net(
+            '<edge id="a"><lane id="a_0" index="0" length="0.15" shape="0,0 0.15,0"/></edge>'
+        )
+    )
+
+    anchor = lane_anchor(network.lanes[0], ShapeProjection(0.0, Point(1, 0), 0.0))
+
+    assert anchor == RouteAnchor("a", 0, 0.0)
