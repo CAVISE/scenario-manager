@@ -34,7 +34,11 @@ from app.services.simulation.results import (
     result_directory,
     result_file_path,
 )
-from app.services.scenario_run_planner import RunPlanError, ScenarioRunPlanner
+from app.services.scenario_run_planner import (
+    RunPlan,
+    RunPlanError,
+    ScenarioRunPlanner,
+)
 from app.services.simulation.validation import preflight_entity_issues
 from app.services.simulation.worker import launch_worker, stop_worker
 from app.routers.simulation_results import add_result_routes
@@ -46,8 +50,8 @@ from app.schemas import (
     SavedScenarioRunRequest,
     ScenarioValidationResponse,
     SimulationRunResponse,
+    RunRequest,
     SimulationStatusResponse,
-    StartSimulationRequest,
     StartSimulationResponse,
     StopSimulationResponse,
 )
@@ -261,33 +265,15 @@ def _broadcast_state() -> None:
 
 
 def _start_simulation(
-    body: StartSimulationRequest,
-    *,
-    allow_queue: bool = False,
-    scenario_revision: int | None = None,
+    body: RunRequest, scenario_revision: int
 ) -> StartSimulationResponse:
+    """Queue the run; the worker starts it once CARLA is free."""
     settings = get_settings()
 
-    if not allow_queue:
-        active = next(
-            (
-                record
-                for record in _run_lifecycle_service().list_all()
-                if record.status in {"queued", "running", "stopping"}
-            ),
-            None,
-        )
-        with _sim_lock:
-            legacy_running = simulation_state["running"]
-        if active is not None or legacy_running:
-            raise HTTPException(status_code=409, detail="Simulation already running")
-
     try:
-        map_name = _normalize_map_name(body.map)
+        map_name = body.map
         current_time = datetime.now().strftime("%Y_%m_%d_%H_%M_%S_%f")
         run_id = f"{map_name}_{current_time}"
-
-        log.debug("start_opencda map=%s max_ticks=%d", map_name, body.max_ticks)
 
         custom_xodr_path = None
         if body.xodr:
@@ -311,26 +297,6 @@ def _start_simulation(
             },
         )
 
-        scenario_raw = body.model_dump()
-        try:
-            keys = list(scenario_raw.keys())
-            xodr_info = None
-            if scenario_raw.get("xodr"):
-                try:
-                    xodr_len = len(scenario_raw.get("xodr") or "")
-                    xodr_info = f"present (length={xodr_len})"
-                except Exception:
-                    xodr_info = "present (length=?)"
-            else:
-                xodr_info = "absent"
-
-            log.info("Received payload keys: %s | xodr: %s", keys, xodr_info)
-            log.info(
-                "Received attacks field from request: %s", scenario_raw.get("attacks")
-            )
-        except Exception:
-            log.exception("Failed to log request payload for debugging")
-
         params = {
             "apply_ml": False,
             "record": False,
@@ -343,15 +309,21 @@ def _start_simulation(
         queued_run = QueuedSimulation(
             run_id=run_id,
             map_name=map_name,
-            scenario_raw=scenario_raw,
+            # The run reads the OpenDRIVE from xodr_path; a copy here would put
+            # up to 40 MB into the run record.
+            scenario_raw=body.model_dump(exclude={"xodr"}),
             params=params,
         )
 
         _save_run_record(queued_run)
-    except HTTPException:
-        raise
+        log.info(
+            "Queued run %s of scenario %s revision %s",
+            run_id,
+            body.scenario_id,
+            scenario_revision,
+        )
     except Exception:
-        log.exception("start_opencda failed before the simulation task started")
+        log.exception("The run could not be queued")
         raise HTTPException(
             status_code=500,
             detail="Failed to start simulation; see server logs for details",
@@ -364,54 +336,26 @@ def _start_simulation(
     )
 
 
-@router.post(
-    "/start_opencda",
-    response_model=StartSimulationResponse,
-    dependencies=[Depends(require_roles("admin", "operator"))],
-)
-@limiter.limit("5/minute")
-async def start_opencda(request: Request, body: StartSimulationRequest):
-    return _start_simulation(body)
-
-
-@router.post(
-    "/v1/runs",
-    response_model=StartSimulationResponse,
-    dependencies=[Depends(require_roles("admin", "operator"))],
-)
-@limiter.limit("5/minute")
-async def create_run(request: Request, body: StartSimulationRequest):
-    """Start a run immediately or enqueue it behind the active CARLA run."""
-    return _start_simulation(body, allow_queue=True)
-
-
-@router.post(
-    "/v1/scenarios/validate",
-    response_model=ScenarioValidationResponse,
-    dependencies=[Depends(require_roles("admin", "operator"))],
-)
-@limiter.limit("30/minute")
-async def validate_scenario(request: Request, body: dict[str, Any]):
-    """Validate a run payload without reserving CARLA or creating a run."""
-    return _validation_response(body)
-
-
-def _validation_response(body: dict[str, Any]) -> ScenarioValidationResponse:
-    try:
-        StartSimulationRequest.model_validate(body)
-    except ValidationError as error:
-        return ScenarioValidationResponse(
-            valid=False,
-            issues=_schema_issues(error) + preflight_entity_issues(body),
-        )
-    return ScenarioValidationResponse(
-        valid=True,
-        issues=[
-            issue
-            for issue in preflight_entity_issues(body)
-            if issue.severity == "warning"
-        ],
+def _plan(
+    planner: ScenarioRunPlanner, scenario_id: str, body: SavedScenarioRunRequest
+) -> RunPlan:
+    return planner.plan(
+        scenario_id, body.revision, max_ticks=body.max_ticks, carla_opendrive=body.xodr
     )
+
+
+def _check(plan: RunPlan) -> tuple[RunRequest | None, ScenarioValidationResponse]:
+    """The run request of the plan, if it can run, and the issues found."""
+    payload = plan.as_request()
+    issues = preflight_entity_issues(payload)
+    try:
+        run = RunRequest.model_validate(payload)
+    except ValidationError as error:
+        return None, ScenarioValidationResponse(
+            valid=False, issues=_schema_issues(error) + issues
+        )
+    warnings = [issue for issue in issues if issue.severity == "warning"]
+    return run, ScenarioValidationResponse(valid=True, issues=warnings)
 
 
 def _schema_issues(error: ValidationError) -> list[ScenarioValidationIssue]:
@@ -429,7 +373,8 @@ def _schema_issues(error: ValidationError) -> list[ScenarioValidationIssue]:
     status_code=202,
     dependencies=[Depends(require_roles("admin", "operator"))],
 )
-@limiter.limit("5/minute")
+# One limit for all scenarios: by default slowapi counts each URL apart.
+@limiter.shared_limit("5/minute", scope="scenario-runs")
 def run_saved_scenario(
     request: Request,
     response: Response,
@@ -439,23 +384,13 @@ def run_saved_scenario(
 ):
     """Queue a run of the given saved revision; the backend builds its configs."""
     try:
-        plan = planner.plan(
-            scenario_id,
-            body.revision,
-            max_ticks=body.max_ticks,
-            carla_opendrive=body.xodr,
-        )
+        plan = _plan(planner, scenario_id, body)
     except RunPlanError as exc:
         raise _issues_error([_plan_issue(exc)]) from exc
-    payload = plan.as_request()
-    checked = _validation_response(payload)
-    if not checked.valid:
+    run, checked = _check(plan)
+    if run is None:
         raise _issues_error(checked.issues)
-    started = _start_simulation(
-        StartSimulationRequest.model_validate(payload),
-        allow_queue=True,
-        scenario_revision=plan.scenario_revision,
-    )
+    started = _start_simulation(run, plan.scenario_revision)
     response.headers["Location"] = f"/api/v1/runs/{started.run_id}"
     return started
 
@@ -465,7 +400,7 @@ def run_saved_scenario(
     response_model=ScenarioValidationResponse,
     dependencies=[Depends(require_roles("admin", "operator"))],
 )
-@limiter.limit("30/minute")
+@limiter.shared_limit("30/minute", scope="scenario-run-checks")
 def validate_saved_scenario(
     request: Request,
     scenario_id: str,
@@ -474,15 +409,10 @@ def validate_saved_scenario(
 ):
     """Check that the given saved revision can run, without creating a run."""
     try:
-        plan = planner.plan(
-            scenario_id,
-            body.revision,
-            max_ticks=body.max_ticks,
-            carla_opendrive=body.xodr,
-        )
+        plan = _plan(planner, scenario_id, body)
     except RunPlanError as exc:
         return ScenarioValidationResponse(valid=False, issues=[_plan_issue(exc)])
-    return _validation_response(plan.as_request())
+    return _check(plan)[1]
 
 
 def _plan_issue(exc: RunPlanError) -> ScenarioValidationIssue:
@@ -650,27 +580,6 @@ async def ws_simulation(websocket: WebSocket):
     await _notifier.serve_state(
         websocket, lambda: _current_status_response().model_dump()
     )
-
-
-_KNOWN_MAPS = {
-    m.lower(): m
-    for m in [
-        "Town01",
-        "Town02",
-        "Town03",
-        "Town04",
-        "Town05",
-        "Town06",
-        "Town07",
-        "Town10HD",
-        "Town11",
-        "Town12",
-    ]
-}
-
-
-def _normalize_map_name(name: str) -> str:
-    return _KNOWN_MAPS.get(name.lower(), name)
 
 
 def _launch_worker(input_path: Path, result_path: Path, progress_path: Path) -> Any:

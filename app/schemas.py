@@ -35,7 +35,11 @@ class MapOffsets(BaseModel):
     y: float = Field(default=0.0, allow_inf_nan=False)
 
 
-class StartSimulationRequest(BaseModel):
+class RunRequest(BaseModel):
+    """What a run starts from. ScenarioRunPlanner builds it from a saved
+    revision with the OpenCDA YAML generated on the backend; clients never send
+    it."""
+
     map: str = Field(default="Town10HD", min_length=1, max_length=128)
     max_ticks: MaxTicks = 1000
     map_offsets: MapOffsets = Field(default_factory=MapOffsets)

@@ -109,6 +109,14 @@ sys.modules["carla"] = _build_fake_carla_module()
 sys.modules["carla.libcarla"] = types.ModuleType("carla.libcarla")
 
 
+@pytest.fixture(autouse=True)
+def fresh_rate_limits():
+    """Each test starts with no requests counted against the API limits."""
+    from app.rate_limit import limiter
+
+    limiter.reset()
+
+
 @pytest.fixture
 def db_session():
     from app.models import Base
@@ -126,13 +134,24 @@ def db_session():
 
 
 @pytest.fixture
-def scenario_client(db_session, monkeypatch):
+def api_client(db_session):
+    """A TestClient whose requests use the test database."""
     from app.database import get_session
-    from app.routers import simulation
     from main import app
 
     def override_session():
         yield db_session
+
+    app.dependency_overrides[get_session] = override_session
+    client = TestClient(app)
+    yield client
+    client.close()
+    app.dependency_overrides.pop(get_session, None)
+
+
+@pytest.fixture
+def scenario_client(api_client, monkeypatch):
+    from app.routers import simulation
 
     # Simulation queue access is intentionally outside FastAPI's request
     # session dependency.  Route tests using the shared client do not need a
@@ -141,11 +160,7 @@ def scenario_client(db_session, monkeypatch):
     run_repository.get.return_value = None
     run_repository.list_all.return_value = []
     monkeypatch.setattr(simulation, "_run_repository", run_repository)
-    app.dependency_overrides[get_session] = override_session
-    client = TestClient(app)
-    yield client
-    client.close()
-    app.dependency_overrides.pop(get_session, None)
+    return api_client
 
 
 def make_open_cda_config(cav_count=1, rsu_count=0, attacks=None):
