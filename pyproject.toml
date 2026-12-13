@@ -6,6 +6,7 @@ dependencies = [
     "alembic>=1.16",
     # netconvert builds SUMO networks; pinned because the networks it writes
     # differ between versions.
+    "boto3>=1.44.23",
     "eclipse-sumo==1.27.0",
     "fastapi>=0.139.0",
     "omegaconf>=2.3.1",

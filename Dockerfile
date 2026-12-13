@@ -46,8 +46,8 @@ COPY alembic.ini ./
 COPY main.py ./
 COPY --chmod=755 entrypoint.sh entrypoint.sh
 
-RUN mkdir -p evaluation_outputs logs assets/xodrs \
-    && chown -R appuser:appuser evaluation_outputs logs assets
+RUN mkdir -p evaluation_outputs logs assets/xodrs storage \
+    && chown -R appuser:appuser evaluation_outputs logs assets storage
 
 EXPOSE 8000
 USER appuser
