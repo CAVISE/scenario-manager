@@ -10,9 +10,6 @@ export interface SumoSectionProps {
 
 export interface SumoFilesSectionProps extends SumoSectionProps {
   carlaMap: string;
-  loadedNetFilename: string;
-  onLoadNetwork: (file: File) => void;
-  onNetFileChange: (name: string) => void;
 }
 
 export interface VehicleRoutesSectionProps {

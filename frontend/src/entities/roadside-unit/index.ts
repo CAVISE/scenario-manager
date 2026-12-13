@@ -1,5 +1,5 @@
 export { createRsu } from './model/createRsu';
-export { removeRsuAtIndex, updateRsu } from './model/collection';
+export { freeRsuName, removeRsuAtIndex, updateRsu } from './model/collection';
 export type {
   AIMServerService,
   AntennaType,

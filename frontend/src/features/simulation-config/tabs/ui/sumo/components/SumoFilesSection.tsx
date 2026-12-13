@@ -1,5 +1,4 @@
 import {
-  Button,
   FormControlLabel,
   Stack,
   Switch,
@@ -12,21 +11,8 @@ import type { SumoFilesSectionProps } from '../types/sumoTypes';
 export const SumoFilesSection = ({
   sumo,
   carlaMap,
-  loadedNetFilename,
   onUpdate,
-  onLoadNetwork,
-  onNetFileChange,
 }: SumoFilesSectionProps) => {
-  const handleFileChange = async (
-    event: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    await onLoadNetwork(file);
-    onNetFileChange(file.name);
-    event.target.value = '';
-  };
-
   return (
     <>
       <Typography
@@ -51,38 +37,11 @@ export const SumoFilesSection = ({
           size="small"
           fullWidth
           value={getNetFilePath(carlaMap)}
-          helperText="Derived from the selected CARLA map"
+          helperText="Built by the server from the scenario's map"
           slotProps={{
             input: { readOnly: true },
           }}
         />
-      </Stack>
-      <Stack
-        direction="row"
-        spacing={2}
-        sx={{
-          alignItems: 'center',
-        }}
-      >
-        <Button component="label" size="small" variant="outlined">
-          Load SUMO network
-          <input
-            hidden
-            type="file"
-            accept=".net.xml,.xml"
-            onChange={handleFileChange}
-          />
-        </Button>
-        <Typography
-          variant="caption"
-          sx={{
-            color: 'text.secondary',
-          }}
-        >
-          {loadedNetFilename
-            ? `Loaded: ${loadedNetFilename}`
-            : 'Not loaded; the exporter will try the displayed local path'}
-        </Typography>
       </Stack>
       <FormControlLabel
         control={

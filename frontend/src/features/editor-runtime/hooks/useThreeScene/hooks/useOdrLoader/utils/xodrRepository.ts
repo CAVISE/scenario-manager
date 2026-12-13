@@ -1,53 +1,7 @@
-const XODR_EXT = '.xodr';
-
-export type MapTarget = 'carla' | 'sumo' | 'artery' | 'omnet' | 'sionna';
-
-export type MapAssetProfile = {
-  id: string;
-  editorXodr: string;
-
-  targets: Partial<Record<MapTarget, { xodr: string }>>;
-};
-
-export const MAP_ASSET_PROFILES: readonly MapAssetProfile[] = [
-  {
-    id: 'osm-area',
-    editorXodr: 'osm-area.viewer.xodr',
-    targets: {
-      carla: { xodr: 'osm-area.xodr' },
-    },
-  },
-  {
-    id: 'osm-area-20261021',
-    editorXodr: 'osm-area-20261021.viewer.xodr',
-    targets: {
-      carla: { xodr: 'osm-area-20261021.xodr' },
-    },
-  },
-  {
-    id: 'osm-area-20261030-certified',
-    editorXodr: 'osm-area-20261030-certified.viewer.xodr',
-    targets: {
-      carla: { xodr: 'osm-area-20261030-certified.xodr' },
-    },
-  },
-  {
-    id: 'strogino-smoke-certified',
-    editorXodr: 'strogino-smoke-certified.viewer.xodr',
-    targets: {
-      carla: { xodr: 'strogino-smoke-certified.xodr' },
-    },
-  },
-  {
-    id: 'strogino',
-    editorXodr: 'strogino_modified_viewer.xodr',
-    targets: {
-      carla: { xodr: 'strogino_modified.xodr' },
-    },
-  },
-];
 import { CACHE_KEY } from '../../../constants/openDriveConstants';
 import { readXodrFromIndexedDb, writeXodrToIndexedDb } from './xodrIndexedDb';
+
+const XODR_EXT = '.xodr';
 const MAP_NAME_KEY = 'cached_xodr_name';
 const LEGACY_CONTENT_CACHE_KEY = 'cached_xodr_content';
 export const DEFAULT_XODR = 'data.xodr';
@@ -125,23 +79,6 @@ function stripExt(value: string): string {
   return value.toLowerCase().endsWith(XODR_EXT)
     ? value.slice(0, -XODR_EXT.length)
     : value;
-}
-
-export function getTargetXodrName(
-  editorMapName: string,
-  target: MapTarget
-): string {
-  const normalized = withXodrExtension(editorMapName);
-  const profile = MAP_ASSET_PROFILES.find(
-    (item) =>
-      item.editorXodr.toLowerCase() === normalized.toLowerCase() ||
-      item.id.toLowerCase() === stripExt(normalized).toLowerCase()
-  );
-  return profile?.targets[target]?.xodr ?? normalized;
-}
-
-export function getRuntimeXodrName(editorMapName: string): string {
-  return getTargetXodrName(editorMapName, 'carla');
 }
 
 function normalizeMapName(mapName: string): string {
@@ -223,20 +160,6 @@ export async function fetchXodrText(mapName: string): Promise<string> {
   throw new Error(`Failed to load valid OpenDRIVE map for: ${mapName}`);
 }
 
-async function fetchExactXodrText(mapName: string): Promise<string> {
-  const normalized = withXodrExtension(mapName);
-  const response = await fetch(`./${normalized}`);
-  if (!response.ok) {
-    throw new Error(`Failed to load runtime OpenDRIVE map: ${normalized}`);
-  }
-
-  const text = await response.text();
-  if (!isOpenDrive(text)) {
-    throw new Error(`Runtime map is not valid OpenDRIVE: ${normalized}`);
-  }
-  return text;
-}
-
 export function getCachedXodrContent(): string | null {
   if (cachedXodrContent) return cachedXodrContent;
 
@@ -276,22 +199,44 @@ export async function resolveXodrTextForSimulation(
   }
 }
 
-export async function resolveRuntimeXodrTextForSimulation(
-  editorMapName?: string
+/**
+ * CARLA's OpenDRIVE file of each editor map (named without .xodr) that CARLA
+ * loads from another file; the same maps as _CARLA_MAP_OF_EDITOR_MAP in the
+ * backend's app/maps/catalog.py.
+ */
+const CARLA_XODR_OF_EDITOR_MAP: Readonly<Record<string, string>> = {
+  'osm-area.viewer': 'osm-area.xodr',
+  'osm-area-20261021.viewer': 'osm-area-20261021.xodr',
+  'osm-area-20261030-certified.viewer': 'osm-area-20261030-certified.xodr',
+  'strogino-smoke-certified.viewer': 'strogino-smoke-certified.xodr',
+  strogino_modified_viewer: 'strogino_modified.xodr',
+};
+
+/**
+ * The CARLA OpenDRIVE of a map listed above; undefined for every other map,
+ * whose OpenDRIVE the backend already has (and refuses from the editor).
+ */
+export async function fetchCarlaOnlyXodr(
+  editorMapName: string
 ): Promise<string | undefined> {
-  const resolvedEditorMap = getStoredXodrName(editorMapName);
-  const runtimeMap = getRuntimeXodrName(resolvedEditorMap);
-
-  if (runtimeMap !== resolvedEditorMap) {
-    try {
-      return await fetchExactXodrText(runtimeMap);
-    } catch (error) {
-      console.error(error);
-      return undefined;
-    }
+  if (
+    !Object.prototype.hasOwnProperty.call(
+      CARLA_XODR_OF_EDITOR_MAP,
+      editorMapName
+    )
+  ) {
+    return undefined;
   }
-
-  return resolveXodrTextForSimulation(resolvedEditorMap);
+  const file = CARLA_XODR_OF_EDITOR_MAP[editorMapName];
+  const response = await fetch(`./${file}`);
+  if (!response.ok) {
+    throw new Error(`Failed to load runtime OpenDRIVE map: ${file}`);
+  }
+  const text = await response.text();
+  if (!isOpenDrive(text)) {
+    throw new Error(`Runtime map is not valid OpenDRIVE: ${file}`);
+  }
+  return text;
 }
 
 let preloadPromise: Promise<void> | null = null;

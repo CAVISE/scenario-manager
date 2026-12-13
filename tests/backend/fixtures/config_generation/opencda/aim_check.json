@@ -1,0 +1,11 @@
+{
+  "format_version": 2,
+  "settings": {
+    "opencda": {"export_profile": "aim_check", "export_attacks": false},
+    "carla": {"map": "Town06", "weather_preset": "ClearNoon"}
+  },
+  "scenario_text": [
+    {"vehicle": "car", "path": [{"x": -5, "y": 5, "z": 0}]},
+    {"vehicle": "RSU", "path": [{"x": 1, "y": 1, "z": 0}, {"x": 2, "y": 2, "z": 0, "opencda_id": 9}]}
+  ]
+}

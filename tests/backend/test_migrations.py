@@ -29,3 +29,11 @@ def test_alembic_upgrade_creates_scenarios_table(tmp_path):
     }
     assert "users" in inspector.get_table_names()
     engine.dispose()
+
+
+def test_migrations_have_a_single_head():
+    from alembic.script import ScriptDirectory
+
+    heads = ScriptDirectory.from_config(Config("alembic.ini")).get_heads()
+
+    assert len(heads) == 1
