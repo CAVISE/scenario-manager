@@ -11,6 +11,7 @@ import math
 import random
 import sys
 import logging
+from collections import deque
 
 import numpy as np
 import carla
@@ -141,6 +142,7 @@ class BehaviorAgent(object):
         self._global_planner = None
         self.start_waypoint = None
         self.end_waypoint = None
+        self._route_waypoints = deque()
         self._sampling_resolution = config_yaml['sample_resolution']
 
         # intersection agent related
@@ -309,7 +311,7 @@ class BehaviorAgent(object):
             previous = loc
         return distance
 
-    def _select_destination_route(self, raw_end_waypoint, requested_end_location):
+    def _select_destination_route(self, start_waypoint, raw_end_waypoint, requested_end_location):
         """
         Pick the reachable destination lane with the shortest traced route.
 
@@ -320,7 +322,7 @@ class BehaviorAgent(object):
         """
         best = None
         for label, candidate in self._end_waypoint_candidates(raw_end_waypoint):
-            route_trace = self._trace_route(self.start_waypoint, candidate)
+            route_trace = self._trace_route(start_waypoint, candidate)
             if not route_trace:
                 log.warning(
                     "[set_destination] candidate=%s road=%s lane=%s produced empty route",
@@ -330,7 +332,7 @@ class BehaviorAgent(object):
 
             route_distance = self._route_distance(route_trace)
             snap_distance = candidate.transform.location.distance(requested_end_location)
-            same_sign = self.start_waypoint.lane_id * candidate.lane_id > 0
+            same_sign = start_waypoint.lane_id * candidate.lane_id > 0
             score = (route_distance, snap_distance, 0 if same_sign else 1)
             log.info(
                 "[set_destination] candidate=%s road=%s lane=%s route_len=%d route_dist=%.1f snap_dist=%.1f same_sign=%s",
@@ -345,7 +347,7 @@ class BehaviorAgent(object):
                 "[set_destination] no reachable destination lane for road=%s lane=%s; using raw waypoint",
                 raw_end_waypoint.road_id, raw_end_waypoint.lane_id,
             )
-            return raw_end_waypoint, self._trace_route(self.start_waypoint, raw_end_waypoint)
+            return raw_end_waypoint, self._trace_route(start_waypoint, raw_end_waypoint)
 
         _, label, end_waypoint, route_trace = best
         log.info(
@@ -354,13 +356,41 @@ class BehaviorAgent(object):
         )
         return end_waypoint, route_trace
 
+    def _trace_route_through(self, route_waypoints, end_location):
+        start = self.start_waypoint
+        checkpoints = deque()
+        route_trace = []
+        targets = (*route_waypoints, end_location)
+        for index, location in enumerate(targets):
+            target = self._map.get_waypoint(location)
+            if target is None:
+                raise ValueError(f'No driving lane for route point {index + 1}')
+            if start.id == target.id:
+                end, segment = target, [(target, RoadOption.LANEFOLLOW)]
+            else:
+                end, segment = self._select_destination_route(start, target, location)
+                if not segment:
+                    raise ValueError(f'CARLA route point {index + 1} is unreachable')
+            if route_trace and route_trace[-1][0].id == segment[0][0].id:
+                route_trace.pop()
+            route_trace.extend(segment)
+            # The global router can finish a few metres before its destination.
+            if route_trace[-1][0].id != end.id:
+                route_trace.append((end, segment[-1][1]))
+            if index < len(targets) - 1:
+                checkpoints.append(end)
+            start = end
+        return start, route_trace, checkpoints
+
     def set_destination(
             self,
             start_location,
             end_location,
             clean=False,
             end_reset=True,
-            clean_history=False):
+            clean_history=False,
+            *,
+            route_waypoints=()):
         """
         This method creates a list of waypoints from agent's
         position to destination location based on the route returned
@@ -382,14 +412,10 @@ class BehaviorAgent(object):
 
         clean_history : boolean
             Flag to clean the waypoint history.
-        """
-        if clean:
-            self.get_local_planner().get_waypoints_queue().clear()
-            self.get_local_planner().get_trajectory().clear()
-            self.get_local_planner().get_waypoint_buffer().clear()
-        if clean_history:
-            self.get_local_planner().get_history_buffer().clear()
 
+        route_waypoints : iterable of carla.Location
+            Intermediate locations in driving order.
+        """
         self.start_waypoint = self._map.get_waypoint(start_location)
 
         # Route initialization must use the physical spawn position.
@@ -411,11 +437,24 @@ class BehaviorAgent(object):
                 self.start_waypoint.transform.location, cur_loc, cur_yaw)
             _steps += 1
 
-        raw_end_waypoint = self._map.get_waypoint(end_location)
-        end_waypoint, route_trace = self._select_destination_route(
-            raw_end_waypoint, end_location)
+        if route_waypoints:
+            end_waypoint, route_trace, checkpoints = self._trace_route_through(
+                route_waypoints, end_location)
+        else:
+            raw_end_waypoint = self._map.get_waypoint(end_location)
+            end_waypoint, route_trace = self._select_destination_route(
+                self.start_waypoint, raw_end_waypoint, end_location)
+            checkpoints = deque()
         if end_reset:
             self.end_waypoint = end_waypoint
+            self._route_waypoints = checkpoints
+
+        if clean:
+            self.get_local_planner().get_waypoints_queue().clear()
+            self.get_local_planner().get_trajectory().clear()
+            self.get_local_planner().get_waypoint_buffer().clear()
+        if clean_history:
+            self.get_local_planner().get_history_buffer().clear()
 
         log.info(
             "[set_destination] start_wp=(%.2f,%.2f) road=%s lane=%s",
@@ -425,11 +464,9 @@ class BehaviorAgent(object):
             self.start_waypoint.lane_id,
         )
         log.info(
-            "[set_destination] end_wp=(%.2f,%.2f) raw_road=%s raw_lane=%s selected_road=%s selected_lane=%s",
+            "[set_destination] end_wp=(%.2f,%.2f) road=%s lane=%s",
             end_waypoint.transform.location.x,
             end_waypoint.transform.location.y,
-            raw_end_waypoint.road_id,
-            raw_end_waypoint.lane_id,
             end_waypoint.road_id,
             end_waypoint.lane_id,
         )
@@ -867,6 +904,14 @@ class BehaviorAgent(object):
                     return True
         return False
 
+    def _advance_route_waypoints(self, ego_waypoint, ego_location):
+        while self._route_waypoints:
+            target = self._route_waypoints[0]
+            if (self._waypoint_key(ego_waypoint) != self._waypoint_key(target) or
+                    ego_location.distance(target.transform.location) > 3.0):
+                break
+            self._route_waypoints.popleft()
+
     def is_close_to_destination(self):
         """
         Check if the current ego vehicle's position is close to destination
@@ -877,6 +922,8 @@ class BehaviorAgent(object):
             It is True if the current ego vehicle's position is close to destination
 
         """
+        if self._route_waypoints:
+            return False
         flag = abs(self._ego_pos.location.x - self.end_waypoint.transform.location.x) <= 10 and \
                abs(self._ego_pos.location.y - self.end_waypoint.transform.location.y) <= 10
         return flag
@@ -1014,6 +1061,7 @@ class BehaviorAgent(object):
         is_intersection = self.is_intersection(self.objects, waipoint_buffer)
 
         # 0. Simulation ends condition
+        self._advance_route_waypoints(ego_vehicle_wp, ego_vehicle_loc)
         if self.is_close_to_destination():
             print('Simulation is Over')
             raise StopIteration('destination_reached')
@@ -1061,7 +1109,10 @@ class BehaviorAgent(object):
                     ego_vehicle_loc,
                     self.end_waypoint.transform.location,
                     clean=True,
-                    clean_history=True)
+                    clean_history=True,
+                    route_waypoints=[
+                        point.transform.location for point in self._route_waypoints
+                    ])
 
         if is_intersection:
             self.overtake_allowed = False

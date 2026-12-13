@@ -305,6 +305,8 @@ def _cav(car: Car, index: int, cav_id: int) -> dict[str, Any]:
         yaw = round(math.degrees(car.rotation), 1)
         entry["spawn_position"] = [*position_xyz(car), 0, yaw, 0]
     entry["destination"] = position_xyz(car.points[-1] if car.points else car)
+    if len(car.points) > 1:
+        entry["route_waypoints"] = [position_xyz(point) for point in car.points[:-1]]
     entry["id"] = cav_id
     model = (car.opencda_carla_model or "").strip()
     if model:
