@@ -191,7 +191,9 @@ class VehicleManager(object):
             start_location,
             end_location,
             clean=False,
-            end_reset=True):
+            end_reset=True,
+            *,
+            route_waypoints=()):
         """
         Set global route.
 
@@ -209,12 +211,16 @@ class VehicleManager(object):
         end_reset : bool
             Indicator of whether reset the end location.
 
+        route_waypoints : iterable of carla.Location
+            Intermediate locations in driving order.
+
         Returns
         -------
         """
 
         self.agent.set_destination(
-            start_location, end_location, clean, end_reset)
+            start_location, end_location, clean, end_reset,
+            route_waypoints=route_waypoints)
 
     def update_info(self):
         """

@@ -332,6 +332,8 @@ scenario:
   - name: Lead car
     spawn_position: [12.35, -7.89, 0.25, 0, 28.6, 0]
     destination: [40.12, -8.38, 0.1]
+    route_waypoints:
+    - [20.0, -7.5, 0.0]
     id: 5
     model: vehicle.audi.a2
     color: [1, 2, 3]
