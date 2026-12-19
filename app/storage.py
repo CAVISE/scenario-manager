@@ -5,7 +5,7 @@ from app.config import Settings
 
 def build_store(settings: Settings) -> LocalStore | S3Store:
     if settings.storage_backend == "local":
-        return LocalStore(settings.storage_dir, mkdir=True)
+        return LocalStore(settings.storage_dir, mkdir=True, automatic_cleanup=True)
     return S3Store(
         settings.s3_bucket,
         endpoint=settings.s3_endpoint_url,

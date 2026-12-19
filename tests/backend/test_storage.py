@@ -32,6 +32,8 @@ def test_local_store_keeps_files_in_its_folder(tmp_path):
     obstore.put(store, "runs/a.json", b"{}")
 
     assert (tmp_path / "storage/runs/a.json").read_bytes() == b"{}"
+    obstore.delete(store, "runs/a.json")
+    assert not (tmp_path / "storage/runs").exists()
 
 
 @needs_s3
