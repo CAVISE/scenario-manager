@@ -42,7 +42,6 @@ class Settings(BaseSettings):
     storage_backend: Literal["local", "s3"] = "local"
     storage_dir: Path = BASE_DIR / "storage"
     s3_endpoint_url: str | None = None
-    s3_public_url: str | None = None
     s3_region: str = "garage"
     s3_bucket: str = "scenario-manager"
     s3_access_key_id: str | None = None

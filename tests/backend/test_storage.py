@@ -1,7 +1,5 @@
 import io
 import os
-import urllib.request
-from datetime import timedelta
 
 import obstore
 import pytest
@@ -19,7 +17,6 @@ def s3_settings(**overrides) -> Settings:
     values = {
         "storage_backend": "s3",
         "s3_endpoint_url": os.environ.get("S3_TEST_ENDPOINT_URL"),
-        "s3_public_url": None,
         "s3_access_key_id": os.environ.get("S3_TEST_ACCESS_KEY_ID"),
         "s3_secret_access_key": os.environ.get("S3_TEST_SECRET_ACCESS_KEY"),
         "s3_bucket": "scenario-manager",
@@ -46,38 +43,6 @@ def test_file_uploaded_in_parts_reads_back():
 
     assert obstore.get(store, "tests/map.xodr").bytes() == data
     obstore.delete(store, "tests/map.xodr")
-
-
-@needs_s3
-def test_download_link_opens_without_credentials():
-    settings = s3_settings()
-    obstore.put(build_store(settings), "tests/link.json", b'{"ok": true}')
-
-    url = obstore.sign(
-        build_store(settings, public=True),
-        "GET",
-        "tests/link.json",
-        timedelta(hours=1),
-    )
-
-    with urllib.request.urlopen(url) as link:
-        assert link.read() == b'{"ok": true}'
-    obstore.delete(build_store(settings), "tests/link.json")
-
-
-def test_download_links_point_to_the_public_address():
-    settings = s3_settings(
-        s3_endpoint_url="http://garage:3900",
-        s3_public_url="https://s3.example.org",
-        s3_access_key_id="test-key",
-        s3_secret_access_key="test-secret",
-    )
-
-    url = obstore.sign(
-        build_store(settings, public=True), "GET", "a.json", timedelta(hours=1)
-    )
-
-    assert url.startswith("https://s3.example.org/scenario-manager/a.json?")
 
 
 def test_s3_storage_needs_an_address_and_a_key():

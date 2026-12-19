@@ -127,7 +127,7 @@ services:
       GARAGE_DEFAULT_SECRET_KEY: ${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY must be set in .env}
       GARAGE_DEFAULT_BUCKET: ${S3_BUCKET:-scenario-manager}
     ports:
-      - "3900:3900"
+      - "127.0.0.1:3900:3900"
     volumes:
       - ./garage.toml:/etc/garage.toml:ro
       - garage_data:/var/lib/garage

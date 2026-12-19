@@ -209,7 +209,6 @@ start PostgreSQL when the required database values are missing.
 | `RUN_MIGRATIONS` | Run `alembic upgrade head` on backend startup when set to `1`. | `1` |
 | `STORAGE_BACKEND` | Where maps, models and run results are kept: `local` (default, folder `storage/`) or `s3`. | `s3` |
 | `S3_ENDPOINT_URL` | S3 address the backend uses. | `http://garage:3900` |
-| `S3_PUBLIC_URL` | S3 address in download links; defaults to `S3_ENDPOINT_URL`. | `http://localhost:3900` |
 | `S3_BUCKET` | Bucket name. | `scenario-manager` |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | The backend's S3 key. | `scenario-manager` |
 | `GARAGE_RPC_SECRET` | Secret of the Garage node in Compose. | |
