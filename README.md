@@ -212,7 +212,7 @@ start PostgreSQL when the required database values are missing.
 | `S3_BUCKET` | Bucket name. | `scenario-manager` |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | The backend's S3 key. | `scenario-manager` |
 | `GARAGE_RPC_SECRET` | Secret of the Garage node in Compose. | |
-| `EVAL_RETENTION_DAYS` | Days to keep run results, on disk and in storage. | `30` |
+| `EVAL_RETENTION_DAYS` | Days to keep run results; older ones are deleted on backend startup. | `30` |
 
 Compose defines `RUN_MIGRATIONS=1`, `STORAGE_BACKEND=s3` and
 `S3_ENDPOINT_URL`. Other values belong in `.env`; do not put secrets in
@@ -291,8 +291,7 @@ The current request and response schemas are documented at `/docs`.
 - `docker compose logs -f backend` contains service startup, API, runner, and
   simulation process output.
 - A run writes its files under `evaluation_outputs/<run_id>/`. When it ends,
-  the worker moves the result files to storage and lists them in the
-  `run_files` table; only `run_status.json` stays on disk.
+  the worker moves the result files to storage.
 - On Linux hosts, keep `evaluation_outputs/` owned by UID/GID `10001` and
   readable by all users (`chmod -R a+rX`) so the backend can write artifacts
   and the rootless frontend can serve them.
@@ -304,7 +303,7 @@ The current request and response schemas are documented at `/docs`.
 
 ### Interactive results (MVP)
 
-A ready-to-view example is included as **DEMO · Town01 — GNSS drift**. Open
+An example is included as **DEMO · Town01 — GNSS drift**. Open
 Results, press Refresh and select it in the run history. It contains 33 interactive
 charts for three vehicles: routes, speed, acceleration, GNSS/filter errors, safety
 events and RSU coverage. The curves are synthetic and clearly labelled as demo
@@ -318,8 +317,9 @@ after deleting it or after automatic result retention cleanup, run:
 docker run --rm -v "$PWD:/app" -w /app python:3.11-slim python scripts/create_demo_results.py
 ```
 
-Results of older runs, the demo included, and of runs whose upload failed stay
-on disk until they are moved to storage:
+Runs whose files are still on disk (older runs, the demo, runs whose upload
+failed) show no files until they are moved to storage. The worker moves them
+when it starts; to move them now:
 
 ```sh
 docker compose exec backend python -m app.upload_results
@@ -327,8 +327,7 @@ docker compose exec backend python -m app.upload_results
 
 New runs save `charts.json` instead of rendering PNG charts on the server.
 The backend reads result files from storage and serves them itself, so Garage
-does not need to be reachable from the browser. Results older than
-`EVAL_RETENTION_DAYS` are deleted on backend startup.
+does not need to be reachable from the browser.
 
 `GET /api/results/<run_id>` returns `files`, `run_id`, `data` and `data_error`.
 `data` is the versioned chart document:

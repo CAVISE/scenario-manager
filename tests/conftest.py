@@ -134,13 +134,12 @@ def db_session():
 
 
 @pytest.fixture(autouse=True)
-def run_files(monkeypatch, tmp_path_factory):
-    from obstore.store import LocalStore
+def run_file_repository(monkeypatch):
     from sqlalchemy.orm import sessionmaker
 
     from app.models import Base
     from app.routers import simulation
-    from app.services.simulation.result_files import RunFiles
+    from app.services.simulation.repository import RunFileRepository
 
     engine = create_engine(
         "sqlite+pysqlite:///:memory:",
@@ -148,13 +147,24 @@ def run_files(monkeypatch, tmp_path_factory):
         poolclass=StaticPool,
     )
     Base.metadata.create_all(engine)
+    repository = RunFileRepository(sessionmaker(engine, expire_on_commit=False))
+    monkeypatch.setattr(simulation, "_run_file_repository", repository)
+    yield repository
+    engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def run_files(monkeypatch, tmp_path_factory, run_file_repository):
+    from obstore.store import LocalStore
+
+    from app.routers import simulation
+    from app.services.simulation.run_files import RunFiles
+
     files = RunFiles(
-        LocalStore(tmp_path_factory.mktemp("storage")),
-        sessionmaker(engine, expire_on_commit=False),
+        LocalStore(tmp_path_factory.mktemp("storage")), run_file_repository
     )
     monkeypatch.setattr(simulation, "_run_files", lambda: files)
-    yield files
-    engine.dispose()
+    return files
 
 
 @pytest.fixture

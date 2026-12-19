@@ -1,9 +1,3 @@
-"""HTTP routes for completed simulation artifacts.
-
-Keeping these routes separate from the run-control router makes the result
-storage boundary explicit and avoids coupling artifact access to scheduling.
-"""
-
 import shutil
 from collections.abc import Callable
 from pathlib import Path
@@ -17,12 +11,13 @@ from app.log_config import get_logger
 from app.rate_limit import limiter
 from app.run_results import read_run_metadata
 from app.schemas import ResultsResponse
-from app.services.simulation.result_files import RunFiles
+from app.services.simulation.repository import RunFileRepository
 from app.services.simulation.results import (
     COMPLETED_OUTCOMES,
+    file_entries,
     read_chart_data,
-    result_files,
 )
+from app.services.simulation.run_files import RunFiles
 
 
 def add_result_routes(
@@ -30,10 +25,10 @@ def add_result_routes(
     *,
     result_directory: Callable[[str], Path],
     run_files: Callable[[], RunFiles],
+    file_repository: Callable[[], RunFileRepository],
     get_run: Callable[[str], Any | None],
     is_legacy_run_active: Callable[[str], bool],
 ) -> None:
-    """Attach artifact routes using state access supplied by the run router."""
     log = get_logger(__name__)
 
     @router.get("/results/{run_id}", response_model=ResultsResponse)
@@ -52,32 +47,24 @@ def add_result_routes(
                 status_code=404, detail="No completed results for this run"
             )
 
-        files = run_files().list(run_id)
-        data, data_error = read_chart_data(
-            run_files().read,
-            files,
-            run_id,
-            on_error=lambda: log.warning(
-                "Cannot read chart data for run_id=%s", run_id, exc_info=True
-            ),
-        )
+        files = file_repository().list(run_id)
+        data, data_error = read_chart_data(run_files().read, files)
         return ResultsResponse(
-            files=result_files(files), run_id=run_id, data=data, data_error=data_error
+            files=file_entries(files), run_id=run_id, data=data, data_error=data_error
         )
 
     @router.get("/results/{run_id}/files/{filename}")
     @limiter.limit("30/minute")
-    async def get_result_file(request: Request, run_id: str, filename: str):
-        file = run_files().get(run_id, filename)
+    def get_result_file(request: Request, run_id: str, filename: str):
+        file = file_repository().get(run_id, filename)
         if file is None:
             raise HTTPException(status_code=404, detail="Result file not found")
-        try:
-            content = await run_files().open(file)
-        except FileNotFoundError as error:
-            raise HTTPException(
-                status_code=404, detail="Result file not found"
-            ) from error
-        return StreamingResponse(content, media_type=file.content_type)
+        content = run_files().open(file)
+        return StreamingResponse(
+            content,
+            media_type=file.content_type,
+            headers={"Content-Length": str(content.meta["size"])},
+        )
 
     @router.delete(
         "/results/{run_id}",

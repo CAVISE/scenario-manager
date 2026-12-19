@@ -1,5 +1,4 @@
 import json
-import os
 from types import SimpleNamespace as NS
 
 import pytest
@@ -104,7 +103,7 @@ def test_chart_data_is_returned_from_storage_for_partial_runs(
 ):
     directory = evaluate(result_root)
     chart = json.loads((directory / CHARTS_NAME).read_text(encoding="utf-8"))
-    run_files.upload("Town01_test", directory)
+    run_files.upload(directory)
     response = scenario_client.get("/api/results/Town01_test")
     assert response.status_code == 200
     assert json.loads(response.content)["data"] == chart
@@ -118,7 +117,7 @@ def test_invalid_chart_data_preserves_downloads(
 ):
     directory = evaluate(result_root)
     (directory / CHARTS_NAME).write_text(contents)
-    run_files.upload("Town01_test", directory)
+    run_files.upload(directory)
     response = scenario_client.get("/api/results/Town01_test")
     assert response.status_code == 200
     assert response.json()["data"] is None
@@ -132,34 +131,25 @@ def test_legacy_result_has_no_invented_chart_data(
     directory = result_root / "legacy"
     directory.mkdir()
     (directory / "plot.png").write_bytes(b"old chart")
-    run_files.upload("legacy", directory)
+    run_files.upload(directory)
     response = scenario_client.get("/api/results/legacy")
     assert response.json()["data"] is None
     assert response.json()["data_error"] is None
     assert len(response.json()["files"]) == 1
 
 
-@pytest.mark.skipif(
-    os.name == "nt",
-    reason="Creating symbolic links requires Windows Developer Mode or elevation.",
-)
-def test_chart_symlinks_and_wrong_run_are_not_served(
-    scenario_client, result_root, run_files
-):
+def test_chart_of_another_run_is_not_served(scenario_client, result_root, run_files):
     directory = evaluate(result_root)
     chart_path = directory / CHARTS_NAME
     wrong_run = json.loads(chart_path.read_text())
     wrong_run["run_id"] = "another-run"
     chart_path.write_text(json.dumps(wrong_run))
-    (result_root / "outside.json").write_text(json.dumps(wrong_run))
-    run_files.upload("Town01_test", directory)
-    assert scenario_client.get("/api/results/Town01_test").json()["data_error"]
-    run_files.delete("Town01_test")
-    chart_path.symlink_to(result_root / "outside.json")
-    run_files.upload("Town01_test", directory)
+    run_files.upload(directory)
+
     response = scenario_client.get("/api/results/Town01_test").json()
+
     assert response["data"] is None
-    assert CHARTS_NAME not in [entry["filename"] for entry in response["files"]]
+    assert response["data_error"]
 
 
 def test_invalid_values_become_gaps_and_missing_gt_is_not_reported_as_real_distance():

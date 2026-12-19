@@ -10,9 +10,12 @@ from app.log_config import get_logger
 from app.run_results import read_run_metadata, write_run_metadata
 from app.services.simulation.execution import SimulationWorkerExecutor
 from app.services.simulation.lifecycle import RunLifecycleService
-from app.services.simulation.repository import SimulationRunRepository
-from app.services.simulation.result_files import RunFiles
+from app.services.simulation.repository import (
+    RunFileRepository,
+    SimulationRunRepository,
+)
 from app.services.simulation.results import result_directory
+from app.services.simulation.run_files import RunFiles
 from app.services.simulation.worker_lease import SimulationWorkerLease
 from app.services.simulation.worker import launch_worker, stop_worker
 from app.storage import build_store
@@ -53,6 +56,7 @@ class DatabaseSimulationWorker:
         interrupted = self._lifecycle.recover_interrupted_runs()
         if interrupted:
             log.warning("Marked %d interrupted simulation runs as failed", interrupted)
+        self._run_files.upload_all(self._settings_factory().eval_dir)
 
         while not self._shutdown.is_set():
             if self.run_once():
@@ -132,12 +136,11 @@ class DatabaseSimulationWorker:
     def _upload_results(self, run_id: str) -> None:
         try:
             self._run_files.upload(
-                run_id, result_directory(self._settings_factory().eval_dir, run_id)
+                result_directory(self._settings_factory().eval_dir, run_id)
             )
         except Exception:
             log.exception(
-                "Results of run_id=%s stay on disk; move them with app.upload_results",
-                run_id,
+                "Results of run_id=%s stay on disk until the worker restarts", run_id
             )
 
 
@@ -151,7 +154,7 @@ def main() -> None:
     try:
         worker = DatabaseSimulationWorker(
             RunLifecycleService(SimulationRunRepository(SessionLocal)),
-            RunFiles(build_store(get_settings()), SessionLocal),
+            RunFiles(build_store(get_settings()), RunFileRepository(SessionLocal)),
         )
         signal.signal(signal.SIGTERM, lambda _signum, _frame: worker.shutdown())
         signal.signal(signal.SIGINT, lambda _signum, _frame: worker.shutdown())

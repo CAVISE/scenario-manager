@@ -42,8 +42,6 @@ class Scenario(Base):
 
 
 class SimulationRun(Base):
-    """Durable queue record; finished result files are listed in run_files."""
-
     __tablename__ = "simulation_runs"
 
     run_id: Mapped[str] = mapped_column(String(160), primary_key=True)
