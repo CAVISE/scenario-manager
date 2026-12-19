@@ -113,7 +113,9 @@ def test_retention_reports_an_inaccessible_directory_and_keeps_cleaning(
         "app.services.simulation.results.shutil.rmtree", remove_directory
     )
 
-    report = cleanup_expired_result_directories(tmp_path, retention_days=7)
+    report = cleanup_expired_result_directories(
+        tmp_path, retention_days=7, delete_files=lambda _run_id: None
+    )
 
     assert set(report.deleted_run_ids) == {"deleted"}
     assert set(report.inaccessible_run_ids) == {"blocked"}

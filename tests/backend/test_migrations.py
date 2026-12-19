@@ -28,6 +28,7 @@ def test_alembic_upgrade_creates_scenarios_table(tmp_path):
         "updated_at",
     }
     assert "users" in inspector.get_table_names()
+    assert "run_files" in inspector.get_table_names()
     engine.dispose()
 
 
