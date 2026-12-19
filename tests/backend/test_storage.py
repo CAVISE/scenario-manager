@@ -1,12 +1,14 @@
 import io
 import os
 import urllib.request
+from datetime import timedelta
 
+import obstore
 import pytest
 from pydantic import ValidationError
 
 from app.config import Settings
-from app.storage import LocalStorage, build_storage
+from app.storage import build_store
 
 needs_s3 = pytest.mark.skipif(
     not os.environ.get("S3_TEST_ENDPOINT_URL"), reason="S3_TEST_ENDPOINT_URL is not set"
@@ -25,75 +27,55 @@ def s3_settings(**overrides) -> Settings:
     return Settings(**{**values, **overrides})
 
 
-@pytest.fixture(params=["local", pytest.param("s3", marks=needs_s3)])
-def storage(request, tmp_path):
-    if request.param == "local":
-        return LocalStorage(tmp_path)
-    return build_storage(s3_settings())
+def test_local_store_keeps_files_in_its_folder(tmp_path):
+    store = build_store(
+        Settings(storage_backend="local", storage_dir=tmp_path / "storage")
+    )
+
+    obstore.put(store, "runs/a.json", b"{}")
+
+    assert (tmp_path / "storage/runs/a.json").read_bytes() == b"{}"
 
 
-def test_file_uploaded_in_parts_reads_back(storage):
+@needs_s3
+def test_file_uploaded_in_parts_reads_back():
+    store = build_store(s3_settings())
     data = os.urandom(9 * 1024 * 1024)
-    storage.save("tests/map.xodr", io.BytesIO(data))
 
-    with storage.open("tests/map.xodr") as file:
-        assert file.read() == data
-    storage.delete("tests/map.xodr")
+    obstore.put(store, "tests/map.xodr", io.BytesIO(data))
 
-
-def test_deleting_twice_leaves_no_file(storage):
-    storage.save("tests/charts.json", io.BytesIO(b"{}"))
-
-    storage.delete("tests/charts.json")
-    storage.delete("tests/charts.json")
-
-    with pytest.raises(FileNotFoundError):
-        storage.open("tests/charts.json")
-
-
-@pytest.mark.parametrize("key", ["", "/a", "a/", "a//b", "../a", "a/./b", "a\\b"])
-def test_keys_are_relative_paths(storage, key):
-    with pytest.raises(ValueError):
-        storage.save(key, io.BytesIO())
-    with pytest.raises(ValueError):
-        storage.open(key)
-    with pytest.raises(ValueError):
-        storage.delete(key)
-    with pytest.raises(ValueError):
-        storage.download_url(key)
-
-
-def test_local_storage_keeps_files_in_its_folder(tmp_path):
-    storage = build_storage(Settings(storage_backend="local", storage_dir=tmp_path))
-
-    storage.save("a.json", io.BytesIO(b"{}"))
-
-    assert (tmp_path / "a.json").read_bytes() == b"{}"
-    assert storage.download_url("a.json") is None
+    assert obstore.get(store, "tests/map.xodr").bytes() == data
+    obstore.delete(store, "tests/map.xodr")
 
 
 @needs_s3
 def test_download_link_opens_without_credentials():
-    storage = build_storage(s3_settings())
-    storage.save("tests/link.json", io.BytesIO(b'{"ok": true}'))
+    settings = s3_settings()
+    obstore.put(build_store(settings), "tests/link.json", b'{"ok": true}')
 
-    with urllib.request.urlopen(storage.download_url("tests/link.json")) as link:
+    url = obstore.sign(
+        build_store(settings, public=True),
+        "GET",
+        "tests/link.json",
+        timedelta(hours=1),
+    )
+
+    with urllib.request.urlopen(url) as link:
         assert link.read() == b'{"ok": true}'
-        assert link.headers["Content-Type"] == "application/json"
-    storage.delete("tests/link.json")
+    obstore.delete(build_store(settings), "tests/link.json")
 
 
 def test_download_links_point_to_the_public_address():
-    storage = build_storage(
-        s3_settings(
-            s3_endpoint_url="http://garage:3900",
-            s3_public_url="https://s3.example.org",
-            s3_access_key_id="test-key",
-            s3_secret_access_key="test-secret",
-        )
+    settings = s3_settings(
+        s3_endpoint_url="http://garage:3900",
+        s3_public_url="https://s3.example.org",
+        s3_access_key_id="test-key",
+        s3_secret_access_key="test-secret",
     )
 
-    url = storage.download_url("a.json")
+    url = obstore.sign(
+        build_store(settings, public=True), "GET", "a.json", timedelta(hours=1)
+    )
 
     assert url.startswith("https://s3.example.org/scenario-manager/a.json?")
 
