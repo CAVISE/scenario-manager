@@ -120,7 +120,6 @@ services:
 
   garage:
     image: dxflrs/garage:v2.6.0
-    # Creates the bucket and the backend's key from .env on the first start.
     command: ["/garage", "server", "--single-node", "--default-bucket"]
     environment:
       GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?GARAGE_RPC_SECRET must be set in .env}
@@ -136,7 +135,7 @@ services:
       - cavise
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "/garage", "bucket", "info", "${S3_BUCKET:-scenario-manager}"]
+      test: ["CMD", "/garage", "health"]
       interval: 10s
       timeout: 5s
       retries: 5

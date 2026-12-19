@@ -55,7 +55,7 @@ CARLA, and the bundled OpenCDA runtime.
 ## Quick Start
 
 1. Create the environment file, set a real database password and generate
-   the S3 keys as its comments show:
+   the secrets as its comment shows:
 
    ```bash
    cp .env.example .env
@@ -207,25 +207,21 @@ start PostgreSQL when the required database values are missing.
 | `CARLA_TRAFFIC_MANAGER_PORT` | Traffic Manager RPC port inside the backend container. | `8001` |
 | `CARLA_TIMEOUT_SECONDS` | CARLA connection timeout. | `60` |
 | `RUN_MIGRATIONS` | Run `alembic upgrade head` on backend startup when set to `1`. | `1` |
-| `STORAGE_BACKEND` | Where maps, models and run results are kept: `local` (folder `storage/`) or `s3`. | `s3` |
+| `STORAGE_BACKEND` | Where maps, models and run results are kept: `local` (default, folder `storage/`) or `s3`. | `s3` |
 | `S3_ENDPOINT_URL` | S3 address the backend uses. | `http://garage:3900` |
 | `S3_PUBLIC_URL` | S3 address in download links; defaults to `S3_ENDPOINT_URL`. | `http://localhost:3900` |
 | `S3_BUCKET` | Bucket name. | `scenario-manager` |
-| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | The backend's S3 key. | |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | The backend's S3 key. | `scenario-manager` |
 | `GARAGE_RPC_SECRET` | Secret of the Garage node in Compose. | |
 
 Compose defines `RUN_MIGRATIONS=1`, `STORAGE_BACKEND=s3` and
 `S3_ENDPOINT_URL`. Other values belong in `.env`; do not put secrets in
 `docker-compose.yml`.
 
-Compose runs [Garage](https://garagehq.deuxfleurs.fr/) as the S3 server, one
-node without replicas (`garage.toml`). On its first start it creates the
-bucket and the backend's key from `S3_ACCESS_KEY_ID` and
-`S3_SECRET_ACCESS_KEY`; the key can use only this bucket. Later changes to
-these two values are ignored, so change the key with
-`docker compose exec garage /garage key` instead. Port 3900 serves download
-links, so `S3_PUBLIC_URL` must point to it. Without Compose,
-`STORAGE_BACKEND` defaults to `local` and no S3 server is needed.
+Compose runs [Garage](https://garagehq.deuxfleurs.fr/) as the S3 server
+(`garage.toml`). On its first start it creates the bucket and the backend's
+key from `.env`. Garage does not start if `S3_SECRET_ACCESS_KEY` changes
+later; to change the key, set a new `S3_ACCESS_KEY_ID` as well.
 
 In production, set `AUTH_JWT_SECRET` (at least 32 characters),
 `AUTH_BOOTSTRAP_ADMIN_LOGIN`, and `AUTH_BOOTSTRAP_ADMIN_PASSWORD` (at least

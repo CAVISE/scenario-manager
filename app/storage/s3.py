@@ -1,21 +1,14 @@
 import mimetypes
 from typing import Any, BinaryIO
 
-from app.storage.base import ArtifactStorage, check_key
+from app.storage.base import Storage, check_key
 
 
-class S3Storage(ArtifactStorage):
-    """Files in an S3 bucket.
-
-    `links` signs download links. It differs from `client` when the backend
-    reaches S3 at an address browsers cannot open, such as `http://garage:3900`.
-    """
-
-    def __init__(self, client: Any, links: Any, bucket: str, link_expire_seconds: int):
+class S3Storage(Storage):
+    def __init__(self, client: Any, public_client: Any, bucket: str):
         self._client = client
-        self._links = links
+        self._public_client = public_client
         self._bucket = bucket
-        self._link_expire_seconds = link_expire_seconds
 
     def save(self, key: str, data: BinaryIO) -> None:
         content_type = mimetypes.guess_type(key)[0] or "application/octet-stream"
@@ -34,8 +27,8 @@ class S3Storage(ArtifactStorage):
         self._client.delete_object(Bucket=self._bucket, Key=check_key(key))
 
     def download_url(self, key: str) -> str:
-        return self._links.generate_presigned_url(
+        return self._public_client.generate_presigned_url(
             "get_object",
             Params={"Bucket": self._bucket, "Key": check_key(key)},
-            ExpiresIn=self._link_expire_seconds,
+            ExpiresIn=3600,
         )

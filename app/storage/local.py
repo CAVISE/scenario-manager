@@ -2,12 +2,10 @@ import shutil
 from pathlib import Path
 from typing import BinaryIO
 
-from app.storage.base import ArtifactStorage, check_key
+from app.storage.base import Storage, check_key
 
 
-class LocalStorage(ArtifactStorage):
-    """Files in a folder on the backend's disk."""
-
+class LocalStorage(Storage):
     def __init__(self, root: Path):
         self._root = root
 

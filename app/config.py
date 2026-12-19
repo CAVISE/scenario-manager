@@ -39,17 +39,14 @@ class Settings(BaseSettings):
     eval_dir: Path = BASE_DIR / "evaluation_outputs"
     log_dir: Path = BASE_DIR / "logs"
 
-    # Maps, models and run results. "local" keeps them in storage_dir.
     storage_backend: Literal["local", "s3"] = "local"
     storage_dir: Path = BASE_DIR / "storage"
     s3_endpoint_url: str | None = None
-    # The address browsers use for download links; defaults to s3_endpoint_url.
     s3_public_url: str | None = None
     s3_region: str = "garage"
     s3_bucket: str = "scenario-manager"
     s3_access_key_id: str | None = None
     s3_secret_access_key: SecretStr | None = None
-    s3_link_expire_seconds: int = Field(default=3600, ge=1, le=7 * 24 * 3600)
 
     max_ticks_default: int = 3000
     eval_retention_days: int = 30
@@ -107,11 +104,13 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_storage(self) -> "Settings":
-        if self.storage_backend == "s3":
-            required = ("s3_endpoint_url", "s3_access_key_id", "s3_secret_access_key")
-            missing = [name.upper() for name in required if not getattr(self, name)]
-            if missing:
-                raise ValueError(f"STORAGE_BACKEND=s3 needs {', '.join(missing)}")
+        if self.storage_backend == "s3" and not (
+            self.s3_endpoint_url and self.s3_access_key_id and self.s3_secret_access_key
+        ):
+            raise ValueError(
+                "STORAGE_BACKEND=s3 needs S3_ENDPOINT_URL, S3_ACCESS_KEY_ID"
+                " and S3_SECRET_ACCESS_KEY"
+            )
         return self
 
     @property

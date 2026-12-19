@@ -1,5 +1,3 @@
-# Garage, the S3 server for maps, models and run results. One node, no
-# replicas. Secrets and keys come from the environment (see .env.example).
 metadata_dir = "/var/lib/garage/meta"
 data_dir = "/var/lib/garage/data"
 db_engine = "sqlite"
