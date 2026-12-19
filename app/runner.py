@@ -23,6 +23,8 @@ from app.integrations.opencda.telemetry import (
     log_rsu_forensic,
 )
 from app.log_config import add_run_file_handler, get_logger, remove_run_file_handler
+from app.maps.files import MapFiles
+from app.storage import get_store
 from app.integrations.opencda.config import (
     compile_open_cda_config,
     weather_report,
@@ -36,23 +38,9 @@ if TYPE_CHECKING:
     from opencda.scenario_testing.utils import sim_api
 
 _BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-XODR_PATH = os.path.join(_BASE_DIR, "..", "assets", "xodrs")
 _stop_event = threading.Event()
 
 log = get_logger(__name__)
-
-STANDARD_MAPS = {
-    "Town01",
-    "Town02",
-    "Town03",
-    "Town04",
-    "Town05",
-    "Town06",
-    "Town07",
-    "Town10HD",
-    "Town11",
-    "Town12",
-}
 
 
 def request_stop():
@@ -128,14 +116,11 @@ def run_scenario(scenario_raw: dict, params: dict):
             scenario_raw.get("attacks", []),
         )
 
-        xodr_path = params.get("xodr_path") or os.path.join(
-            XODR_PATH, f"{map_name}.xodr"
+        opendrive = (
+            MapFiles(get_store()).read(params["map_sha256"])
+            if params.get("map_sha256")
+            else None
         )
-        if not os.path.exists(xodr_path) or (
-            not params.get("xodr_path") and map_name in STANDARD_MAPS
-        ):
-            xodr_path = None
-        log.debug("xodr_path=%s", xodr_path)
 
         _stop_event.clear()
 
@@ -150,9 +135,8 @@ def run_scenario(scenario_raw: dict, params: dict):
 
         def _load_map():
             log.info("Loading map once via client: %s ...", map_name)
-            if xodr_path:
-                with open(xodr_path) as f:
-                    client.generate_opendrive_world(f.read())
+            if opendrive:
+                client.generate_opendrive_world(opendrive)
             else:
                 client.load_world(map_name)
             loaded_map = client.get_world().get_map()
@@ -217,7 +201,7 @@ def run_scenario(scenario_raw: dict, params: dict):
         single_cav_list = _run_with_timeout(
             lambda: scenario_manager.create_vehicle_manager(
                 application=["single"],
-                map_helper=map_api.spawn_helper_2lanefree if xodr_path else None,
+                map_helper=map_api.spawn_helper_2lanefree if opendrive else None,
             ),
             settings.carla_setup_timeout_seconds,
             "CAV spawning",

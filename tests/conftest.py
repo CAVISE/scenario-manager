@@ -154,15 +154,24 @@ def run_file_repository(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def run_files(monkeypatch, tmp_path_factory, run_file_repository):
+def store(monkeypatch, tmp_path_factory):
     from obstore.store import LocalStore
 
+    from app import storage
+
+    store = LocalStore(tmp_path_factory.mktemp("storage"))
+    storage.get_store.cache_clear()
+    monkeypatch.setattr(storage, "build_store", lambda settings: store)
+    yield store
+    storage.get_store.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def run_files(monkeypatch, store, run_file_repository):
     from app.routers import simulation
     from app.services.simulation.run_files import RunFiles
 
-    files = RunFiles(
-        LocalStore(tmp_path_factory.mktemp("storage")), run_file_repository
-    )
+    files = RunFiles(store, run_file_repository)
     monkeypatch.setattr(simulation, "_run_files", lambda: files)
     return files
 
@@ -417,10 +426,11 @@ def scenario_document():
 
 
 @pytest.fixture
-def saved_scenario(db_session):
+def saved_scenario(db_session, store):
     """Factory: store a scenario row (format-1 groups by default) and return it."""
     import json
 
+    from app.maps.files import MapFiles
     from app.models import Scenario
 
     def save(*groups, scenario_id="sc-1", map_name="Town05", opendrive=None, **blob):
@@ -429,7 +439,7 @@ def saved_scenario(db_session):
             name_of_scenario="Saved",
             map=map_name,
             scenario_text=json.dumps({"scenario_text": list(groups), **blob}),
-            file_=opendrive,
+            map_sha256=MapFiles(store).save(opendrive) if opendrive else None,
         )
         db_session.add(row)
         db_session.commit()
@@ -440,12 +450,12 @@ def saved_scenario(db_session):
 
 @pytest.fixture
 def run_output(monkeypatch, tmp_path):
-    """Send run metadata and uploaded maps to a temporary directory."""
+    """Send run metadata to a temporary directory."""
     from types import SimpleNamespace
 
     from app.routers import simulation
 
-    settings = SimpleNamespace(eval_dir=tmp_path, xodr_dir=tmp_path / "xodrs")
+    settings = SimpleNamespace(eval_dir=tmp_path)
     monkeypatch.setattr(simulation, "get_settings", lambda: settings)
     monkeypatch.setattr("app.run_results.get_settings", lambda: settings)
     return tmp_path

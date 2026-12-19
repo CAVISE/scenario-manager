@@ -1,6 +1,7 @@
 import json
 from datetime import datetime, timezone
 
+import obstore
 import pytest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -75,7 +76,7 @@ def reset_simulation_state(monkeypatch, tmp_path):
     from app.routers.simulation import _notifier, simulation_state
     from app.routers import simulation
 
-    settings = SimpleNamespace(eval_dir=tmp_path, xodr_dir=tmp_path / "xodrs")
+    settings = SimpleNamespace(eval_dir=tmp_path)
     monkeypatch.setattr(simulation, "get_settings", lambda: settings)
     monkeypatch.setattr("app.run_results.get_settings", lambda: settings)
     repository = _MemoryRunRepository()
@@ -173,20 +174,32 @@ def test_can_cancel_a_queued_run(client, start_run):
     assert status.json()["queue_position"] is None
 
 
-def test_the_carla_opendrive_goes_to_a_file_not_the_run_record(client, saved_scenario):
+def test_the_worker_gets_the_carla_map_from_storage(client, saved_scenario, store):
+    from app.maps.files import MapFiles
     from app.routers import simulation
 
     saved_scenario(ROUTED_GROUP, map_name="osm-area.viewer")
     xodr = "<?xml version='1.0'?><OpenDRIVE></OpenDRIVE>"
+    obstore.put(store, "assets/maps/osm-area.xodr", xodr.encode())
 
-    run = client.post(
-        "/api/v1/scenarios/sc-1/runs", json={"revision": 1, "xodr": xodr}
-    ).json()
+    run = client.post("/api/v1/scenarios/sc-1/runs", json={"revision": 1}).json()
 
     record = simulation._run_repository.get(run["run_id"])
+    params = json.loads(record.params)
     assert "xodr" not in json.loads(record.scenario_raw)
-    with open(json.loads(record.params)["xodr_path"], encoding="utf-8") as stored:
-        assert stored.read() == xodr
+    assert params["map_name"] == "osm-area"
+    assert MapFiles(store).read(params["map_sha256"]) == xodr
+
+
+def test_a_builtin_carla_map_is_loaded_by_name(client, saved_scenario):
+    from app.routers import simulation
+
+    saved_scenario(ROUTED_GROUP, map_name="Town01", opendrive="<OpenDRIVE/>")
+
+    run = client.post("/api/v1/scenarios/sc-1/runs", json={"revision": 1}).json()
+
+    record = simulation._run_repository.get(run["run_id"])
+    assert json.loads(record.params)["map_sha256"] is None
 
 
 @pytest.mark.parametrize("path", ["/api/start_opencda", "/api/v1/runs"])

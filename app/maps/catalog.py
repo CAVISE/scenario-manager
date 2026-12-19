@@ -20,6 +20,20 @@ CARLA_MAPS = (
     "strogino-smoke-certified.viewer",
 )
 DEFAULT_CARLA_MAP = "Town03"
+STANDARD_MAPS = frozenset(
+    {
+        "Town01",
+        "Town02",
+        "Town03",
+        "Town04",
+        "Town05",
+        "Town06",
+        "Town07",
+        "Town10HD",
+        "Town11",
+        "Town12",
+    }
+)
 
 
 def normalize_carla_map(value: str) -> str:
@@ -30,10 +44,6 @@ def normalize_carla_map(value: str) -> str:
     return name if name in CARLA_MAPS else DEFAULT_CARLA_MAP
 
 
-# Editor maps whose CARLA map is a different OpenDRIVE file
-# (CARLA_XODR_OF_EDITOR_MAP in the editor's xodrRepository.ts). The backend
-# does not have those files; a run of such a map needs the CARLA OpenDRIVE
-# sent along.
 _CARLA_MAP_OF_EDITOR_MAP = {
     "osm-area.viewer": "osm-area",
     "osm-area-20261021.viewer": "osm-area-20261021",

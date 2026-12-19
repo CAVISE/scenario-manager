@@ -16,9 +16,9 @@ import {
 } from '@editor/hooks/useApiHooks/useScenarioQueries';
 import { useStartSimulationMutation } from '@editor/hooks/useApiHooks/useSimulationMutation';
 import {
+  buildScenarioDraft,
   handleRunSimulation,
   saveScenario,
-  scenarioDraftCheck,
 } from '../Handlers';
 import type {
   ScenarioControls,
@@ -100,7 +100,7 @@ export function useScenarioControls(): ScenarioControls {
   const validate = async () => {
     setPreflight(null);
     setPreflight(
-      await simulationApi.validate(await scenarioDraftCheck(mapOffsets()))
+      await simulationApi.validate(buildScenarioDraft(mapOffsets()))
     );
   };
 

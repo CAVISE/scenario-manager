@@ -3,12 +3,14 @@ from sqlalchemy.orm import Session
 
 from app.config_generation.catalog import default_generators
 from app.database import get_session
+from app.maps.files import MapFiles
 from app.repositories.scenario_reader import ScenarioReader
 from app.repositories.user_repository import UserRepository
 from app.services.auth_service import AuthService
 from app.services.scenario_config_service import ScenarioConfigService
 from app.services.scenario_run_planner import ScenarioRunPlanner
 from app.services.user_service import UserService
+from app.storage import get_store
 
 
 def get_auth_service(
@@ -28,10 +30,14 @@ def get_user_service(
 def get_scenario_config_service(
     session: Session = Depends(get_session),
 ) -> ScenarioConfigService:
-    return ScenarioConfigService(ScenarioReader(session), default_generators())
+    reader = ScenarioReader(session, MapFiles(get_store()))
+    return ScenarioConfigService(reader, default_generators())
 
 
 def get_scenario_run_planner(
     session: Session = Depends(get_session),
 ) -> ScenarioRunPlanner:
-    return ScenarioRunPlanner(ScenarioReader(session), default_generators()["opencda"])
+    maps = MapFiles(get_store())
+    return ScenarioRunPlanner(
+        ScenarioReader(session, maps), default_generators()["opencda"], maps
+    )

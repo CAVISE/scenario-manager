@@ -2,6 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import * as THREE from 'three';
 import { useCarModel } from '../ui/useCarModel';
+import { API_URL } from '@/VARS';
+
+const MODELS = `${API_URL}api/assets/models/`;
 
 const mockLoad = vi.fn();
 
@@ -24,7 +27,7 @@ describe('useCarModel', () => {
   it('should load model and set rotation.x to PI/2', async () => {
     mockLoad.mockImplementation(
       (url: string, onLoad: (obj: THREE.Object3D) => void) => {
-        expect(url).toBe('/Car.obj');
+        expect(url).toBe(`${MODELS}Car.obj`);
         onLoad(mockObj);
       }
     );

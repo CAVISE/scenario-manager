@@ -171,28 +171,14 @@ class ChangePasswordRequest(ResetPasswordRequest):
     current_password: str = Field(..., min_length=1, max_length=256)
 
 
-class _CarlaOpenDriveRequest(BaseModel):
-    xodr: Optional[str] = Field(
-        default=None,
-        max_length=MAX_OPENDRIVE_LEN,
-        description="CARLA OpenDRIVE for maps whose CARLA file differs from "
-        "the editor's (osm-area, strogino); rejected for other maps",
-    )
-
-    @field_validator("xodr", mode="before")
-    @classmethod
-    def validate_xodr(cls, value: Any) -> str | None:
-        return validate_opendrive(value)
-
-
-class SavedScenarioRunRequest(_CarlaOpenDriveRequest):
+class SavedScenarioRunRequest(BaseModel):
     """A run of a saved scenario; the backend builds the configs."""
 
     revision: int = Field(ge=1, description="The revision the user saw")
     max_ticks: Optional[MaxTicks] = None
 
 
-class ScenarioDraftCheckRequest(_CarlaOpenDriveRequest):
+class ScenarioDraftCheckRequest(BaseModel):
     """The editor's scenario as it would be saved; it is checked, not stored."""
 
     map: Optional[str] = Field(default=None, max_length=128)

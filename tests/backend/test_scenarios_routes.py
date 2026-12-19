@@ -1,10 +1,12 @@
+import hashlib
 import json
 
+import obstore
 import pytest
 
 from sqlalchemy import func, select
 
-from app.models import Scenario
+from app.models import Scenario, SimulationRun
 from app.scenario_format.settings import SimulationSettings
 from app.scenario_validation import extract_scenario_groups
 
@@ -16,7 +18,6 @@ def add_scenario(db_session, **overrides) -> Scenario:
         "scenario_text": json.dumps({"key": "val"}),
         "preview": "preview",
         "annotation": "note",
-        "file_": "<OpenDRIVE></OpenDRIVE>",
     }
     values.update(overrides)
     scenario = Scenario(**values)
@@ -225,11 +226,7 @@ def test_update_scenario_updates_opendrive(scenario_client, db_session):
     )
 
     assert response.status_code == 200
-    db_session.expire_all()
-    assert (
-        db_session.scalar(select(Scenario.file_).where(Scenario.scenario_id == "sc-1"))
-        == file_content
-    )
+    assert scenario_client.get("/api/v1/scenarios/sc-1").json()["file_"] == file_content
 
 
 def test_update_scenario_can_clear_preview(scenario_client, db_session):
@@ -665,3 +662,67 @@ def test_non_finite_numbers_are_a_validation_error(scenario_client, scenario):
 
     assert response.status_code == 422
     assert all("input" not in error for error in response.json()["detail"])
+
+
+def _create(client, scenario_id, opendrive):
+    return client.post(
+        "/api/v1/scenarios",
+        json={"scenario_id": scenario_id, "name_of_scenario": "S", "file_": opendrive},
+    )
+
+
+def _map_keys(store):
+    return [item["path"] for item in obstore.list(store, "maps/").collect()]
+
+
+def test_the_map_is_stored_once_by_its_hash(scenario_client, db_session, store):
+    opendrive = "<OpenDRIVE><header name='shared'/></OpenDRIVE>"
+    _create(scenario_client, "sc-1", opendrive)
+    _create(scenario_client, "sc-2", opendrive)
+
+    sha256 = hashlib.sha256(opendrive.encode()).hexdigest()
+    assert _map_keys(store) == [f"maps/{sha256}.xodr"]
+    assert set(db_session.scalars(select(Scenario.map_sha256))) == {sha256}
+    assert scenario_client.get("/api/v1/scenarios/sc-2").json()["file_"] == opendrive
+
+
+def test_a_map_is_deleted_with_its_last_scenario(scenario_client, store):
+    _create(scenario_client, "sc-1", "<OpenDRIVE><header name='a'/></OpenDRIVE>")
+    _create(scenario_client, "sc-2", "<OpenDRIVE><header name='a'/></OpenDRIVE>")
+
+    scenario_client.delete("/api/v1/scenarios/sc-1")
+    assert len(_map_keys(store)) == 1
+    scenario_client.delete("/api/v1/scenarios/sc-2")
+    assert _map_keys(store) == []
+
+
+def test_a_replaced_map_is_deleted(scenario_client, store):
+    _create(scenario_client, "sc-1", "<OpenDRIVE><header name='old'/></OpenDRIVE>")
+    new = "<OpenDRIVE><header name='new'/></OpenDRIVE>"
+
+    scenario_client.patch(
+        "/api/v1/scenarios/sc-1", json={"scenario_id": "sc-1", "file_": new}
+    )
+
+    assert _map_keys(store) == [f"maps/{hashlib.sha256(new.encode()).hexdigest()}.xodr"]
+
+
+def test_a_map_of_a_run_is_kept(scenario_client, db_session, store):
+    opendrive = "<OpenDRIVE><header name='run'/></OpenDRIVE>"
+    _create(scenario_client, "sc-1", opendrive)
+    sha256 = hashlib.sha256(opendrive.encode()).hexdigest()
+    db_session.add(
+        SimulationRun(
+            run_id="run-1",
+            status="complete",
+            map_name="custom",
+            scenario_raw="{}",
+            params="{}",
+            map_sha256=sha256,
+        )
+    )
+    db_session.commit()
+
+    scenario_client.delete("/api/v1/scenarios/sc-1")
+
+    assert _map_keys(store) == [f"maps/{sha256}.xodr"]

@@ -4,6 +4,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three-stdlib';
 import { useEditorStore } from '@/store';
 import { useRSUMeshSync } from '../ui/useRSUMeshSync';
+import { API_URL } from '@/VARS';
+
+const MODELS = `${API_URL}api/assets/models/`;
 
 const { refs, updateSceneGraph } = vi.hoisted(() => ({
   refs: {
@@ -33,7 +36,8 @@ it('moves cached RSUs while another model is pending and uses latest positions w
         new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial())
       );
       const finish = () => onLoad({ scene } as Parameters<typeof onLoad>[0]);
-      if (url === '/pedestrian_traffic_light.glb') finishTrafficLight = finish;
+      if (url === `${MODELS}pedestrian_traffic_light.glb`)
+        finishTrafficLight = finish;
       else finish();
     });
   refs.sceneRef.current = new THREE.Scene();
@@ -44,7 +48,9 @@ it('moves cached RSUs while another model is pending and uses latest positions w
       useEditorStore.getState().addRSU(1, 2, 3);
     });
     await waitFor(() =>
-      expect(refs.rsuRenderMeshesRef.current[0]?.name).toBe('/hydrant.glb')
+      expect(refs.rsuRenderMeshesRef.current[0]?.name).toBe(
+        `${MODELS}hydrant.glb`
+      )
     );
     const hydrant = refs.rsuRenderMeshesRef.current[0];
     act(() => {
@@ -68,7 +74,7 @@ it('moves cached RSUs while another model is pending and uses latest positions w
     const traffic = refs.rsuRenderMeshesRef.current.find(
       (mesh) => mesh.userData.id === trafficId
     )!;
-    expect(traffic.name).toBe('/pedestrian_traffic_light.glb');
+    expect(traffic.name).toBe(`${MODELS}pedestrian_traffic_light.glb`);
     expect(traffic.position.toArray()).toEqual([40, 5, 6]);
     expect(traffic.userData.isFallbackRSU).toBe(false);
     expect(load).toHaveBeenCalledTimes(2);
