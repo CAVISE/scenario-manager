@@ -47,7 +47,7 @@ class RunFiles:
                     name=path.name,
                     key=key,
                     size=path.stat().st_size,
-                    content_type=content_type or "application/octet-stream",
+                    content_type=content_type or "text/plain",
                 )
             )
         self._repository.save(files)
