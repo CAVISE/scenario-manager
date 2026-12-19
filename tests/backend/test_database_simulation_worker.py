@@ -53,7 +53,7 @@ def _settings(root: Path):
     )
 
 
-def test_database_worker_claims_and_completes_one_run(monkeypatch, tmp_path):
+def test_database_worker_claims_and_completes_one_run(monkeypatch, tmp_path, run_files):
     from app import run_results
 
     settings = _settings(tmp_path)
@@ -65,9 +65,13 @@ def test_database_worker_claims_and_completes_one_run(monkeypatch, tmp_path):
         params={"max_ticks": 12},
     )
     lifecycle = _LifecycleSpy(run)
-    worker = DatabaseSimulationWorker(lifecycle, settings_factory=lambda: settings)
+    worker = DatabaseSimulationWorker(
+        lifecycle, run_files, settings_factory=lambda: settings
+    )
     executor = _ExecutorStub(ExecutionResult(tick=12, max_ticks=12, partial=False))
     worker._executor = executor  # type: ignore[assignment]
+    (tmp_path / run.run_id).mkdir()
+    (tmp_path / run.run_id / "forensic.log").write_text("log")
 
     assert worker.run_once()
     assert not worker.run_once()
@@ -76,3 +80,5 @@ def test_database_worker_claims_and_completes_one_run(monkeypatch, tmp_path):
     assert lifecycle.partial == []
     assert lifecycle.failed == []
     assert (tmp_path / run.run_id / "run_status.json").is_file()
+    assert not (tmp_path / run.run_id / "forensic.log").exists()
+    assert [file.name for file in run_files.list(run.run_id)] == ["forensic.log"]

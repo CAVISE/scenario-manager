@@ -11,9 +11,11 @@ from app.run_results import read_run_metadata, write_run_metadata
 from app.services.simulation.execution import SimulationWorkerExecutor
 from app.services.simulation.lifecycle import RunLifecycleService
 from app.services.simulation.repository import SimulationRunRepository
+from app.services.simulation.result_files import RunFiles
 from app.services.simulation.results import result_directory
 from app.services.simulation.worker_lease import SimulationWorkerLease
 from app.services.simulation.worker import launch_worker, stop_worker
+from app.storage import build_store
 
 log = get_logger(__name__)
 
@@ -24,9 +26,11 @@ class DatabaseSimulationWorker:
     def __init__(
         self,
         lifecycle: RunLifecycleService,
+        run_files: RunFiles,
         settings_factory: Callable[[], Settings] = get_settings,
     ) -> None:
         self._lifecycle = lifecycle
+        self._run_files = run_files
         self._settings_factory = settings_factory
         self._shutdown = threading.Event()
         self._executor = SimulationWorkerExecutor(
@@ -102,6 +106,7 @@ class DatabaseSimulationWorker:
                 stopped_snapshot=stopped_snapshot,
                 stop_grace_seconds=self._settings_factory().simulation_stop_grace_seconds,
             )
+            self._upload_results(run_id)
             write_run_metadata(
                 run_id,
                 {
@@ -117,11 +122,23 @@ class DatabaseSimulationWorker:
                 self._lifecycle.mark_complete(run_id)
         except Exception as error:
             log.exception("Simulation run failed run_id=%s", run_id)
+            self._upload_results(run_id)
             self._lifecycle.mark_failed(run_id, str(error))
             write_run_metadata(
                 run_id, {**metadata, "outcome": "failed", "error": str(error)}
             )
         return True
+
+    def _upload_results(self, run_id: str) -> None:
+        try:
+            self._run_files.upload(
+                run_id, result_directory(self._settings_factory().eval_dir, run_id)
+            )
+        except Exception:
+            log.exception(
+                "Results of run_id=%s stay on disk; move them with app.upload_results",
+                run_id,
+            )
 
 
 def main() -> None:
@@ -133,7 +150,8 @@ def main() -> None:
 
     try:
         worker = DatabaseSimulationWorker(
-            RunLifecycleService(SimulationRunRepository(SessionLocal))
+            RunLifecycleService(SimulationRunRepository(SessionLocal)),
+            RunFiles(build_store(get_settings()), SessionLocal),
         )
         signal.signal(signal.SIGTERM, lambda _signum, _frame: worker.shutdown())
         signal.signal(signal.SIGINT, lambda _signum, _frame: worker.shutdown())

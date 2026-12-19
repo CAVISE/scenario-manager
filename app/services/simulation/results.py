@@ -1,14 +1,12 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-import mimetypes
 from pathlib import Path
 import shutil
 from urllib.parse import quote
 
-from pydantic import ValidationError
-
 from app.chart_schema import CHARTS_NAME, ChartDocument
+from app.models import RunFile
 from app.run_results import MANIFEST_NAME, read_run_metadata
 from app.schemas import ResultFile, ResultRun
 
@@ -50,21 +48,6 @@ def result_directory(eval_dir: Path, run_id: str) -> Path:
     return path
 
 
-def result_file_path(eval_dir: Path, run_id: str, filename: str) -> Path:
-    if (
-        not filename
-        or filename in INTERNAL_RUN_FILES
-        or Path(filename).name != filename
-    ):
-        raise ResultAccessError(400, "Invalid result filename")
-    path = result_directory(eval_dir, run_id) / filename
-    if not path.is_file() or path.is_symlink():
-        raise ResultAccessError(404, "Result file not found")
-    if path.suffix.lower() not in AVAILABLE_RESULT_SUFFIXES:
-        raise ResultAccessError(404, "Result file is not available")
-    return path
-
-
 def result_file_url(run_id: str, filename: str) -> str:
     return f"/api/results/{quote(run_id, safe='')}/files/{quote(filename, safe='')}"
 
@@ -94,26 +77,22 @@ def artifact_kind(filename: str) -> str:
     return "file"
 
 
-def public_result_artifacts(directory: Path, run_id: str) -> list[ResultFile]:
-    artifacts: list[ResultFile] = []
-    for filename in public_result_files(directory):
-        path = directory / filename
-        content_type, _ = mimetypes.guess_type(filename)
-        artifacts.append(
-            ResultFile(
-                filename=filename,
-                url=result_file_url(run_id, filename),
-                size_bytes=path.stat().st_size,
-                content_type=content_type,
-                kind=artifact_kind(filename),
-                modified_at=path.stat().st_mtime,
-            )
+def result_files(files: list[RunFile]) -> list[ResultFile]:
+    return [
+        ResultFile(
+            filename=file.name,
+            url=result_file_url(file.run_id, file.name),
+            size_bytes=file.size,
+            content_type=file.content_type,
+            kind=artifact_kind(file.name),
+            modified_at=file.created_at.timestamp(),
         )
-    return artifacts
+        for file in files
+    ]
 
 
 def list_completed_runs(
-    eval_dir: Path, *, active_run_id: str | None = None
+    eval_dir: Path, file_counts: dict[str, int], *, active_run_id: str | None = None
 ) -> list[ResultRun]:
     if not eval_dir.exists():
         return []
@@ -135,7 +114,7 @@ def list_completed_runs(
         runs.append(
             ResultRun(
                 run_id=entry.name,
-                files_count=len(public_result_files(entry)),
+                files_count=file_counts.get(entry.name, 0),
                 modified_at=entry.stat().st_mtime,
                 outcome=metadata.get("outcome", "legacy"),
                 is_demo=metadata.get("is_demo") is True,
@@ -149,24 +128,22 @@ def list_completed_runs(
 
 
 def read_chart_data(
-    directory: Path, run_id: str, *, on_error: Callable[[], None] | None = None
+    read: Callable[[RunFile], bytes],
+    files: list[RunFile],
+    run_id: str,
+    *,
+    on_error: Callable[[], None],
 ) -> tuple[ChartDocument | None, str | None]:
-    chart_path = directory / CHARTS_NAME
-    if chart_path.is_symlink():
-        return (
-            None,
-            "Chart data is unavailable. Other result files can still be downloaded.",
-        )
-    if not chart_path.exists():
+    chart = next((file for file in files if file.name == CHARTS_NAME), None)
+    if chart is None:
         return None, None
     try:
-        data = ChartDocument.model_validate_json(chart_path.read_text(encoding="utf-8"))
+        data = ChartDocument.model_validate_json(read(chart))
         if data.run_id != run_id:
-            raise ValueError("Chart run_id does not match its directory")
+            raise ValueError("Chart run_id does not match its run")
         return data, None
-    except (OSError, ValueError, ValidationError):
-        if on_error is not None:
-            on_error()
+    except Exception:
+        on_error()
         return (
             None,
             "Chart data could not be read. Other result files can still be downloaded.",
@@ -177,6 +154,7 @@ def cleanup_expired_result_directories(
     eval_dir: Path,
     retention_days: int,
     *,
+    delete_files: Callable[[str], None],
     protected_run_ids: frozenset[str] = frozenset(),
     now: datetime | None = None,
 ) -> RetentionCleanupReport:
@@ -213,8 +191,9 @@ def cleanup_expired_result_directories(
             continue
 
         try:
+            delete_files(entry.name)
             shutil.rmtree(entry)
-        except OSError:
+        except Exception:
             inaccessible.append(entry.name)
         else:
             deleted.append(entry.name)

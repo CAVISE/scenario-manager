@@ -212,6 +212,7 @@ start PostgreSQL when the required database values are missing.
 | `S3_BUCKET` | Bucket name. | `scenario-manager` |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | The backend's S3 key. | `scenario-manager` |
 | `GARAGE_RPC_SECRET` | Secret of the Garage node in Compose. | |
+| `EVAL_RETENTION_DAYS` | Days to keep run results, on disk and in storage. | `30` |
 
 Compose defines `RUN_MIGRATIONS=1`, `STORAGE_BACKEND=s3` and
 `S3_ENDPOINT_URL`. Other values belong in `.env`; do not put secrets in
@@ -289,8 +290,9 @@ The current request and response schemas are documented at `/docs`.
 
 - `docker compose logs -f backend` contains service startup, API, runner, and
   simulation process output.
-- Evaluation reports and detailed per-run diagnostics are written under
-  `evaluation_outputs/`, which is bind-mounted into the backend container.
+- A run writes its files under `evaluation_outputs/<run_id>/`. When it ends,
+  the worker moves the result files to storage and lists them in the
+  `run_files` table; only `run_status.json` stays on disk.
 - On Linux hosts, keep `evaluation_outputs/` owned by UID/GID `10001` and
   readable by all users (`chmod -R a+rX`) so the backend can write artifacts
   and the rootless frontend can serve them.
@@ -316,11 +318,17 @@ after deleting it or after automatic result retention cleanup, run:
 docker run --rm -v "$PWD:/app" -w /app python:3.11-slim python scripts/create_demo_results.py
 ```
 
-New runs save `evaluation_outputs/<run_id>/charts.json` instead of rendering
-PNG charts on the server. Results use local files only; no new database tables
-or migrations are needed. The existing scenario database is separate from this
-results storage. The configured `EVAL_DIR` and the Docker bind mount determine
-where files survive container restarts; the existing retention policy still applies.
+Results of older runs, the demo included, and of runs whose upload failed stay
+on disk until they are moved to storage:
+
+```sh
+docker compose exec backend python -m app.upload_results
+```
+
+New runs save `charts.json` instead of rendering PNG charts on the server.
+The backend reads result files from storage and serves them itself, so Garage
+does not need to be reachable from the browser. Results older than
+`EVAL_RETENTION_DAYS` are deleted on backend startup.
 
 `GET /api/results/<run_id>` returns `files`, `run_id`, `data` and `data_error`.
 `data` is the versioned chart document:

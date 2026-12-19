@@ -99,23 +99,26 @@ def test_short_run_exports_full_samples_in_seconds_without_png(result_root):
     assert document.warnings == []
 
 
-def test_chart_data_is_returned_from_disk_for_partial_runs(
-    scenario_client, result_root
+def test_chart_data_is_returned_from_storage_for_partial_runs(
+    scenario_client, result_root, run_files
 ):
     directory = evaluate(result_root)
+    chart = json.loads((directory / CHARTS_NAME).read_text(encoding="utf-8"))
+    run_files.upload("Town01_test", directory)
     response = scenario_client.get("/api/results/Town01_test")
     assert response.status_code == 200
-    assert json.loads(response.content)["data"] == json.loads(
-        (directory / CHARTS_NAME).read_text(encoding="utf-8")
-    )
+    assert json.loads(response.content)["data"] == chart
     assert response.json()["data_error"] is None
     assert CHARTS_NAME in [entry["filename"] for entry in response.json()["files"]]
 
 
 @pytest.mark.parametrize("contents", ["{broken", '{"schema_version": 999}', "[]"])
-def test_invalid_chart_data_preserves_downloads(scenario_client, result_root, contents):
+def test_invalid_chart_data_preserves_downloads(
+    scenario_client, result_root, run_files, contents
+):
     directory = evaluate(result_root)
     (directory / CHARTS_NAME).write_text(contents)
+    run_files.upload("Town01_test", directory)
     response = scenario_client.get("/api/results/Town01_test")
     assert response.status_code == 200
     assert response.json()["data"] is None
@@ -123,10 +126,13 @@ def test_invalid_chart_data_preserves_downloads(scenario_client, result_root, co
     assert response.json()["files"]
 
 
-def test_legacy_result_has_no_invented_chart_data(scenario_client, result_root):
+def test_legacy_result_has_no_invented_chart_data(
+    scenario_client, result_root, run_files
+):
     directory = result_root / "legacy"
     directory.mkdir()
     (directory / "plot.png").write_bytes(b"old chart")
+    run_files.upload("legacy", directory)
     response = scenario_client.get("/api/results/legacy")
     assert response.json()["data"] is None
     assert response.json()["data_error"] is None
@@ -137,15 +143,20 @@ def test_legacy_result_has_no_invented_chart_data(scenario_client, result_root):
     os.name == "nt",
     reason="Creating symbolic links requires Windows Developer Mode or elevation.",
 )
-def test_chart_symlinks_and_wrong_run_are_not_served(scenario_client, result_root):
+def test_chart_symlinks_and_wrong_run_are_not_served(
+    scenario_client, result_root, run_files
+):
     directory = evaluate(result_root)
     chart_path = directory / CHARTS_NAME
     wrong_run = json.loads(chart_path.read_text())
     wrong_run["run_id"] = "another-run"
     chart_path.write_text(json.dumps(wrong_run))
+    (result_root / "outside.json").write_text(json.dumps(wrong_run))
+    run_files.upload("Town01_test", directory)
     assert scenario_client.get("/api/results/Town01_test").json()["data_error"]
-    chart_path.rename(result_root / "outside.json")
+    run_files.delete("Town01_test")
     chart_path.symlink_to(result_root / "outside.json")
+    run_files.upload("Town01_test", directory)
     response = scenario_client.get("/api/results/Town01_test").json()
     assert response["data"] is None
     assert CHARTS_NAME not in [entry["filename"] for entry in response["files"]]

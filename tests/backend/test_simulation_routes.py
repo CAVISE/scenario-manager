@@ -234,7 +234,7 @@ def test_results_returns_404_when_not_found(client, tmp_path):
     assert response.status_code == 404
 
 
-def test_results_returns_artifact_files(client, tmp_path):
+def test_results_returns_artifact_files(client, tmp_path, run_files):
     run_id = "Town01_20250101"
     run_dir = tmp_path / run_id
     run_dir.mkdir()
@@ -244,6 +244,7 @@ def test_results_returns_artifact_files(client, tmp_path):
     (run_dir / "source_config.yaml").write_text("world: {}")
     (run_dir / "config_overrides.json").write_text("{}")
     (run_dir / "other.csv").write_text("ignore")
+    run_files.upload(run_id, run_dir)
 
     with patch("app.routers.simulation.get_settings") as mock_settings:
         mock_settings.return_value.eval_dir = tmp_path
