@@ -18,6 +18,7 @@ vi.mock('../Handlers', () => ({
   handleRunSimulation: mocks.run,
 }));
 vi.mock('@editor/context', () => ({
+  useHooks: () => ({}),
   useEditorRefs: () => ({
     odrMapRef: { current: { x_offs: 100, y_offs: 200 } },
   }),

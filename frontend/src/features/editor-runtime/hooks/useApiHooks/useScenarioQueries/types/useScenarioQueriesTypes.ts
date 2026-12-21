@@ -7,6 +7,7 @@ export interface ScenarioCreateVariables {
 
 export interface ScenarioPatchVariables {
   id: string;
+  syncEditor?: boolean;
   payload: Partial<ScenarioPayload> & {
     weather?: string;
     file_?: string | null;

@@ -17,6 +17,7 @@ export type CarlaWeather =
 export type Scenario = {
   id: string;
   revision?: number;
+  latestRevision?: number;
   name: string;
   weather: string;
   description: string;

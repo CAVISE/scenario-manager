@@ -33,6 +33,7 @@ type ScenarioText = ScenarioGroup<
 export const handleLoad = async ({
   hasId,
   scenarioIdInput,
+  version,
   setNotice,
   updateSceneGraph,
   loadFile,
@@ -46,10 +47,20 @@ export const handleLoad = async ({
   setStep?.('map');
   try {
     const id = scenarioIdInput.trim();
-    const data = await queryClient.fetchQuery({
-      queryKey: scenarioKeys.detail(id),
-      queryFn: () => scenariosApi.get(id),
-    });
+    const number =
+      version === 'latest'
+        ? (await scenariosApi.listVersions(id)).latest_revision
+        : version;
+    if (number === null) throw new Error('No saved versions are available.');
+    if (!isCurrent()) return false;
+    const data =
+      number === undefined
+        ? await queryClient.fetchQuery({
+            queryKey: scenarioKeys.detail(id),
+            queryFn: () => scenariosApi.get(id),
+            staleTime: 0,
+          })
+        : await scenariosApi.getVersion(id, number);
     if (!isCurrent()) return false;
     const xodr = data.file_ ?? (data.scenario as unknown as Scenario)?.file_;
     const fallbackMapName = initializeMapWhenMissing
@@ -59,7 +70,8 @@ export const handleLoad = async ({
       data.map ||
       (xodr && !isOpenDrive(xodr) ? toCarlaMapNameFromXodr(xodr) : null) ||
       fallbackMapName;
-    const mapSource = xodr ?? fallbackMapName;
+    const mapSource =
+      xodr ?? (version !== undefined ? data.map : null) ?? fallbackMapName;
     if (mapSource) {
       const text = isOpenDrive(mapSource)
         ? mapSource
@@ -83,6 +95,7 @@ export const handleLoad = async ({
       description: data.description ?? '',
       file_: data.file_ ?? null,
       revision: data.revision,
+      latestRevision: data.latestRevision,
     });
     if (map) {
       state.updateSimConfigCarla({ map });
@@ -105,8 +118,12 @@ export const handleLoad = async ({
     state.clearDeletionHistory();
     state.markScenarioClean?.();
     updateSceneGraph();
-    setNotice('The scenario has been uploaded.');
-    if (!xodr) setStep?.('done');
+    setNotice(
+      version === undefined
+        ? 'The scenario has been uploaded.'
+        : `Version ${data.revision} opened.`
+    );
+    if (!mapSource) setStep?.('done');
     return true;
   } catch (err) {
     if (!isCurrent()) return false;

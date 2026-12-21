@@ -3,6 +3,7 @@ import type { LOADING_STEPS } from '@editor/constants/editorConstants';
 export interface LoadScenarioOptions {
   hasId: boolean;
   scenarioIdInput: string;
+  version?: number | 'latest';
   setNotice: (value: string) => void;
   updateSceneGraph: () => void;
   loadFile: (

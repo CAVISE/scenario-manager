@@ -87,7 +87,15 @@ export const createSimulationSlice: StateCreator<
   savedScenarioFingerprint: initialScenarioFingerprint,
 
   updateScenario: (props) =>
-    set((state) => ({ Scenario: { ...state.Scenario, ...props } })),
+    set((state) => ({
+      Scenario: {
+        ...state.Scenario,
+        ...(props.id !== undefined && props.id !== state.Scenario.id
+          ? { revision: undefined, latestRevision: undefined }
+          : {}),
+        ...props,
+      },
+    })),
   setSceneExplicitlyCleared: (value) => set({ sceneExplicitlyCleared: value }),
   setMapLoading: (value) => set({ isMapLoading: value }),
   markScenarioClean: () =>

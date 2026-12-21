@@ -4,6 +4,8 @@ import { Close as CloseIcon } from '@mui/icons-material';
 import { ArrowBack as ArrowBackIcon } from '@mui/icons-material';
 import { useNoticeWithToast } from '@/shared/ui/AppToast';
 import { getApiErrorMessageSync } from '@/api/errors';
+import { hasUnsavedScenarioChanges } from '@/shared/lib/scenarioDraftFingerprint';
+import { useEditorStore } from '@/store';
 import { ScenarioListItem } from '@/api/types/IScenarioTypes';
 import { useHooks } from '@editor/context';
 import {
@@ -70,6 +72,7 @@ const UploadScenariosModal: React.FC<UploadScenariosModalProps> = ({
     const description = editedDescription;
     try {
       await patchScenarioMutation.mutateAsync({
+        syncEditor: false,
         id: scenarioId,
         payload: { description },
       });
@@ -96,6 +99,11 @@ const UploadScenariosModal: React.FC<UploadScenariosModalProps> = ({
 
   const handleLoadOnScene = useCallback(async () => {
     if (!selectedScenario?.scenario_id) return;
+    if (
+      hasUnsavedScenarioChanges(useEditorStore.getState()) &&
+      !window.confirm('Discard unsaved changes and open a saved scenario?')
+    )
+      return;
     const requestId = selectionRequestRef.current;
     setLoadingScene(true);
     setNotice('');

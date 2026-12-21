@@ -2,7 +2,7 @@ import type { Lidar, Point, SumoStop } from '@/entities/vehicle';
 import type { RsuBehaviorService, RsuModel } from '@/entities/roadside-unit';
 import type { ScenarioPreflightResult } from '@/api/types/simulationTypes';
 
-export type ScenarioOperation = 'save' | 'delete' | 'run' | 'validate';
+export type ScenarioOperation = 'save' | 'delete' | 'run' | 'validate' | 'load';
 
 export interface ScenarioControls {
   notice: string;
@@ -10,6 +10,7 @@ export interface ScenarioControls {
   isBusy: boolean;
   preflight: ScenarioPreflightResult | null;
   save: () => Promise<void>;
+  openVersion: (version: number | 'latest') => Promise<boolean>;
   remove: () => Promise<void>;
   run: () => Promise<void>;
   validate: () => Promise<void>;

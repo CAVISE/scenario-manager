@@ -59,6 +59,9 @@ export function toUpdateScenarioBody(
   return {
     scenario_id: payload.scenario_id,
     ...(payload.revision ? { expected_revision: payload.revision } : {}),
+    ...(payload.source_version_number
+      ? { source_version_number: payload.source_version_number }
+      : {}),
     scenario_name: payload.name_of_scenario ?? undefined,
     annotation: payload.description ?? undefined,
     ...(payload.preview === undefined ? {} : { preview: payload.preview }),
