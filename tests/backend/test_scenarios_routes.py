@@ -6,6 +6,7 @@ import pytest
 
 from sqlalchemy import func, select
 
+from app.maps.files import MapFiles
 from app.models import Scenario, SimulationRun
 from app.scenario_format.settings import SimulationSettings
 from app.scenario_validation import extract_scenario_groups
@@ -680,49 +681,34 @@ def test_the_map_is_stored_once_by_its_hash(scenario_client, db_session, store):
     _create(scenario_client, "sc-1", opendrive)
     _create(scenario_client, "sc-2", opendrive)
 
-    sha256 = hashlib.sha256(opendrive.encode()).hexdigest()
-    assert _map_keys(store) == [f"maps/{sha256}.xodr"]
-    assert set(db_session.scalars(select(Scenario.map_sha256))) == {sha256}
+    key = f"maps/{hashlib.sha256(opendrive.encode()).hexdigest()}.xodr"
+    assert _map_keys(store) == [key]
+    assert set(db_session.scalars(select(Scenario.map_key))) == {key}
     assert scenario_client.get("/api/v1/scenarios/sc-2").json()["file_"] == opendrive
 
 
-def test_a_map_is_deleted_with_its_last_scenario(scenario_client, store):
-    _create(scenario_client, "sc-1", "<OpenDRIVE><header name='a'/></OpenDRIVE>")
-    _create(scenario_client, "sc-2", "<OpenDRIVE><header name='a'/></OpenDRIVE>")
-
-    scenario_client.delete("/api/v1/scenarios/sc-1")
-    assert len(_map_keys(store)) == 1
-    scenario_client.delete("/api/v1/scenarios/sc-2")
-    assert _map_keys(store) == []
-
-
-def test_a_replaced_map_is_deleted(scenario_client, store):
-    _create(scenario_client, "sc-1", "<OpenDRIVE><header name='old'/></OpenDRIVE>")
-    new = "<OpenDRIVE><header name='new'/></OpenDRIVE>"
-
-    scenario_client.patch(
-        "/api/v1/scenarios/sc-1", json={"scenario_id": "sc-1", "file_": new}
+@pytest.mark.parametrize(("status", "kept"), [("queued", True), ("complete", False)])
+def test_unused_maps_are_deleted(scenario_client, db_session, store, status, kept):
+    _create(scenario_client, "sc-1", "<OpenDRIVE><header name='kept'/></OpenDRIVE>")
+    _create(scenario_client, "sc-2", "<OpenDRIVE><header name='run'/></OpenDRIVE>")
+    _create(scenario_client, "sc-3", "<OpenDRIVE><header name='old'/></OpenDRIVE>")
+    keys = dict(
+        db_session.execute(select(Scenario.scenario_id, Scenario.map_key)).all()
     )
-
-    assert _map_keys(store) == [f"maps/{hashlib.sha256(new.encode()).hexdigest()}.xodr"]
-
-
-def test_a_map_of_a_run_is_kept(scenario_client, db_session, store):
-    opendrive = "<OpenDRIVE><header name='run'/></OpenDRIVE>"
-    _create(scenario_client, "sc-1", opendrive)
-    sha256 = hashlib.sha256(opendrive.encode()).hexdigest()
     db_session.add(
         SimulationRun(
             run_id="run-1",
-            status="complete",
+            status=status,
             map_name="custom",
             scenario_raw="{}",
             params="{}",
-            map_sha256=sha256,
+            map_key=keys["sc-2"],
         )
     )
     db_session.commit()
+    scenario_client.delete("/api/v1/scenarios/sc-2")
+    scenario_client.delete("/api/v1/scenarios/sc-3")
 
-    scenario_client.delete("/api/v1/scenarios/sc-1")
+    MapFiles(store).delete_unused(db_session)
 
-    assert _map_keys(store) == [f"maps/{sha256}.xodr"]
+    assert set(_map_keys(store)) == {keys["sc-1"]} | ({keys["sc-2"]} if kept else set())

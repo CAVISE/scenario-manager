@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three-stdlib';
-import { API_URL } from '@/VARS';
+import { ASSETS_URL } from '@/VARS';
 
 const loader = new GLTFLoader();
 let pedestrianModel: THREE.Object3D | null = null;
@@ -11,7 +11,7 @@ export function ensurePedestrianModel(): Promise<boolean> {
   if (modelPromise) return modelPromise;
   modelPromise = new Promise((resolve) => {
     loader.load(
-      `${API_URL}api/assets/models/man_in_suit.glb`,
+      `${ASSETS_URL}models/man_in_suit.glb`,
       (gltf) => {
         pedestrianModel = gltf.scene;
         resolve(true);

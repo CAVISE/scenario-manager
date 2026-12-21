@@ -31,7 +31,7 @@ class SimulationRunRepository:
                     scenario_name=queued_run.scenario_raw.get("scenario_name"),
                     scenario_raw=json.dumps(queued_run.scenario_raw),
                     params=json.dumps(queued_run.params),
-                    map_sha256=queued_run.params.get("map_sha256"),
+                    map_key=queued_run.params.get("map_key"),
                 )
             )
             session.commit()

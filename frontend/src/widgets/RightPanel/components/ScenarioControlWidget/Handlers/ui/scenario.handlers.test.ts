@@ -18,7 +18,7 @@ import { handleLoad } from './scenarioLoadHandler';
 import { saveScenario } from './scenarioCrudHandlers';
 import { handleRunSimulation } from './simulationHandlers';
 import { buildScenarioDraft } from './buildScenarioPayload';
-import { API_URL } from '@/VARS';
+import { ASSETS_URL } from '@/VARS';
 
 const mocks = vi.hoisted(() => ({ getScenario: vi.fn() }));
 
@@ -127,9 +127,7 @@ describe('handleLoad', () => {
     });
 
     expect(await done).toBe(true);
-    expect(fetchMock).toHaveBeenCalledWith(
-      `${API_URL}api/assets/maps/Town03.xodr`
-    );
+    expect(fetchMock).toHaveBeenCalledWith(`${ASSETS_URL}maps/Town03.xodr`);
     expect(loadFile).toHaveBeenCalledWith(VALID_XODR, true, 'Town03.xodr');
     expect(setNotice).toHaveBeenCalledWith('The scenario has been uploaded.');
   });

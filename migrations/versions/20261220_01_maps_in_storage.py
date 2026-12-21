@@ -13,14 +13,15 @@ scenarios = sa.table(
     "scenarios",
     sa.column("id", sa.Integer),
     sa.column("file_", sa.Text),
-    sa.column("map_sha256", sa.String),
+    sa.column("map_key", sa.String),
 )
 
 
 def upgrade() -> None:
-    op.add_column("scenarios", sa.Column("map_sha256", sa.String(length=64)))
-    op.add_column("simulation_runs", sa.Column("map_sha256", sa.String(length=64)))
+    op.add_column("scenarios", sa.Column("map_key", sa.String(length=128)))
+    op.add_column("simulation_runs", sa.Column("map_key", sa.String(length=128)))
     connection = op.get_bind()
+    maps = MapFiles(get_store())
     query = sa.select(scenarios.c.id).where(scenarios.c.file_.is_not(None))
     for scenario_id in connection.scalars(query).all():
         opendrive = connection.scalar(
@@ -29,25 +30,23 @@ def upgrade() -> None:
         connection.execute(
             scenarios.update()
             .where(scenarios.c.id == scenario_id)
-            .values(map_sha256=MapFiles(get_store()).save(opendrive))
+            .values(map_key=maps.save(opendrive))
         )
-    with op.batch_alter_table("scenarios") as batch:
-        batch.drop_column("file_")
+    op.drop_column("scenarios", "file_")
 
 
 def downgrade() -> None:
     op.add_column("scenarios", sa.Column("file_", sa.Text()))
     connection = op.get_bind()
-    query = sa.select(scenarios.c.id, scenarios.c.map_sha256).where(
-        scenarios.c.map_sha256.is_not(None)
+    maps = MapFiles(get_store())
+    query = sa.select(scenarios.c.id, scenarios.c.map_key).where(
+        scenarios.c.map_key.is_not(None)
     )
     for row in connection.execute(query).all():
         connection.execute(
             scenarios.update()
             .where(scenarios.c.id == row.id)
-            .values(file_=MapFiles(get_store()).read(row.map_sha256))
+            .values(file_=maps.read(row.map_key))
         )
-    with op.batch_alter_table("scenarios") as batch:
-        batch.drop_column("map_sha256")
-    with op.batch_alter_table("simulation_runs") as batch:
-        batch.drop_column("map_sha256")
+    op.drop_column("scenarios", "map_key")
+    op.drop_column("simulation_runs", "map_key")

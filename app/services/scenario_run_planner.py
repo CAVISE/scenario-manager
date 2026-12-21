@@ -44,7 +44,7 @@ class RunPlan:
     scenario: list[dict[str, Any]]
     attacks: list[dict[str, Any]]
     map_offsets: dict[str, float]
-    xodr: str | None
+    map_key: str | None
 
     def as_request(self) -> dict[str, Any]:
         """The fields of the RunRequest the run starts from."""
@@ -73,7 +73,7 @@ class ScenarioRunPlanner:
             loaded.document,
             scenario_id=scenario_id,
             scenario_name=loaded.stored.name,
-            opendrive=loaded.stored.opendrive,
+            map_key=loaded.stored.map_key,
             max_ticks=max_ticks,
         )
 
@@ -88,7 +88,7 @@ class ScenarioRunPlanner:
             ScenarioDocument.from_content(content, map_name=map_name),
             scenario_id=None,
             scenario_name="",
-            opendrive=None,
+            map_key=None,
             max_ticks=None,
         )
 
@@ -99,7 +99,7 @@ class ScenarioRunPlanner:
         *,
         scenario_id: str | None,
         scenario_name: str,
-        opendrive: str | None,
+        map_key: str | None,
         max_ticks: int | None,
     ) -> RunPlan:
         try:
@@ -121,10 +121,10 @@ class ScenarioRunPlanner:
             ],
             attacks=document.settings.attacks,
             map_offsets=_carla_offsets(offsets, carla_map),
-            xodr=self._carla_opendrive(document.map, carla_map, opendrive),
+            map_key=self._carla_map_key(document.map, carla_map, map_key),
         )
 
-    def _carla_opendrive(
+    def _carla_map_key(
         self, editor_map: str, carla_map: str, saved: str | None
     ) -> str | None:
         if carla_map in STANDARD_MAPS:
@@ -132,7 +132,7 @@ class ScenarioRunPlanner:
         if not has_own_carla_opendrive(editor_map):
             return saved
         try:
-            return self._maps.read_catalog(carla_map)
+            return self._maps.catalog_map(carla_map)
         except FileNotFoundError as exc:
             raise RunPlanError(
                 f"Map {carla_map} is missing from storage", code="run.map_missing"

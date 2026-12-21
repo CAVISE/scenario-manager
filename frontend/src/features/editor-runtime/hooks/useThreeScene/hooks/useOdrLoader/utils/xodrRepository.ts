@@ -1,4 +1,4 @@
-import { API_URL } from '@/VARS';
+import { ASSETS_URL } from '@/VARS';
 import { CACHE_KEY } from '../../../constants/openDriveConstants';
 import { readXodrFromIndexedDb, writeXodrToIndexedDb } from './xodrIndexedDb';
 
@@ -153,8 +153,11 @@ export function isLargeXodrSelected(): boolean {
 export async function fetchXodrText(mapName: string): Promise<string> {
   const candidates = buildCandidates(mapName);
   for (const candidate of candidates) {
-    const response = await fetch(`${API_URL}api/assets/maps/${candidate}`);
-    if (!response.ok) continue;
+    const response = await fetch(`${ASSETS_URL}maps/${candidate}`);
+    if (response.status === 404) continue;
+    if (!response.ok) {
+      throw new Error(`Failed to load map ${candidate}: ${response.status}`);
+    }
     const text = await response.text();
     if (isOpenDrive(text)) return text;
   }

@@ -174,32 +174,19 @@ def test_can_cancel_a_queued_run(client, start_run):
     assert status.json()["queue_position"] is None
 
 
-def test_the_worker_gets_the_carla_map_from_storage(client, saved_scenario, store):
-    from app.maps.files import MapFiles
+def test_the_worker_gets_the_carla_map_from_the_catalog(client, saved_scenario, store):
     from app.routers import simulation
 
     saved_scenario(ROUTED_GROUP, map_name="osm-area.viewer")
-    xodr = "<?xml version='1.0'?><OpenDRIVE></OpenDRIVE>"
-    obstore.put(store, "assets/maps/osm-area.xodr", xodr.encode())
+    obstore.put(store, "assets/maps/osm-area.xodr", b"<OpenDRIVE/>")
 
     run = client.post("/api/v1/scenarios/sc-1/runs", json={"revision": 1}).json()
 
-    record = simulation._run_repository.get(run["run_id"])
-    params = json.loads(record.params)
-    assert "xodr" not in json.loads(record.scenario_raw)
-    assert params["map_name"] == "osm-area"
-    assert MapFiles(store).read(params["map_sha256"]) == xodr
-
-
-def test_a_builtin_carla_map_is_loaded_by_name(client, saved_scenario):
-    from app.routers import simulation
-
-    saved_scenario(ROUTED_GROUP, map_name="Town01", opendrive="<OpenDRIVE/>")
-
-    run = client.post("/api/v1/scenarios/sc-1/runs", json={"revision": 1}).json()
-
-    record = simulation._run_repository.get(run["run_id"])
-    assert json.loads(record.params)["map_sha256"] is None
+    params = json.loads(simulation._run_repository.get(run["run_id"]).params)
+    assert (params["map_name"], params["map_key"]) == (
+        "osm-area",
+        "assets/maps/osm-area.xodr",
+    )
 
 
 @pytest.mark.parametrize("path", ["/api/start_opencda", "/api/v1/runs"])

@@ -37,7 +37,6 @@ from opencda.scenario_testing.utils import customized_map_api as map_api
 if TYPE_CHECKING:
     from opencda.scenario_testing.utils import sim_api
 
-_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 _stop_event = threading.Event()
 
 log = get_logger(__name__)
@@ -116,11 +115,7 @@ def run_scenario(scenario_raw: dict, params: dict):
             scenario_raw.get("attacks", []),
         )
 
-        opendrive = (
-            MapFiles(get_store()).read(params["map_sha256"])
-            if params.get("map_sha256")
-            else None
-        )
+        opendrive = MapFiles(get_store()).read(params.get("map_key"))
 
         _stop_event.clear()
 

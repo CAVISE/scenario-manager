@@ -20,20 +20,6 @@ CARLA_MAPS = (
     "strogino-smoke-certified.viewer",
 )
 DEFAULT_CARLA_MAP = "Town03"
-STANDARD_MAPS = frozenset(
-    {
-        "Town01",
-        "Town02",
-        "Town03",
-        "Town04",
-        "Town05",
-        "Town06",
-        "Town07",
-        "Town10HD",
-        "Town11",
-        "Town12",
-    }
-)
 
 
 def normalize_carla_map(value: str) -> str:
@@ -75,3 +61,5 @@ MAP_OFFSETS = {
     "Town07": (-74.443, -47.197),
     "Town10HD": (-8.377, 28.583),
 }
+
+STANDARD_MAPS = frozenset(MAP_OFFSETS)

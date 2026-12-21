@@ -299,9 +299,10 @@ The current request and response schemas are documented at `/docs`.
 - S3 objects are stored in the `garage_data` named volume. Garage keeps one
   copy of each file, so back this volume up.
 - The map catalog and the editor's 3D models live in `assets/`. On startup the
-  backend uploads new or changed files to storage; the editor loads them from
-  `/api/assets/`. Maps saved with scenarios and runs are kept in storage under
-  their SHA-256 and deleted when no scenario or run uses them.
+  backend uploads them to storage and removes files no longer there; the editor
+  loads them from `/api/assets/`. Maps saved with scenarios are kept in storage
+  under their SHA-256. On startup the backend deletes maps that no scenario and
+  no queued or running run uses.
 - Run artifacts are also available through `/api/results/{run_id}`.
 
 ### Interactive results (MVP)

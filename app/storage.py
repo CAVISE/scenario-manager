@@ -29,12 +29,13 @@ def get_store() -> LocalStore | S3Store:
 
 
 def upload_assets(store: LocalStore | S3Store, directory: Path) -> None:
-    stored = {
-        item["path"]: item["last_modified"].timestamp()
-        for item in obstore.list(store, "assets/").collect()
+    files = {
+        f"assets/{folder}/{path.name}": path
+        for folder in ("maps", "models")
+        for path in (directory / folder).iterdir()
     }
-    for path in sorted(directory.rglob("*")):
-        key = f"assets/{path.relative_to(directory).as_posix()}"
-        if path.is_file() and path.stat().st_mtime > stored.get(key, 0):
-            obstore.put(store, key, path)
-            log.info("Uploaded %s to storage", key)
+    stored = [item["path"] for item in obstore.list(store, "assets/").collect()]
+    obstore.delete(store, [key for key in stored if key not in files])
+    for key, path in files.items():
+        obstore.put(store, key, path)
+    log.info("Uploaded %d maps and models to storage", len(files))

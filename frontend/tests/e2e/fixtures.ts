@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { expect, test as base } from '@playwright/test';
 
 export const test = base.extend({
@@ -12,6 +13,13 @@ export const test = base.extend({
         }),
       })
     );
+
+    await page.route('**/api/assets/**', (route) => {
+      const file = `../assets/${new URL(route.request().url()).pathname.split('/api/assets/')[1]}`;
+      return existsSync(file)
+        ? route.fulfill({ path: file })
+        : route.fulfill({ status: 404 });
+    });
 
     await provide(page);
   },

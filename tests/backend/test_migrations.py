@@ -25,7 +25,7 @@ def test_alembic_upgrade_creates_scenarios_table(tmp_path):
         "scenario_text",
         "preview",
         "annotation",
-        "map_sha256",
+        "map_key",
         "created_at",
         "updated_at",
     }
@@ -58,17 +58,16 @@ def test_saved_maps_move_to_storage_and_back(tmp_path, store):
 
     command.upgrade(config, "head")
     with engine.connect() as connection:
-        hashes = connection.execute(
-            text("SELECT map_sha256 FROM scenarios ORDER BY scenario_id")
+        key, empty = connection.execute(
+            text("SELECT map_key FROM scenarios ORDER BY scenario_id")
         ).scalars()
-        sha256, empty = hashes
     command.downgrade(config, "20261219_01")
     with engine.connect() as connection:
         maps = connection.execute(
             text("SELECT file_ FROM scenarios ORDER BY scenario_id")
         ).scalars()
 
-    assert MapFiles(store).read(sha256) == "<OpenDRIVE/>"
+    assert MapFiles(store).read(key) == "<OpenDRIVE/>"
     assert empty is None
     assert list(maps) == ["<OpenDRIVE/>", None]
     engine.dispose()

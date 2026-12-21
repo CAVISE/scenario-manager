@@ -1,14 +1,14 @@
 import { GLTFLoader } from 'three-stdlib';
 import * as THREE from 'three';
 import type { RsuModel } from '@/entities/roadside-unit';
-import { API_URL } from '@/VARS';
+import { ASSETS_URL } from '@/VARS';
 
 const loader = new GLTFLoader();
 const models = new Map<RsuModel, THREE.Object3D>();
 const pending = new Map<RsuModel, Promise<boolean>>();
 const paths: Record<RsuModel, string> = {
-  hydrant: `${API_URL}api/assets/models/hydrant.glb`,
-  'traffic-light': `${API_URL}api/assets/models/pedestrian_traffic_light.glb`,
+  hydrant: `${ASSETS_URL}models/hydrant.glb`,
+  'traffic-light': `${ASSETS_URL}models/pedestrian_traffic_light.glb`,
 };
 
 export function getRsuModel(model: RsuModel = 'hydrant') {

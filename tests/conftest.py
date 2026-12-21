@@ -387,10 +387,19 @@ class FakeScenarioReader(IScenarioReader):
     """An in-memory IScenarioReader with one saved scenario."""
 
     def __init__(
-        self, blob, *, scenario_id="sc-1", revision=1, map_name=None, opendrive=None
+        self,
+        blob,
+        *,
+        scenario_id="sc-1",
+        revision=1,
+        map_name=None,
+        opendrive=None,
+        map_key=None,
     ):
         self.scenario_id = scenario_id
-        self.stored = StoredScenario(revision, "Saved", map_name, blob, opendrive)
+        self.stored = StoredScenario(
+            revision, "Saved", map_name, blob, opendrive, map_key
+        )
 
     def get(self, scenario_id, *, with_opendrive=False):
         if scenario_id != self.scenario_id:
@@ -439,7 +448,7 @@ def saved_scenario(db_session, store):
             name_of_scenario="Saved",
             map=map_name,
             scenario_text=json.dumps({"scenario_text": list(groups), **blob}),
-            map_sha256=MapFiles(store).save(opendrive) if opendrive else None,
+            map_key=MapFiles(store).save(opendrive) if opendrive else None,
         )
         db_session.add(row)
         db_session.commit()
@@ -450,7 +459,6 @@ def saved_scenario(db_session, store):
 
 @pytest.fixture
 def run_output(monkeypatch, tmp_path):
-    """Send run metadata to a temporary directory."""
     from types import SimpleNamespace
 
     from app.routers import simulation

@@ -2,6 +2,13 @@ import hashlib
 
 import obstore
 from obstore.store import LocalStore, S3Store
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import Scenario, SimulationRun
+from app.services.simulation.contracts import RunStatus
+
+ACTIVE_RUNS = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.STOPPING)
 
 
 class MapFiles:
@@ -10,19 +17,26 @@ class MapFiles:
 
     def save(self, opendrive: str) -> str:
         data = opendrive.encode()
-        sha256 = hashlib.sha256(data).hexdigest()
+        key = f"maps/{hashlib.sha256(data).hexdigest()}.xodr"
         try:
-            obstore.head(self._store, f"maps/{sha256}.xodr")
+            obstore.head(self._store, key)
         except FileNotFoundError:
-            obstore.put(self._store, f"maps/{sha256}.xodr", data)
-        return sha256
+            obstore.put(self._store, key, data)
+        return key
 
-    def read(self, sha256: str) -> str:
-        return bytes(obstore.get(self._store, f"maps/{sha256}.xodr").bytes()).decode()
+    def read(self, key: str | None) -> str | None:
+        return bytes(obstore.get(self._store, key).bytes()).decode() if key else None
 
-    def read_catalog(self, name: str) -> str:
-        data = obstore.get(self._store, f"assets/maps/{name}.xodr").bytes()
-        return bytes(data).decode()
+    def catalog_map(self, name: str) -> str:
+        key = f"assets/maps/{name}.xodr"
+        obstore.head(self._store, key)
+        return key
 
-    def delete(self, sha256: str) -> None:
-        obstore.delete(self._store, f"maps/{sha256}.xodr")
+    def delete_unused(self, session: Session) -> None:
+        scenarios = session.scalars(select(Scenario.map_key))
+        runs = session.scalars(
+            select(SimulationRun.map_key).where(SimulationRun.status.in_(ACTIVE_RUNS))
+        )
+        used = {*scenarios, *runs}
+        stored = [item["path"] for item in obstore.list(self._store, "maps/").collect()]
+        obstore.delete(self._store, [key for key in stored if key not in used])

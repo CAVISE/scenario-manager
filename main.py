@@ -17,6 +17,7 @@ from app.database import (
     initialize_database,
 )
 from app.log_config import get_logger
+from app.maps.files import MapFiles
 from app.rate_limit import limiter
 from app.routers import (
     assets_router,
@@ -49,8 +50,10 @@ async def lifespan(app: FastAPI):
         log.warning("Cleanup failed: %s", e)
     try:
         upload_assets(get_store(), settings.base_dir / "assets")
+        with SessionLocal() as session:
+            MapFiles(get_store()).delete_unused(session)
     except Exception:
-        log.exception("Could not upload maps and models to storage")
+        log.exception("Could not sync maps and models with storage")
 
     yield
 

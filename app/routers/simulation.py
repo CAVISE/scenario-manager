@@ -20,7 +20,6 @@ from app.auth import require_roles
 from app.config import get_settings
 from app.database import SessionLocal
 from app.log_config import get_logger
-from app.maps.files import MapFiles
 from app.rate_limit import limiter
 from app.run_results import read_run_metadata, write_run_metadata
 from app.services.simulation.contracts import QueuedSimulation
@@ -278,7 +277,6 @@ def _start_simulation(
         map_name = body.map
         current_time = datetime.now().strftime("%Y_%m_%d_%H_%M_%S_%f")
         run_id = f"{map_name}_{current_time}"
-        map_sha256 = MapFiles(get_store()).save(body.xodr) if body.xodr else None
 
         write_run_metadata(
             run_id,
@@ -300,12 +298,12 @@ def _start_simulation(
             "max_ticks": body.max_ticks,
             "current_time": current_time,
             "run_id": run_id,
-            "map_sha256": map_sha256,
+            "map_key": body.map_key,
         }
         queued_run = QueuedSimulation(
             run_id=run_id,
             map_name=map_name,
-            scenario_raw=body.model_dump(exclude={"xodr"}),
+            scenario_raw=body.model_dump(),
             params=params,
         )
 

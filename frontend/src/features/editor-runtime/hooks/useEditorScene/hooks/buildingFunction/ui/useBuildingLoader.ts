@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three-stdlib';
-import { API_URL } from '@/VARS';
+import { ASSETS_URL } from '@/VARS';
 
 export function useBuildingLoader() {
   const buildingModelRef = useRef<THREE.Object3D | null>(null);
@@ -9,7 +9,7 @@ export function useBuildingLoader() {
   useEffect(() => {
     const loader = new GLTFLoader();
     loader.load(
-      `${API_URL}api/assets/models/skyscraper.glb`,
+      `${ASSETS_URL}models/skyscraper.glb`,
       (gltf) => {
         const model = gltf.scene;
         model.rotation.set(Math.PI / 2, 0, 0);

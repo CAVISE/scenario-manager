@@ -4,9 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three-stdlib';
 import { useEditorStore } from '@/store';
 import { useRSUMeshSync } from '../ui/useRSUMeshSync';
-import { API_URL } from '@/VARS';
-
-const MODELS = `${API_URL}api/assets/models/`;
+import { ASSETS_URL } from '@/VARS';
 
 const { refs } = vi.hoisted(() => ({
   refs: {
@@ -60,14 +58,14 @@ describe('RSU model selection', () => {
       );
       expect(refs.rsuRenderMeshesRef.current[0]).toBe(hydrant);
       expect(refs.rsuRenderMeshesRef.current.map((mesh) => mesh.name)).toEqual([
-        `${MODELS}hydrant.glb`,
-        `${MODELS}pedestrian_traffic_light.glb`,
+        `${ASSETS_URL}models/hydrant.glb`,
+        `${ASSETS_URL}models/pedestrian_traffic_light.glb`,
       ]);
       expect(useEditorStore.getState().RSUs.map((rsu) => rsu.model)).toEqual([
         'hydrant',
         'traffic-light',
       ]);
-      const templateMesh = templates.get(`${MODELS}hydrant.glb`)!
+      const templateMesh = templates.get(`${ASSETS_URL}models/hydrant.glb`)!
         .children[0] as THREE.Mesh;
       const dispose = vi.spyOn(templateMesh.geometry, 'dispose');
       act(() => {
@@ -77,11 +75,11 @@ describe('RSU model selection', () => {
       });
       await waitFor(() =>
         expect(refs.rsuRenderMeshesRef.current[0].name).toBe(
-          `${MODELS}pedestrian_traffic_light.glb`
+          `${ASSETS_URL}models/pedestrian_traffic_light.glb`
         )
       );
       expect(refs.rsuRenderMeshesRef.current[1].name).toBe(
-        `${MODELS}hydrant.glb`
+        `${ASSETS_URL}models/hydrant.glb`
       );
       expect(refs.rsuRenderMeshesRef.current[1]).not.toBe(hydrant);
       expect(dispose).not.toHaveBeenCalled();
