@@ -11,6 +11,8 @@ import type {
   ScenarioMutationResponse,
   ScenarioPageResponse,
   ScenarioPayload,
+  ScenarioVersionDetail,
+  ScenarioVersionPage,
 } from './types/IScenarioTypes';
 
 export const scenariosApi = {
@@ -29,6 +31,35 @@ export const scenariosApi = {
       .get(`api/v1/scenarios/${id}`)
       .json<ScenarioApiDetail>();
     return normalizeLoadedScenario(scenario) as ScenarioDetail;
+  },
+
+  listVersions: (id: string, offset = 0) =>
+    api
+      .get(`api/v1/scenarios/${encodeURIComponent(id)}/versions`, {
+        searchParams: { offset },
+      })
+      .json<ScenarioVersionPage>(),
+
+  getVersion: async (id: string, number: number): Promise<ScenarioDetail> => {
+    const [scenario, version] = await Promise.all([
+      api
+        .get(`api/v1/scenarios/${encodeURIComponent(id)}`)
+        .json<ScenarioApiDetail>(),
+      api
+        .get(`api/v1/scenarios/${encodeURIComponent(id)}/versions/${number}`)
+        .json<ScenarioVersionDetail>(),
+    ]);
+    return {
+      ...normalizeLoadedScenario({
+        ...scenario,
+        revision: version.number,
+        scenario_text: version.content,
+        file_: version.file_,
+        map: version.map,
+        preview: version.preview,
+      }),
+      latestRevision: version.latest_revision,
+    };
   },
 
   update: (payload: Partial<ScenarioPayload> & { scenario_id: string }) =>

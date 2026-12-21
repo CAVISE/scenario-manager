@@ -4,7 +4,8 @@ import { simulationApi } from '@/api/simulation';
 import type { ScenarioPreflightResult } from '@/api/types/simulationTypes';
 import { useNoticeWithToast } from '@/shared/ui/AppToast';
 import { useEditorStore } from '@/store';
-import { useEditorRefs } from '@editor/context';
+import { hasUnsavedScenarioChanges } from '@/shared/lib/scenarioDraftFingerprint';
+import { useEditorRefs, useHooks } from '@editor/context';
 import { getOdrMapOffsets } from '@editor/lib/getOdrMapOffsets';
 import { odrOffsetsToCarlaOffsets } from '@/shared/lib/coordinateTransform';
 import {
@@ -17,6 +18,7 @@ import {
   handleCreate,
   buildStartSimulationPayload,
   handleDelete,
+  handleLoad,
   handlePatch,
   handleRunSimulation,
 } from '../Handlers';
@@ -27,6 +29,7 @@ import type {
 
 export function useScenarioControls(): ScenarioControls {
   const { odrMapRef } = useEditorRefs();
+  const { updateSceneGraph, loadFile, setStep } = useHooks();
   const createMutation = useScenarioCreateMutation();
   const patchMutation = useScenarioPatchMutation();
   const deleteMutation = useScenarioDeleteMutation();
@@ -105,8 +108,46 @@ export function useScenarioControls(): ScenarioControls {
     }
   };
 
+  const openVersion = async (version: number | 'latest') => {
+    const state = useEditorStore.getState();
+    const id = state.Scenario.id.trim();
+    if (
+      !id ||
+      operationRef.current ||
+      startMutation.isPending ||
+      state.isMapLoading ||
+      state.simulationSession.phase === 'running'
+    )
+      return false;
+    if (
+      hasUnsavedScenarioChanges(state) &&
+      !window.confirm('Discard unsaved changes and open a saved version?')
+    )
+      return false;
+
+    operationRef.current = 'load';
+    setOperation('load');
+    setNotice('');
+    try {
+      return await handleLoad({
+        hasId: true,
+        scenarioIdInput: id,
+        version,
+        setNotice: notify,
+        updateSceneGraph,
+        loadFile,
+        setStep,
+        isCurrent: () => useEditorStore.getState().Scenario.id.trim() === id,
+      });
+    } finally {
+      operationRef.current = null;
+      setOperation(null);
+    }
+  };
+
   return {
     notice,
+    openVersion,
     operation,
     isBusy: operation !== null || startMutation.isPending,
     preflight,

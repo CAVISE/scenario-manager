@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { HTTPError } from 'ky';
 import { scenariosApi } from '@/api/scenarios';
 import { useEditorStore } from '@/store';
 import type {
@@ -11,6 +12,7 @@ export const scenarioKeys = {
   all: ['scenarios'] as const,
   detail: (id: string) => ['scenarios', id] as const,
   list: () => ['scenarios', 'list'] as const,
+  versions: (id: string) => ['scenarios', id, 'versions'] as const,
 };
 
 export function useScenariosListQuery(enabled: boolean) {
@@ -21,6 +23,15 @@ export function useScenariosListQuery(enabled: boolean) {
       return res.items;
     },
     enabled,
+  });
+}
+
+export function useScenarioVersionsQuery(id: string, offset = 0) {
+  return useQuery({
+    queryKey: [...scenarioKeys.versions(id), offset],
+    queryFn: () => scenariosApi.listVersions(id, offset),
+    staleTime: 0,
+    enabled: Boolean(id),
   });
 }
 
@@ -76,9 +87,17 @@ export function useScenarioPatchMutation() {
         ...payload,
         scenario_id: id,
       }),
-    onSuccess: (data, { id, payload }) => {
-      const p = payload as Record<string, unknown>;
+    onError: (error, { id }) => {
+      if (error instanceof HTTPError && error.response.status === 409) {
+        void queryClient.invalidateQueries({
+          queryKey: scenarioKeys.versions(id),
+        });
+      }
+    },
+    onSuccess: (data, { id, payload, syncEditor = true }) => {
       queryClient.invalidateQueries({ queryKey: scenarioKeys.detail(id) });
+      if (!syncEditor) return;
+      const p = payload as Record<string, unknown>;
 
       const update: Record<string, unknown> = { id };
       const name = p.name_of_scenario ?? p.scenario_name ?? p.name;

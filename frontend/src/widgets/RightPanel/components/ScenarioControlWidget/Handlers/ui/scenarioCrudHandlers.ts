@@ -3,6 +3,8 @@ import {
   validateUpdatePayload,
 } from '@/api/scenarioValidation';
 import { getApiErrorMessage } from '@/api/errors';
+import { HTTPError } from 'ky';
+import { hasUnsavedScenarioChanges } from '@/shared/lib/scenarioDraftFingerprint';
 import { useEditorStore } from '@/store';
 import {
   useScenarioCreateMutation,
@@ -56,7 +58,17 @@ export const handlePatch = async (
   if (!hasId) return false;
   try {
     const id = scenarioIdInput.trim();
-    const payload = buildScenarioPayload();
+    const state = useEditorStore.getState();
+    const { revision, latestRevision } = state.Scenario;
+    const historical =
+      latestRevision !== undefined && latestRevision !== revision;
+    const payload = {
+      ...(historical && !hasUnsavedScenarioChanges(state)
+        ? {}
+        : buildScenarioPayload()),
+      revision: latestRevision ?? revision,
+      source_version_number: revision,
+    };
     const validation = validateUpdatePayload(id, payload);
     if (!validation.ok) {
       setNotice(validation.message);
@@ -64,19 +76,32 @@ export const handlePatch = async (
     }
     const result = await patchMutation.mutateAsync({ id, payload });
     if (result?.revision) {
-      useEditorStore.getState().updateScenario({ revision: result.revision });
+      useEditorStore.getState().updateScenario({
+        revision: result.revision,
+        latestRevision: undefined,
+      });
     }
     useEditorStore.getState().setSceneExplicitlyCleared(false);
     useEditorStore.getState().markScenarioClean?.();
     setNotice(
       result?.warning
         ? `The scenario has been updated. ${result.warning}`
-        : 'The scenario has been updated.'
+        : historical && result?.revision
+          ? `Saved as version ${result.revision}. Previous versions are unchanged.`
+          : 'The scenario has been updated.'
     );
     return true;
   } catch (err) {
     console.error(err);
-    setNotice(await getApiErrorMessage(err, 'Failed to update the scenario.'));
+    const message = await getApiErrorMessage(
+      err,
+      'Failed to update the scenario.'
+    );
+    setNotice(
+      err instanceof HTTPError && err.response.status === 409
+        ? `${message} Your changes are still in the editor. Open Version history to review or load a saved version.`
+        : message
+    );
     return false;
   }
 };
