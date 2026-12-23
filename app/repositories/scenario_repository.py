@@ -2,11 +2,11 @@ from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Text, cast, func, select
+from sqlalchemy import Text, and_, cast, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, load_only
 
-from app.models import Scenario, ScenarioVersion
+from app.models import Scenario, ScenarioAccess, ScenarioVersion, User
 from app.repositories.development_user import ensure_development_user_id
 from app.repositories.scenario_repository_interface import IScenarioRepository
 
@@ -16,38 +16,44 @@ class ScenarioRepository(IScenarioRepository):
         self.session = session
 
     def list_scenarios(
-        self, offset: int, limit: int
+        self, user_id: int, offset: int, limit: int
     ) -> tuple[Sequence[dict[str, Any]], int]:
         default_preview = (
             select(ScenarioVersion.preview)
             .where(ScenarioVersion.id == Scenario.default_version_id)
             .scalar_subquery()
         )
-        rows = (
-            self.session.execute(
-                select(
-                    Scenario.id,
-                    Scenario.scenario_id,
-                    Scenario.name_of_scenario.label("name"),
-                    Scenario.annotation,
-                    default_preview.label("preview"),
-                )
-                .where(Scenario.is_archived.is_(False))
-                .order_by(Scenario.updated_at.desc(), Scenario.id.desc())
-                .offset(offset)
-                .limit(limit)
+        accessible = (
+            select(
+                Scenario.id,
+                Scenario.scenario_id,
+                Scenario.name_of_scenario.label("name"),
+                Scenario.annotation,
+                Scenario.owner_id,
+                ScenarioAccess.role.label("assigned_role"),
             )
-            .mappings()
-            .all()
+            .outerjoin(
+                ScenarioAccess,
+                and_(
+                    ScenarioAccess.scenario_id == Scenario.id,
+                    ScenarioAccess.user_id == user_id,
+                ),
+            )
+            .where(
+                Scenario.is_archived.is_(False),
+                or_(Scenario.owner_id == user_id, ScenarioAccess.user_id.is_not(None)),
+            )
         )
         total = (
-            self.session.scalar(
-                select(func.count())
-                .select_from(Scenario)
-                .where(Scenario.is_archived.is_(False))
-            )
+            self.session.scalar(select(func.count()).select_from(accessible.subquery()))
             or 0
         )
+        rows = self.session.execute(
+            accessible.add_columns(default_preview.label("preview"))
+            .order_by(Scenario.updated_at.desc(), Scenario.id.desc())
+            .offset(offset)
+            .limit(limit)
+        ).mappings()
         return [dict(row) for row in rows], total
 
     def get_scenario_detail(self, scenario_id: str) -> dict[str, Any] | None:
@@ -284,4 +290,24 @@ class ScenarioRepository(IScenarioRepository):
 
     def archive(self, scenario: Scenario) -> None:
         scenario.is_archived = True
+        self.session.commit()
+
+    def get_access(self, scenario_id: int, user_id: int) -> ScenarioAccess | None:
+        return self.session.get(ScenarioAccess, (scenario_id, user_id))
+
+    def list_access(self, scenario_id: int) -> Sequence[tuple[ScenarioAccess, str]]:
+        rows = self.session.execute(
+            select(ScenarioAccess, User.login)
+            .join(User, User.id == ScenarioAccess.user_id)
+            .where(ScenarioAccess.scenario_id == scenario_id)
+            .order_by(User.login)
+        )
+        return [(access, login) for access, login in rows]
+
+    def save_access(self, access: ScenarioAccess) -> None:
+        self.session.add(access)
+        self.session.commit()
+
+    def delete_access(self, access: ScenarioAccess) -> None:
+        self.session.delete(access)
         self.session.commit()

@@ -424,6 +424,12 @@ def test_two_editors_save_children_of_the_same_version(
     ]
     db_session.add_all(users)
     db_session.commit()
+    for user in users:
+        response = scenario_client.post(
+            "/api/v1/scenarios/sc-1/access",
+            json={"login": user.login, "role": "editor"},
+        )
+        assert response.status_code == 201
     monkeypatch.setenv("APP_ENVIRONMENT", "development")
     monkeypatch.setenv("AUTH_JWT_SECRET", "a" * 32)
     get_settings.cache_clear()
@@ -930,3 +936,129 @@ def test_delete_scenario_404_when_missing(scenario_client):
     response = scenario_client.delete("/api/v1/scenarios/missing")
     assert response.status_code == 404
     assert response.json()["detail"] == "Scenario not found"
+
+
+@pytest.fixture
+def scenario_users(scenario_client, db_session, monkeypatch):
+    monkeypatch.setenv("APP_ENVIRONMENT", "development")
+    monkeypatch.setenv("AUTH_JWT_SECRET", "a" * 32)
+    get_settings.cache_clear()
+    try:
+        users = [
+            User(login=login, password_hash="unused", role=role)
+            for login, role in (
+                ("owner", "operator"),
+                ("guest", "viewer"),
+                ("other", "admin"),
+            )
+        ]
+        db_session.add_all(users)
+        db_session.commit()
+        owner, guest, other = (
+            {"Authorization": f"Bearer {create_access_token(user)}"} for user in users
+        )
+        response = scenario_client.post(
+            "/api/v1/scenarios",
+            headers=owner,
+            json={"scenario_id": "shared", "name_of_scenario": "Shared"},
+        )
+        assert response.status_code == 201
+        yield owner, guest, other
+    finally:
+        get_settings.cache_clear()
+
+
+def test_private_scenario_hidden_even_from_another_admin(
+    scenario_client, scenario_users
+):
+    client = scenario_client
+    owner, _, other = scenario_users
+    url = "/api/v1/scenarios/shared"
+    assert client.get(url, headers=owner).json()["role"] == "owner"
+    assert client.get(f"{url}/access").status_code == 401
+    assert client.get("/api/v1/scenarios", headers=other).json()["total"] == 0
+    for path in (url, f"{url}/access", f"{url}/versions", f"{url}/versions/1"):
+        assert client.get(path, headers=other).status_code == 404
+    assert client.delete(url, headers=other).status_code == 404
+    save = {"scenario_id": "shared"}
+    assert client.patch(url, headers=other, json=save).status_code == 404
+
+
+def test_grant_scenario_access_validation(scenario_client, scenario_users, db_session):
+    client = scenario_client
+    owner, _, _ = scenario_users
+    url = "/api/v1/scenarios/shared"
+    access = f"{url}/access"
+    db_session.add(User(login="inactive", password_hash="unused", is_active=False))
+    db_session.commit()
+    grant = {"login": "guest", "role": "reader"}
+    for change, code in (
+        ({"login": "owner"}, 409),
+        ({"login": "missing"}, 404),
+        ({"login": "inactive"}, 404),
+        ({"role": "owner"}, 422),
+    ):
+        result = client.post(access, headers=owner, json=grant | change)
+        assert result.status_code == code
+    result = client.post(access, headers=owner, json=grant)
+    assert result.status_code == 201
+    assert client.get(access, headers=owner).json() == [result.json()]
+    assert client.post(access, headers=owner, json=grant).status_code == 409
+    assert client.delete(url, headers=owner).status_code == 200
+    assert client.get(access, headers=owner).status_code == 404
+
+
+def test_reader_promotion_demotion_and_revocation(scenario_client, scenario_users):
+    client = scenario_client
+    owner, guest, _ = scenario_users
+    url = "/api/v1/scenarios/shared"
+    access = f"{url}/access"
+    grant = {"login": "guest", "role": "reader"}
+    result = client.post(access, headers=owner, json=grant)
+    participant = f"{access}/{result.json()['user_id']}"
+    save = {"scenario_id": "shared", "scenario_name": "Shared"}
+    assert client.get(url, headers=guest).json()["role"] == "reader"
+    assert client.get(f"{url}/versions", headers=guest).json()["total"] == 1
+    assert client.get(f"{url}/versions/1", headers=guest).status_code == 200
+    assert client.patch(url, headers=guest, json=save).status_code == 403
+    promote = {"role": "editor"}
+    assert client.patch(participant, headers=guest, json=promote).status_code == 403
+    assert client.patch(participant, headers=owner, json=promote).status_code == 204
+    assert client.get(access, headers=guest).status_code == 403
+    assert client.post(access, headers=guest, json=grant).status_code == 403
+    assert client.delete(participant, headers=guest).status_code == 403
+    assert client.delete(url, headers=guest).status_code == 403
+    rename = save | {"scenario_name": "Changed"}
+    assert client.patch(url, headers=guest, json=rename).status_code == 403
+    retry = guest | {"Idempotency-Key": str(uuid4())}
+    assert client.patch(url, headers=retry, json=save).json()["revision"] == 2
+    demote = {"role": "reader"}
+    assert client.patch(participant, headers=owner, json=demote).status_code == 204
+    assert client.patch(url, headers=retry, json=save).status_code == 403
+    assert client.delete(participant, headers=owner).status_code == 204
+    assert client.patch(url, headers=retry, json=save).status_code == 404
+    assert client.get(f"{url}/versions/2", headers=guest).status_code == 404
+    assert client.get(access, headers=owner).json() == []
+
+
+def test_participant_roles_are_scoped_to_one_scenario(scenario_client, scenario_users):
+    client = scenario_client
+    owner, guest, other = scenario_users
+    url = "/api/v1/scenarios"
+    body = {"scenario_id": "second", "name_of_scenario": "Second"}
+    assert client.post(url, headers=other, json=body).status_code == 201
+    grant = {"login": "guest", "role": "reader"}
+    reader = client.post(f"{url}/shared/access", headers=owner, json=grant)
+    page = client.get(url, headers=guest, params={"limit": 1}).json()
+    assert page["total"] == 1 and page["items"][0]["role"] == "reader"
+    editor = grant | {"role": "editor"}
+    assert (
+        client.post(f"{url}/second/access", headers=other, json=editor).status_code
+        == 201
+    )
+    assert client.get(f"{url}/shared", headers=guest).json()["role"] == "reader"
+    assert client.get(f"{url}/second", headers=guest).json()["role"] == "editor"
+    participant = f"{url}/shared/access/{reader.json()['user_id']}"
+    assert client.delete(participant, headers=owner).status_code == 204
+    assert client.get(f"{url}/shared", headers=guest).status_code == 404
+    assert client.get(f"{url}/second", headers=guest).json()["role"] == "editor"

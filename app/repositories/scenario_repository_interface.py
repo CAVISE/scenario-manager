@@ -3,13 +3,13 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 from uuid import UUID
 
-from app.models import Scenario, ScenarioVersion
+from app.models import Scenario, ScenarioAccess, ScenarioVersion
 
 
 class IScenarioRepository(ABC):
     @abstractmethod
     def list_scenarios(
-        self, offset: int, limit: int
+        self, user_id: int, offset: int, limit: int
     ) -> tuple[Sequence[Mapping[str, Any]], int]:
         pass
 
@@ -80,4 +80,20 @@ class IScenarioRepository(ABC):
 
     @abstractmethod
     def archive(self, scenario: Scenario) -> None:
+        pass
+
+    @abstractmethod
+    def get_access(self, scenario_id: int, user_id: int) -> ScenarioAccess | None:
+        pass
+
+    @abstractmethod
+    def list_access(self, scenario_id: int) -> Sequence[tuple[ScenarioAccess, str]]:
+        pass
+
+    @abstractmethod
+    def save_access(self, access: ScenarioAccess) -> None:
+        pass
+
+    @abstractmethod
+    def delete_access(self, access: ScenarioAccess) -> None:
         pass

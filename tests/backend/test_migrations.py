@@ -36,6 +36,13 @@ def test_alembic_upgrade_creates_scenarios_table(tmp_path):
         "default_version_id",
         "is_archived",
     }
+    assert inspector.get_pk_constraint("scenario_access")["constrained_columns"] == [
+        "scenario_id",
+        "user_id",
+    ]
+    assert {
+        fk["referred_table"] for fk in inspector.get_foreign_keys("scenario_access")
+    } == {"users", "scenarios"}
     assert scenario_columns["owner_id"]["nullable"] is False
     assert any(
         key["constrained_columns"] == ["id", "default_version_id"]

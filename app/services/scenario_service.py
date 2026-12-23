@@ -20,16 +20,14 @@ from app.schemas import (
     UpdateScenarioRequest,
     UploadScenarioRequest,
 )
+from app.services.scenario_access_service import (
+    ScenarioAccessService,
+    ScenarioConflictError,
+    ScenarioNotFoundError,
+    ScenarioPermissionError,
+)
 
 log = get_logger(__name__)
-
-
-class ScenarioNotFoundError(Exception):
-    pass
-
-
-class ScenarioConflictError(Exception):
-    pass
 
 
 class InvalidScenarioContentError(Exception):
@@ -71,14 +69,19 @@ def _scenario_text_has_content(scenario_text: str | None) -> bool:
 
 
 class ScenarioService:
-    def __init__(self, repository: IScenarioRepository):
+    def __init__(self, repository: IScenarioRepository, access: ScenarioAccessService):
+        self.access = access
         self.repository = repository
 
-    def list_scenarios(self, offset: int, limit: int) -> ScenarioPage:
-        rows, total = self.repository.list_scenarios(offset, limit)
+    def list_scenarios(self, user_id: int, offset: int, limit: int) -> ScenarioPage:
+        rows, total = self.repository.list_scenarios(user_id, offset, limit)
         return ScenarioPage(
             items=[
                 ScenarioSummary(
+                    owner_id=row["owner_id"],
+                    role="owner"
+                    if row["owner_id"] == user_id
+                    else row["assigned_role"],
                     id=row["id"],
                     scenario_id=str(row["scenario_id"]),
                     name=row["name"],
@@ -92,16 +95,18 @@ class ScenarioService:
             limit=limit,
         )
 
-    def get_scenario(self, scenario_id: str) -> ScenarioDetail:
+    def get_scenario(self, scenario_id: str, user_id: int) -> ScenarioDetail:
         log.info("action=get_scenario scenario_id=%s", scenario_id)
+        scenario, role = self.access.require(scenario_id, user_id)
         row = self.repository.get_scenario_detail(scenario_id)
         if row is None:
             raise ScenarioNotFoundError("Scenario not found")
-        return ScenarioDetail(**row)
+        return ScenarioDetail(**row, owner_id=scenario.owner_id, role=role)
 
     def list_versions(
-        self, scenario_id: str, offset: int, limit: int
+        self, scenario_id: str, user_id: int, offset: int, limit: int
     ) -> ScenarioVersionPage:
+        self.access.require(scenario_id, user_id)
         page = self.repository.list_versions(scenario_id, offset, limit)
         if page is None:
             raise ScenarioNotFoundError("Scenario not found")
@@ -115,7 +120,10 @@ class ScenarioService:
             default_version_id=default_version_id,
         )
 
-    def get_version(self, scenario_id: str, number: int) -> ScenarioVersionDetail:
+    def get_version(
+        self, scenario_id: str, number: int, user_id: int
+    ) -> ScenarioVersionDetail:
+        self.access.require(scenario_id, user_id)
         row = self.repository.get_version_detail(scenario_id, number)
         if row is None:
             raise ScenarioNotFoundError("Scenario version not found")
@@ -131,8 +139,7 @@ class ScenarioService:
             raise ScenarioConflictError("Scenario with this ID already exists")
 
         content = _normalize_scenario_blob(body.scenario)
-        if user_id is None:
-            user_id = self.repository.ensure_development_user_id()
+        user_id = self.access.resolve_user_id(user_id)
         scenario = Scenario(
             scenario_id=scenario_id,
             name_of_scenario=body.name_of_scenario,
@@ -155,7 +162,7 @@ class ScenarioService:
         self,
         body: UpdateScenarioRequest,
         *,
-        user_id: int | None,
+        user_id: int,
         idempotency_key: uuid.UUID | None,
     ) -> tuple[int, int]:
         log.info("action=update_scenario scenario_id=%s", body.scenario_id)
@@ -168,12 +175,9 @@ class ScenarioService:
             )
             request_hash = hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
-        scenario = self.repository.get_active(body.scenario_id, for_update=True)
-        if scenario is None:
-            raise ScenarioNotFoundError("Scenario not found")
-
-        if user_id is None:
-            user_id = self.repository.ensure_development_user_id()
+        scenario, role = self.access.require(
+            body.scenario_id, user_id, "editor", for_update=True
+        )
         if idempotency_key is not None:
             existing = self.repository.get_version_by_key(scenario.id, idempotency_key)
             if existing is not None:
@@ -185,6 +189,13 @@ class ScenarioService:
                         "Idempotency-Key was used for another save"
                     )
                 return existing.id, existing.iid
+
+        if (
+            body.scenario_name is not None
+            and body.scenario_name != scenario.name_of_scenario
+            and role != "owner"
+        ):
+            raise ScenarioPermissionError("Only the owner can rename a scenario")
 
         previous = self.repository.get_version(scenario.id)
         if previous is None:
@@ -275,9 +286,9 @@ class ScenarioService:
         )
         return version_id, iid
 
-    def delete_scenario(self, scenario_id: str) -> None:
+    def delete_scenario(self, scenario_id: str, user_id: int) -> None:
         log.info("action=delete_scenario scenario_id=%s", scenario_id)
-        scenario = self.repository.get_active(scenario_id)
-        if scenario is None:
-            raise ScenarioNotFoundError("Scenario not found")
+        scenario, _ = self.access.require(
+            scenario_id, user_id, "owner", for_update=True
+        )
         self.repository.archive(scenario)
