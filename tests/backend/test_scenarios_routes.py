@@ -568,6 +568,30 @@ def test_save_without_source_continues_default_even_if_another_branch_is_newer(
     assert version["default_version_id"] == saved.json()["version_id"]
 
 
+def test_editor_save_after_a_branch_checks_the_default_version(
+    scenario_client, db_session
+):
+    add_scenario(db_session, scenario_text='{"scenario_text":[]}')
+    url = "/api/v1/scenarios/sc-1"
+    scenario_client.patch(url, json={"scenario_id": "sc-1", "preview": "default"})
+    scenario_client.patch(
+        url, json={"scenario_id": "sc-1", "source_version_number": 1, "preview": "x"}
+    )
+    opened = scenario_client.get(url).json()["revision"]
+
+    latest = scenario_client.patch(
+        url, json={"scenario_id": "sc-1", "expected_revision": 3, "preview": "y"}
+    )
+    saved = scenario_client.patch(
+        url, json={"scenario_id": "sc-1", "expected_revision": opened, "preview": "z"}
+    )
+
+    assert opened == 2
+    assert latest.status_code == 409
+    assert saved.status_code == 200
+    assert scenario_client.get(url).json()["revision"] == saved.json()["revision"] == 4
+
+
 def test_restore_scenario_appends_copy_of_selected_version(scenario_client, db_session):
     content = {"scenario_text": []}
     scenario = add_scenario(

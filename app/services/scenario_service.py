@@ -194,13 +194,6 @@ class ScenarioService:
         previous = self.repository.get_version(scenario.id)
         if previous is None:
             raise MissingScenarioHistoryError("Scenario version history is missing")
-        if (
-            body.expected_revision is not None
-            and body.expected_revision != previous.iid
-        ):
-            raise ScenarioConflictError(
-                "Scenario was changed in another session; reload before saving"
-            )
 
         if body.source_version_number is not None:
             source = self.repository.get_version(
@@ -208,6 +201,7 @@ class ScenarioService:
             )
             if source is None:
                 raise ScenarioNotFoundError("Scenario version not found")
+            checked = previous
         else:
             if scenario.default_version_id is None:
                 raise MissingScenarioHistoryError("Scenario default version is missing")
@@ -216,6 +210,11 @@ class ScenarioService:
             )
             if source is None:
                 raise MissingScenarioHistoryError("Scenario default version is missing")
+            checked = source
+        if body.expected_revision is not None and body.expected_revision != checked.iid:
+            raise ScenarioConflictError(
+                "Scenario was changed in another session; reload before saving"
+            )
 
         incoming_groups = extract_scenario_groups(body.scenario)
         incoming_is_empty = not incoming_groups or all(

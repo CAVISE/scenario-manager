@@ -384,7 +384,10 @@ class UpdateScenarioRequest(BaseModel):
     expected_revision: int | None = Field(
         default=None,
         ge=1,
-        description="Optional check that the latest version still has this number.",
+        description=(
+            "Optional check that the default version still has this number; "
+            "with source_version_number, the latest version."
+        ),
     )
     source_version_number: int | None = Field(
         default=None,
