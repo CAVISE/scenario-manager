@@ -24,28 +24,6 @@ export function useScenariosListQuery(enabled: boolean) {
   });
 }
 
-export function useScenarioDetailQuery(id: string | null) {
-  const updateScenario = useEditorStore((s) => s.updateScenario);
-
-  return useQuery({
-    queryKey: id ? scenarioKeys.detail(id) : scenarioKeys.all,
-    enabled: !!id,
-    queryFn: async () => {
-      if (!id) throw new Error('scenario id is required');
-      const data = await scenariosApi.get(id);
-      updateScenario({
-        id: data.scenario_id ?? '',
-        name: data.scenario_name ?? data.name_of_scenario ?? '',
-        weather: data.weather ?? '',
-        description: data.description ?? '',
-        file_: data.file_ ?? null,
-        revision: data.revision,
-      });
-      return data;
-    },
-  });
-}
-
 export function useScenarioCreateMutation() {
   const queryClient = useQueryClient();
 
@@ -77,18 +55,22 @@ export function useScenarioPatchMutation() {
         scenario_id: id,
       }),
     onSuccess: (data, { id, payload }) => {
-      const p = payload as Record<string, unknown>;
       queryClient.invalidateQueries({ queryKey: scenarioKeys.detail(id) });
-
-      const update: Record<string, unknown> = { id };
-      const name = p.name_of_scenario ?? p.scenario_name ?? p.name;
-      if (name !== undefined) update.name = name;
-      if (p.description !== undefined) update.description = p.description;
-      if (p.weather !== undefined) update.weather = p.weather;
-      if (p.file_ !== undefined) update.file_ = p.file_;
-      if (data.revision !== undefined) update.revision = data.revision;
-
-      updateScenario(update as Parameters<typeof updateScenario>[0]);
+      // The editor follows only the scenario it has open, and its own saves
+      // update it themselves, so edits typed meanwhile are not undone.
+      if (
+        useEditorStore.getState().Scenario.id !== id ||
+        payload.scenario !== undefined
+      ) {
+        return;
+      }
+      // What is left is the scenario list's description edit.
+      updateScenario({
+        ...(payload.description != null && {
+          description: payload.description,
+        }),
+        ...(data.revision != null && { revision: data.revision }),
+      });
     },
   });
 }
@@ -101,7 +83,14 @@ export function useScenarioDeleteMutation() {
     onSuccess: (_data, { id }) => {
       queryClient.removeQueries({ queryKey: scenarioKeys.detail(id) });
       queryClient.invalidateQueries({ queryKey: scenarioKeys.list() });
-      updateScenario({ id: '', name: '', weather: '', file_: null });
+      if (useEditorStore.getState().Scenario.id !== id) return;
+      updateScenario({
+        id: '',
+        revision: undefined,
+        name: '',
+        weather: '',
+        file_: null,
+      });
     },
   });
 }

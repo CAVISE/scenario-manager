@@ -2,6 +2,8 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query
+from fastapi.exceptions import RequestValidationError
+from pydantic import ValidationError
 
 from app.auth import AuthenticatedUser, require_roles
 from app.dependencies import get_scenario_service
@@ -91,6 +93,8 @@ def create_scenario_v1(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except InvalidScenarioContentError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ValidationError as exc:
+        raise _scenario_error(exc) from exc
 
     return ScenarioMutationResponse(
         status="success",
@@ -126,6 +130,8 @@ def update_scenario_v1(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except InvalidScenarioContentError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ValidationError as exc:
+        raise _scenario_error(exc) from exc
     except MissingScenarioHistoryError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
@@ -153,4 +159,11 @@ def delete_scenario_v1(scenario_id: str, service: ScenarioServiceDependency):
         status="success",
         message="Scenario deleted",
         scenario_id=scenario_id,
+    )
+
+
+def _scenario_error(exc: ValidationError) -> RequestValidationError:
+    errors = exc.errors(include_url=False, include_context=False)
+    return RequestValidationError(
+        [{**error, "loc": ("body", "scenario", *error["loc"])} for error in errors]
     )

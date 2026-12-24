@@ -101,7 +101,7 @@ class LocalPlanner(object):
         self._buffer_size = config_yaml['buffer_size']
 
         # global route
-        self.waypoints_queue = deque(maxlen=20000)
+        self.waypoints_queue = deque()
         # waypoint route
         self._waypoint_buffer = deque(maxlen=self._buffer_size)
         # trajectory buffer

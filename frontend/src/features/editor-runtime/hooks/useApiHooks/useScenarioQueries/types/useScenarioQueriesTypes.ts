@@ -7,13 +7,9 @@ export interface ScenarioCreateVariables {
 
 export interface ScenarioPatchVariables {
   id: string;
-  payload: Partial<ScenarioPayload> & {
-    weather?: string;
-    file_?: string | null;
-  };
+  payload: Partial<ScenarioPayload>;
 }
 
 export interface ScenarioDeleteVariables {
   id: string;
-  payload: ScenarioPayload;
 }

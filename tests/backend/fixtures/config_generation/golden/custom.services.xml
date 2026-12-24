@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<services>
+	<service type="cavise.application.CosimService">
+		<listener port="3003"/>
+		<filters>
+		    <name pattern="cav-.*"/>
+		</filters>
+	</service>
+</services>
