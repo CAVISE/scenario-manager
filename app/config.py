@@ -35,7 +35,6 @@ class Settings(BaseSettings):
     db_encoding: str
 
     base_dir: Path = BASE_DIR
-    xodr_dir: Path = BASE_DIR / "assets" / "xodrs"
     eval_dir: Path = BASE_DIR / "evaluation_outputs"
     log_dir: Path = BASE_DIR / "logs"
 

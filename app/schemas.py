@@ -19,7 +19,6 @@ from app.config_generation.generator import ConfigFileSpec
 from app.scenario_format.base import MaxTicks
 from app.scenario_format.content import ScenarioContent
 from app.scenario_validation import (
-    MAX_OPENDRIVE_LEN,
     extract_scenario_groups,
     validate_attack_numbers,
     validate_map_name,
@@ -53,7 +52,7 @@ class RunRequest(BaseModel):
     )
     scenario: list[dict] = Field(default_factory=list)
     attacks: list[dict] = Field(default_factory=list)
-    xodr: Optional[str] = Field(default=None, max_length=MAX_OPENDRIVE_LEN)
+    map_key: Optional[str] = None
     scenario_id: Optional[str] = None
 
     @field_validator("map", mode="before")
@@ -69,11 +68,6 @@ class RunRequest(BaseModel):
     @classmethod
     def validate_optional_scenario_id(cls, value: Any) -> str | None:
         return validate_scenario_id(value, required=False)
-
-    @field_validator("xodr", mode="before")
-    @classmethod
-    def validate_xodr(cls, value: Any) -> str | None:
-        return validate_opendrive(value)
 
     @field_validator("scenario")
     @classmethod
@@ -171,28 +165,14 @@ class ChangePasswordRequest(ResetPasswordRequest):
     current_password: str = Field(..., min_length=1, max_length=256)
 
 
-class _CarlaOpenDriveRequest(BaseModel):
-    xodr: Optional[str] = Field(
-        default=None,
-        max_length=MAX_OPENDRIVE_LEN,
-        description="CARLA OpenDRIVE for maps whose CARLA file differs from "
-        "the editor's (osm-area, strogino); rejected for other maps",
-    )
-
-    @field_validator("xodr", mode="before")
-    @classmethod
-    def validate_xodr(cls, value: Any) -> str | None:
-        return validate_opendrive(value)
-
-
-class SavedScenarioRunRequest(_CarlaOpenDriveRequest):
+class SavedScenarioRunRequest(BaseModel):
     """A run of a saved scenario; the backend builds the configs."""
 
     revision: int = Field(ge=1, description="The revision the user saw")
     max_ticks: Optional[MaxTicks] = None
 
 
-class ScenarioDraftCheckRequest(_CarlaOpenDriveRequest):
+class ScenarioDraftCheckRequest(BaseModel):
     """The editor's scenario as it would be saved; it is checked, not stored."""
 
     map: Optional[str] = Field(default=None, max_length=128)

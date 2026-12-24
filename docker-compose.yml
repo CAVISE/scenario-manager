@@ -9,6 +9,7 @@ services:
       - "8000:8000"
     volumes:
       - simulation_results:/app/evaluation_outputs
+      - ./assets:/app/assets:ro
     env_file:
       - ./.env
     environment:

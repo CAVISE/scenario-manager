@@ -1,5 +1,6 @@
 export const CACHE_KEY = 'cached_xodr';
-export const MAP_PATH = './data.xodr';
+export const MAP_FILE = 'data.xodr';
+export const MAP_PATH = `./${MAP_FILE}`;
 export const DEFAULT_COLOR = '00ff00';
 
 export const ODR_MAP_OPTIONS = {

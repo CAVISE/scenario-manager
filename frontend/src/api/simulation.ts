@@ -1,7 +1,7 @@
 import { api, LARGE_REQUEST_TIMEOUT_MS, scenarioPath } from './client';
 import type {
   SavedRunRequest,
-  ScenarioDraftCheck,
+  ScenarioDraft,
   ScenarioPreflightResult,
   StartSimulationResponse,
 } from './types/simulationTypes';
@@ -9,7 +9,7 @@ import type {
 /** Checks of the editor's scenario and runs of a saved revision; the backend
  * builds every config. */
 export const simulationApi = {
-  validate: (request: ScenarioDraftCheck) =>
+  validate: (request: ScenarioDraft) =>
     api
       .post('api/v1/scenarios/validate', {
         json: request,

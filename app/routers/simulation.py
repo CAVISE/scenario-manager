@@ -46,7 +46,7 @@ from app.services.simulation.validation import preflight_entity_issues
 from app.services.simulation.worker import launch_worker, stop_worker
 from app.routers.simulation_results import add_result_routes
 from app.dependencies import get_scenario_run_planner
-from app.storage import build_store
+from app.storage import get_store
 from app.schemas import (
     ResultRun,
     RunDetailResponse,
@@ -92,7 +92,7 @@ def _run_lifecycle_service() -> RunLifecycleService:
 
 @lru_cache
 def _run_files() -> RunFiles:
-    return RunFiles(build_store(get_settings()), _run_file_repository)
+    return RunFiles(get_store(), _run_file_repository)
 
 
 def _save_run_record(queued_run: QueuedSimulation, status: str = "queued") -> None:
@@ -273,21 +273,10 @@ def _start_simulation(
     body: RunRequest, scenario_revision: int
 ) -> StartSimulationResponse:
     """Queue the run; the worker starts it once CARLA is free."""
-    settings = get_settings()
-
     try:
         map_name = body.map
         current_time = datetime.now().strftime("%Y_%m_%d_%H_%M_%S_%f")
         run_id = f"{map_name}_{current_time}"
-
-        custom_xodr_path = None
-        if body.xodr:
-            xodr_dir = settings.xodr_dir
-            xodr_dir.mkdir(parents=True, exist_ok=True)
-            custom_xodr_path = xodr_dir / f"{run_id}.xodr"
-            temporary_xodr_path = custom_xodr_path.with_suffix(".xodr.tmp")
-            temporary_xodr_path.write_text(body.xodr, encoding="utf-8")
-            temporary_xodr_path.replace(custom_xodr_path)
 
         write_run_metadata(
             run_id,
@@ -309,14 +298,12 @@ def _start_simulation(
             "max_ticks": body.max_ticks,
             "current_time": current_time,
             "run_id": run_id,
-            "xodr_path": str(custom_xodr_path) if custom_xodr_path else None,
+            "map_key": body.map_key,
         }
         queued_run = QueuedSimulation(
             run_id=run_id,
             map_name=map_name,
-            # The run reads the OpenDRIVE from xodr_path; a copy here would put
-            # up to 40 MB into the run record.
-            scenario_raw=body.model_dump(exclude={"xodr"}),
+            scenario_raw=body.model_dump(),
             params=params,
         )
 
@@ -383,12 +370,7 @@ def run_saved_scenario(
 ):
     """Queue a run of the given saved revision; the backend builds its configs."""
     try:
-        plan = planner.plan(
-            scenario_id,
-            body.revision,
-            max_ticks=body.max_ticks,
-            carla_opendrive=body.xodr,
-        )
+        plan = planner.plan(scenario_id, body.revision, max_ticks=body.max_ticks)
     except RunPlanError as exc:
         raise _issues_error([_plan_issue(exc)]) from exc
     run, checked = _check(plan)
@@ -411,7 +393,7 @@ def validate_scenario_draft(
     """Check that the editor's scenario, unsaved changes included, can run.
     Nothing is stored: no scenario, revision or run is created."""
     try:
-        plan = planner.plan_draft(body.scenario, body.map, carla_opendrive=body.xodr)
+        plan = planner.plan_draft(body.scenario, body.map)
     except ValidationError as error:
         return ScenarioValidationResponse(
             valid=False, issues=_schema_issues(error, prefix=("scenario",))

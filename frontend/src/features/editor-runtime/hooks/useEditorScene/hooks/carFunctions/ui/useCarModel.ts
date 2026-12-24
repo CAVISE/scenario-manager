@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OBJLoader } from 'three-stdlib';
+import { ASSETS_URL } from '@/VARS';
 
 export function useCarModel() {
   const carModelRef = useRef<THREE.Object3D | null>(null);
@@ -9,7 +10,7 @@ export function useCarModel() {
 
   useEffect(() => {
     loaderRef.current.load(
-      '/Car.obj',
+      `${ASSETS_URL}models/Car.obj`,
       (obj) => {
         obj.rotation.x = Math.PI / 2;
         carModelRef.current = obj;

@@ -2,14 +2,18 @@
 revision, or from the editor's unsaved scenario to check it."""
 
 import dataclasses
-import hashlib
 from dataclasses import dataclass
 from typing import Any
 
 from app.config_generation.document import ScenarioDocument
 from app.config_generation.generator import ConfigGenerator, GenerationError
-from app.log_config import get_logger
-from app.maps.catalog import MAP_OFFSETS, carla_map_name, has_own_carla_opendrive
+from app.maps.catalog import (
+    MAP_OFFSETS,
+    STANDARD_MAPS,
+    carla_map_name,
+    has_own_carla_opendrive,
+)
+from app.maps.files import MapFiles
 from app.repositories.scenario_reader_interface import IScenarioReader
 from app.scenario_format.base import EditorMapOffsets
 from app.scenario_format.content import (
@@ -18,8 +22,6 @@ from app.scenario_format.content import (
     read_scenario_content,
 )
 from app.services.scenario_documents import load_scenario
-
-log = get_logger(__name__)
 
 DEFAULT_MAX_TICKS = 2000
 
@@ -42,7 +44,7 @@ class RunPlan:
     scenario: list[dict[str, Any]]
     attacks: list[dict[str, Any]]
     map_offsets: dict[str, float]
-    xodr: str | None
+    map_key: str | None
 
     def as_request(self) -> dict[str, Any]:
         """The fields of the RunRequest the run starts from."""
@@ -50,9 +52,12 @@ class RunPlan:
 
 
 class ScenarioRunPlanner:
-    def __init__(self, reader: IScenarioReader, opencda: ConfigGenerator):
+    def __init__(
+        self, reader: IScenarioReader, opencda: ConfigGenerator, maps: MapFiles
+    ):
         self._reader = reader
         self._opencda = opencda
+        self._maps = maps
 
     def plan(
         self,
@@ -60,7 +65,6 @@ class ScenarioRunPlanner:
         revision: int,
         *,
         max_ticks: int | None = None,
-        carla_opendrive: str | None = None,
     ) -> RunPlan:
         """The run of the given saved revision."""
         loaded = load_scenario(self._reader, scenario_id, revision, with_opendrive=True)
@@ -69,17 +73,12 @@ class ScenarioRunPlanner:
             loaded.document,
             scenario_id=scenario_id,
             scenario_name=loaded.stored.name,
-            opendrive=loaded.stored.opendrive,
+            map_key=loaded.stored.map_key,
             max_ticks=max_ticks,
-            carla_opendrive=carla_opendrive,
         )
 
     def plan_draft(
-        self,
-        scenario: dict[str, Any] | list[Any],
-        map_name: str | None,
-        *,
-        carla_opendrive: str | None = None,
+        self, scenario: dict[str, Any] | list[Any], map_name: str | None
     ) -> RunPlan:
         """The run an unsaved scenario would get, to check it; nothing is
         stored. Raises pydantic.ValidationError when a save would."""
@@ -89,9 +88,8 @@ class ScenarioRunPlanner:
             ScenarioDocument.from_content(content, map_name=map_name),
             scenario_id=None,
             scenario_name="",
-            opendrive=None,
+            map_key=None,
             max_ticks=None,
-            carla_opendrive=carla_opendrive,
         )
 
     def _plan(
@@ -101,9 +99,8 @@ class ScenarioRunPlanner:
         *,
         scenario_id: str | None,
         scenario_name: str,
-        opendrive: str | None,
+        map_key: str | None,
         max_ticks: int | None,
-        carla_opendrive: str | None,
     ) -> RunPlan:
         try:
             (config,) = self._opencda.generate(document)
@@ -124,8 +121,22 @@ class ScenarioRunPlanner:
             ],
             attacks=document.settings.attacks,
             map_offsets=_carla_offsets(offsets, carla_map),
-            xodr=_carla_opendrive(document.map, opendrive, carla_opendrive),
+            map_key=self._carla_map_key(document.map, carla_map, map_key),
         )
+
+    def _carla_map_key(
+        self, editor_map: str, carla_map: str, saved: str | None
+    ) -> str | None:
+        if carla_map in STANDARD_MAPS:
+            return None
+        if not has_own_carla_opendrive(editor_map):
+            return saved
+        try:
+            return self._maps.catalog_map(carla_map)
+        except FileNotFoundError as exc:
+            raise RunPlanError(
+                f"Map {carla_map} is missing from storage", code="run.map_missing"
+            ) from exc
 
 
 def _carla_offsets(
@@ -137,28 +148,3 @@ def _carla_offsets(
         return {"x": offsets.x, "y": -offsets.y}
     x, y = MAP_OFFSETS.get(carla_map, (0.0, 0.0))
     return {"x": x, "y": y}
-
-
-def _carla_opendrive(
-    editor_map: str, saved: str | None, sent: str | None
-) -> str | None:
-    """The OpenDRIVE CARLA loads: the sent one for maps whose CARLA file differs
-    from the editor's, else the saved editor map, else none (load by name)."""
-    if has_own_carla_opendrive(editor_map):
-        if not sent:
-            raise RunPlanError(
-                f"Map {editor_map} needs its CARLA OpenDRIVE sent with the run",
-                code="run.xodr_required",
-            )
-        log.info(
-            "Run uses a sent OpenDRIVE for %s (sha256 %s)",
-            editor_map,
-            hashlib.sha256(sent.encode("utf-8", "surrogatepass")).hexdigest(),
-        )
-        return sent
-    if sent:
-        raise RunPlanError(
-            f"Map {editor_map} runs on its saved OpenDRIVE; do not send another",
-            code="run.xodr_unexpected",
-        )
-    return saved or None

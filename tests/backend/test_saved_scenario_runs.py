@@ -1,3 +1,4 @@
+import obstore
 import pytest
 
 from app.run_results import read_run_metadata
@@ -40,7 +41,7 @@ def test_saved_scenario_run_reports_plan_errors_as_issues(
     run = scenario_client.post("/api/v1/scenarios/sc-1/runs", json={"revision": 1})
 
     assert run.status_code == 422
-    assert run.json()["detail"]["issues"][0]["code"] == "run.xodr_required"
+    assert run.json()["detail"]["issues"][0]["code"] == "run.map_missing"
 
 
 @pytest.mark.parametrize(
@@ -112,16 +113,17 @@ def test_preflight_checks_the_draft_without_saving_it(
     assert simulation._run_repository.method_calls == []
 
 
-def test_preflight_needs_the_carla_opendrive_of_a_profile_map(scenario_client):
+def test_preflight_takes_the_carla_opendrive_of_a_profile_map_from_storage(
+    scenario_client, store
+):
     group = _group(ROUTED_CAR)
-    xodr = "<?xml version='1.0'?><OpenDRIVE></OpenDRIVE>"
 
     missing = _check_draft(scenario_client, group, map="osm-area.viewer")
-    sent = _check_draft(scenario_client, group, map="osm-area.viewer", xodr=xodr)
+    obstore.put(store, "assets/maps/osm-area.xodr", b"<OpenDRIVE></OpenDRIVE>")
+    stored = _check_draft(scenario_client, group, map="osm-area.viewer")
 
-    assert missing.json()["valid"] is False
-    assert missing.json()["issues"][0]["code"] == "run.xodr_required"
-    assert sent.json()["valid"] is True
+    assert missing.json()["issues"][0]["code"] == "run.map_missing"
+    assert stored.json()["valid"] is True
 
 
 def test_preflight_reports_content_a_save_would_refuse(scenario_client):

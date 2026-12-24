@@ -1,10 +1,11 @@
+import { ASSETS_URL } from '@/VARS';
 import { CACHE_KEY } from '../../../constants/openDriveConstants';
 import { readXodrFromIndexedDb, writeXodrToIndexedDb } from './xodrIndexedDb';
 
 const XODR_EXT = '.xodr';
 const MAP_NAME_KEY = 'cached_xodr_name';
 const LEGACY_CONTENT_CACHE_KEY = 'cached_xodr_content';
-export const DEFAULT_XODR = 'data.xodr';
+export const DEFAULT_XODR = 'Town10HD.xodr';
 export const LARGE_XODR = 'osm-area-20261021.viewer.xodr';
 
 const CARLA_MAPS = [
@@ -152,8 +153,11 @@ export function isLargeXodrSelected(): boolean {
 export async function fetchXodrText(mapName: string): Promise<string> {
   const candidates = buildCandidates(mapName);
   for (const candidate of candidates) {
-    const response = await fetch(`./${candidate}`);
-    if (!response.ok) continue;
+    const response = await fetch(`${ASSETS_URL}maps/${candidate}`);
+    if (response.status === 404) continue;
+    if (!response.ok) {
+      throw new Error(`Failed to load map ${candidate}: ${response.status}`);
+    }
     const text = await response.text();
     if (isOpenDrive(text)) return text;
   }
@@ -197,46 +201,6 @@ export async function resolveXodrTextForSimulation(
     console.error(e);
     return undefined;
   }
-}
-
-/**
- * CARLA's OpenDRIVE file of each editor map (named without .xodr) that CARLA
- * loads from another file; the same maps as _CARLA_MAP_OF_EDITOR_MAP in the
- * backend's app/maps/catalog.py.
- */
-const CARLA_XODR_OF_EDITOR_MAP: Readonly<Record<string, string>> = {
-  'osm-area.viewer': 'osm-area.xodr',
-  'osm-area-20261021.viewer': 'osm-area-20261021.xodr',
-  'osm-area-20261030-certified.viewer': 'osm-area-20261030-certified.xodr',
-  'strogino-smoke-certified.viewer': 'strogino-smoke-certified.xodr',
-  strogino_modified_viewer: 'strogino_modified.xodr',
-};
-
-/**
- * The CARLA OpenDRIVE of a map listed above; undefined for every other map,
- * whose OpenDRIVE the backend already has (and refuses from the editor).
- */
-export async function fetchCarlaOnlyXodr(
-  editorMapName: string
-): Promise<string | undefined> {
-  if (
-    !Object.prototype.hasOwnProperty.call(
-      CARLA_XODR_OF_EDITOR_MAP,
-      editorMapName
-    )
-  ) {
-    return undefined;
-  }
-  const file = CARLA_XODR_OF_EDITOR_MAP[editorMapName];
-  const response = await fetch(`./${file}`);
-  if (!response.ok) {
-    throw new Error(`Failed to load runtime OpenDRIVE map: ${file}`);
-  }
-  const text = await response.text();
-  if (!isOpenDrive(text)) {
-    throw new Error(`Runtime map is not valid OpenDRIVE: ${file}`);
-  }
-  return text;
 }
 
 let preloadPromise: Promise<void> | null = null;

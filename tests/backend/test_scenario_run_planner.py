@@ -1,11 +1,13 @@
+import obstore
 import pytest
 import yaml
 from pydantic import ValidationError
 
 from app.config_generation.generators.opencda.generator import OpenCdaGenerator
+from app.maps.files import MapFiles
 from app.schemas import RunRequest
 from app.services.scenario_documents import RevisionMismatchError
-from app.services.scenario_run_planner import RunPlanError, ScenarioRunPlanner
+from app.services.scenario_run_planner import ScenarioRunPlanner
 
 OPENDRIVE = (
     "<OpenDRIVE><road><planView>"
@@ -16,17 +18,23 @@ CAR = {"x": 1, "y": 2, "z": 0, "points": [{"x": 5, "y": 6, "z": 0}]}
 
 
 @pytest.fixture
-def planner(fake_scenario_reader):
-    def build(map_name="Town05", opendrive=None, **blob) -> ScenarioRunPlanner:
+def planner(fake_scenario_reader, store):
+    def build(
+        map_name="Town05", opendrive=None, map_key=None, **blob
+    ) -> ScenarioRunPlanner:
         content = {
             "format_version": 2,
             "scenario_text": [{"vehicle": "car", "path": [CAR]}],
             **blob,
         }
         reader = fake_scenario_reader(
-            content, revision=4, map_name=map_name, opendrive=opendrive
+            content,
+            revision=4,
+            map_name=map_name,
+            opendrive=opendrive,
+            map_key=map_key,
         )
-        return ScenarioRunPlanner(reader, OpenCdaGenerator())
+        return ScenarioRunPlanner(reader, OpenCdaGenerator(), MapFiles(store))
 
     return build
 
@@ -73,14 +81,28 @@ def test_offsets_are_computed_from_the_saved_opendrive_when_missing(planner):
     plan = planner(opendrive=OPENDRIVE).plan("sc-1", 4)
 
     assert plan.map_offsets == {"x": 15, "y": 6}
-    assert plan.xodr == OPENDRIVE
+
+
+@pytest.mark.parametrize(
+    ("map_name", "map_key"),
+    [
+        ("Town05", None),
+        ("osm-area-valid-20261029", "maps/saved.xodr"),
+        ("osm-area.viewer", "assets/maps/osm-area.xodr"),
+    ],
+)
+def test_the_map_carla_loads(planner, store, map_name, map_key):
+    obstore.put(store, "assets/maps/osm-area.xodr", b"<OpenDRIVE/>")
+
+    plan = planner(map_name=map_name, map_key="maps/saved.xodr").plan("sc-1", 4)
+
+    assert plan.map_key == map_key
 
 
 def test_standard_map_without_opendrive_uses_the_runner_table(planner):
     plan = planner(map_name="Town01").plan("sc-1", 4)
 
     assert plan.map_offsets == {"x": 212.003, "y": 123.089}
-    assert plan.xodr is None
 
 
 @pytest.mark.parametrize(
@@ -104,24 +126,6 @@ def test_map_from_the_settings_is_checked_like_the_map_column(
     assert yaml.safe_load(plan.opencda_config_yaml)["world"]["town"] == expected
 
 
-def test_profile_map_runs_on_the_sent_carla_opendrive(planner):
-    profile = planner(map_name="osm-area.viewer", opendrive=OPENDRIVE)
-
-    plan = profile.plan("sc-1", 4, carla_opendrive="<OpenDRIVE/>")
-
-    assert (plan.map, plan.xodr) == ("osm-area", "<OpenDRIVE/>")
-    with pytest.raises(RunPlanError) as exc:
-        profile.plan("sc-1", 4)
-    assert exc.value.code == "run.xodr_required"
-
-
-def test_other_maps_refuse_a_sent_opendrive(planner):
-    with pytest.raises(RunPlanError) as exc:
-        planner().plan("sc-1", 4, carla_opendrive="<OpenDRIVE/>")
-
-    assert exc.value.code == "run.xodr_unexpected"
-
-
 def test_draft_is_planned_from_what_the_editor_sent(planner):
     draft = {
         "format_version": 2,
@@ -133,7 +137,7 @@ def test_draft_is_planned_from_what_the_editor_sent(planner):
 
     assert (plan.scenario_id, plan.map, plan.max_ticks) == (None, "Town10HD", 70)
     assert plan.scenario[0]["path"][0]["points"] == [{"x": 5, "y": 6, "z": 0}]
-    assert plan.xodr is None
+    assert plan.map_key is None
 
 
 def test_draft_a_save_would_refuse_is_refused(planner):

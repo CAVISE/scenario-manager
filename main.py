@@ -17,8 +17,10 @@ from app.database import (
     initialize_database,
 )
 from app.log_config import get_logger
+from app.maps.files import MapFiles
 from app.rate_limit import limiter
 from app.routers import (
+    assets_router,
     auth_router,
     scenario_configs_router,
     scenarios_router,
@@ -26,6 +28,7 @@ from app.routers import (
 )
 from app.routers.simulation import cleanup_old_results
 from app.services.scenario_documents import RevisionMismatchError, ScenarioNotFoundError
+from app.storage import get_store, upload_assets
 
 log = get_logger(__name__)
 
@@ -35,7 +38,6 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
 
     settings.eval_dir.mkdir(parents=True, exist_ok=True)
-    settings.xodr_dir.mkdir(parents=True, exist_ok=True)
     settings.log_dir.mkdir(parents=True, exist_ok=True)
 
     initialize_database()
@@ -46,6 +48,12 @@ async def lifespan(app: FastAPI):
         cleanup_old_results()
     except Exception as e:
         log.warning("Cleanup failed: %s", e)
+    try:
+        upload_assets(get_store(), settings.base_dir / "assets")
+        with SessionLocal() as session:
+            MapFiles(get_store()).delete_unused(session)
+    except Exception:
+        log.exception("Could not sync maps and models with storage")
 
     yield
 
@@ -106,6 +114,7 @@ def create_app() -> FastAPI:
     app.include_router(simulation_router, prefix="/api", tags=["simulation"])
     app.include_router(scenarios_router, prefix="/api", tags=["scenarios"])
     app.include_router(scenario_configs_router, prefix="/api")
+    app.include_router(assets_router, prefix="/api")
 
     @app.get("/health")
     async def health():

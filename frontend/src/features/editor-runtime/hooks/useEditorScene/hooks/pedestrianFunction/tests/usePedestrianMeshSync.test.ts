@@ -84,6 +84,7 @@ vi.mock('three-stdlib', async () => {
 });
 
 import { usePedestrianMeshSync } from '../ui/usePedestrianMeshSync';
+import { ASSETS_URL } from '@/VARS';
 
 function createPedestrianModel(): THREE.Object3D {
   const model = new THREE.Group();
@@ -156,7 +157,7 @@ describe('usePedestrianMeshSync', () => {
       });
 
       expect(mockLoad).toHaveBeenCalledWith(
-        '/man_in_suit.glb',
+        `${ASSETS_URL}models/man_in_suit.glb`,
         expect.any(Function),
         undefined,
         expect.any(Function)

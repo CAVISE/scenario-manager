@@ -55,7 +55,7 @@ describe('buildScenarioPayload', () => {
       revision: 3,
       name_of_scenario: 'My Scenario',
       description: 'A test scenario',
-      map: 'data.xodr',
+      map: 'Town10HD.xodr',
       file_: 'cached-xodr-text',
       explicit_clear: false,
       preview: 'data:image/png;base64,PREVIEW',

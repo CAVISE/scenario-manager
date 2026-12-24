@@ -5,12 +5,11 @@ import {
   getStoredXodrName,
   fetchXodrText,
   resolveXodrTextForSimulation,
-  fetchCarlaOnlyXodr,
   DEFAULT_XODR,
   normalizeMapName,
   CARLA_MAPS,
 } from './xodrRepository';
-import { MAP_PATH } from '../../../constants/openDriveConstants';
+import { ASSETS_URL } from '@/VARS';
 describe('Module initialization - line 32 coverage', () => {
   it('covers line 32: MAP_ALIASES is generated on module import', () => {
     expect(CARLA_MAPS).toContain('Town10HD_Opt');
@@ -156,6 +155,7 @@ function okResponse(text: string) {
 function notFound() {
   return Promise.resolve({
     ok: false,
+    status: 404,
     text: () => Promise.resolve(''),
   } as Response);
 }
@@ -239,7 +239,7 @@ describe('fetchXodrText', () => {
     fetchMock.mockResolvedValue(okResponse(VALID_OPENDRIVE) as never);
     const result = await fetchXodrText('Town03');
     expect(result).toBe(VALID_OPENDRIVE);
-    expect(fetchMock).toHaveBeenCalledWith('./Town03.xodr');
+    expect(fetchMock).toHaveBeenCalledWith(`${ASSETS_URL}maps/Town03.xodr`);
   });
 
   it('tries _Opt variant when primary candidate is not found', async () => {
@@ -248,8 +248,14 @@ describe('fetchXodrText', () => {
       .mockResolvedValue(okResponse(VALID_OPENDRIVE) as never);
     const result = await fetchXodrText('Town03');
     expect(result).toBe(VALID_OPENDRIVE);
-    expect(fetchMock).toHaveBeenNthCalledWith(1, './Town03.xodr');
-    expect(fetchMock).toHaveBeenNthCalledWith(2, './Town03_Opt.xodr');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      `${ASSETS_URL}maps/Town03.xodr`
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      `${ASSETS_URL}maps/Town03_Opt.xodr`
+    );
   });
 
   it('resolves aliases for town10 → Town10HD', async () => {
@@ -259,7 +265,7 @@ describe('fetchXodrText', () => {
       .mockResolvedValue(okResponse(VALID_OPENDRIVE) as never);
     const result = await fetchXodrText('town10');
     expect(result).toBe(VALID_OPENDRIVE);
-    expect(fetchMock).toHaveBeenCalledWith(MAP_PATH);
+    expect(fetchMock).toHaveBeenCalledWith(`${ASSETS_URL}maps/${DEFAULT_XODR}`);
   });
 
   it('falls back to DEFAULT_XODR as last resort', async () => {
@@ -269,7 +275,7 @@ describe('fetchXodrText', () => {
       .mockResolvedValue(okResponse(VALID_OPENDRIVE) as never);
     await fetchXodrText('UnknownMap');
     const calls = fetchMock.mock.calls.map((c: unknown[]) => c[0]);
-    expect(calls).toContain(MAP_PATH);
+    expect(calls).toContain(`${ASSETS_URL}maps/${DEFAULT_XODR}`);
   });
 
   it('throws when no candidate returns valid OpenDRIVE', async () => {
@@ -277,6 +283,12 @@ describe('fetchXodrText', () => {
     await expect(fetchXodrText('NoMap')).rejects.toThrow(
       'Failed to load valid OpenDRIVE map for: NoMap'
     );
+  });
+
+  it('stops on a server error instead of loading another map', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 500 } as never);
+    await expect(fetchXodrText('Town05')).rejects.toThrow('Town05.xodr: 500');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('skips response that is not valid OpenDRIVE XML', async () => {
@@ -296,7 +308,7 @@ describe('fetchXodrText', () => {
   it('buildCandidates handles name without extension internally', async () => {
     fetchMock.mockResolvedValue(okResponse(VALID_OPENDRIVE) as never);
     await fetchXodrText('Town01');
-    expect(fetchMock).toHaveBeenCalledWith('./Town01.xodr');
+    expect(fetchMock).toHaveBeenCalledWith(`${ASSETS_URL}maps/Town01.xodr`);
   });
 });
 
@@ -451,7 +463,7 @@ describe('resolveXodrTextForSimulation', () => {
     const result = await resolveXodrTextForSimulation();
 
     expect(result).toBe(VALID_OPENDRIVE);
-    expect(fetchMock).toHaveBeenCalledWith('./Town04.xodr');
+    expect(fetchMock).toHaveBeenCalledWith(`${ASSETS_URL}maps/Town04.xodr`);
   });
 
   it('uses the given fallbackMapName when nothing is cached or stored', async () => {
@@ -460,7 +472,7 @@ describe('resolveXodrTextForSimulation', () => {
     const result = await resolveXodrTextForSimulation('Town07');
 
     expect(result).toBe(VALID_OPENDRIVE);
-    expect(fetchMock).toHaveBeenCalledWith('./Town07.xodr');
+    expect(fetchMock).toHaveBeenCalledWith(`${ASSETS_URL}maps/Town07.xodr`);
   });
 
   it('returns undefined and logs the error when fetchXodrText ultimately fails', async () => {
@@ -473,53 +485,6 @@ describe('resolveXodrTextForSimulation', () => {
     expect(errorSpy).toHaveBeenCalled();
 
     errorSpy.mockRestore();
-  });
-});
-
-describe('fetchCarlaOnlyXodr', () => {
-  it('sends the CARLA file of a map CARLA loads from another file, not the cached viewer map', async () => {
-    localStorageMock.setItem('cached_xodr', VALID_OPENDRIVE);
-    fetchMock.mockResolvedValue(
-      okResponse('<OpenDRIVE><header /></OpenDRIVE>') as never
-    );
-
-    const result = await fetchCarlaOnlyXodr('strogino_modified_viewer');
-
-    expect(result).toBe('<OpenDRIVE><header /></OpenDRIVE>');
-    expect(fetchMock).toHaveBeenCalledWith('./strogino_modified.xodr');
-  });
-
-  it.each([
-    ['osm-area.viewer', './osm-area.xodr'],
-    ['osm-area-20261021.viewer', './osm-area-20261021.xodr'],
-    [
-      'osm-area-20261030-certified.viewer',
-      './osm-area-20261030-certified.xodr',
-    ],
-    ['strogino-smoke-certified.viewer', './strogino-smoke-certified.xodr'],
-  ])('fetches the CARLA file of %s', async (editorMap, carlaFile) => {
-    fetchMock.mockResolvedValue(okResponse(VALID_OPENDRIVE) as never);
-
-    expect(await fetchCarlaOnlyXodr(editorMap)).toBe(VALID_OPENDRIVE);
-    expect(fetchMock).toHaveBeenCalledWith(carlaFile);
-  });
-
-  it('sends nothing for maps whose OpenDRIVE the backend has', async () => {
-    expect(await fetchCarlaOnlyXodr('Town01')).toBeUndefined();
-    expect(
-      await fetchCarlaOnlyXodr('strogino_modified_viewer.xodr')
-    ).toBeUndefined();
-    expect(await fetchCarlaOnlyXodr('constructor')).toBeUndefined();
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('fails instead of falling back to another map when the CARLA file is absent', async () => {
-    fetchMock.mockResolvedValue(notFound() as never);
-
-    await expect(
-      fetchCarlaOnlyXodr('strogino_modified_viewer')
-    ).rejects.toThrow('strogino_modified.xodr');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -561,6 +526,7 @@ describe('generateMapAliases - line 32 coverage', () => {
     fetchMock
       .mockResolvedValueOnce({
         ok: false,
+        status: 404,
         text: () => Promise.resolve(''),
       } as Response)
       .mockResolvedValueOnce({
@@ -571,8 +537,14 @@ describe('generateMapAliases - line 32 coverage', () => {
     const result = await fetchXodrText('Town10HD');
 
     expect(result).toBe(VALID_OPENDRIVE);
-    expect(fetchMock).toHaveBeenNthCalledWith(1, './Town10HD.xodr');
-    expect(fetchMock).toHaveBeenNthCalledWith(2, './Town10HD_Opt.xodr');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      `${ASSETS_URL}maps/Town10HD.xodr`
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      `${ASSETS_URL}maps/Town10HD_Opt.xodr`
+    );
 
     vi.restoreAllMocks();
   });
