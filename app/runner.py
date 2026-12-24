@@ -88,14 +88,6 @@ def _make_scenario_manager(
     )
 
 
-def _run_output_dir(map_name: str, current_time: str) -> str:
-    return os.path.abspath(
-        os.path.join(
-            _BASE_DIR, "..", "evaluation_outputs", f"{map_name}_{current_time}"
-        )
-    )
-
-
 def run_scenario(scenario_raw: dict, params: dict):
     settings = get_settings()
 
@@ -117,7 +109,7 @@ def run_scenario(scenario_raw: dict, params: dict):
         map_name = params["map_name"]
         max_ticks = params.get("max_ticks", 3000)
         current_time = params["current_time"]
-        run_output_dir = _run_output_dir(map_name, current_time)
+        run_output_dir = os.path.join(settings.eval_dir, f"{map_name}_{current_time}")
         forensic_log_file = os.path.join(run_output_dir, "forensic.log")
         forensic_log_handler = add_run_file_handler(forensic_log_file)
 
