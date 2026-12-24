@@ -133,6 +133,40 @@ def db_session():
     engine.dispose()
 
 
+@pytest.fixture(autouse=True)
+def run_file_repository(monkeypatch):
+    from sqlalchemy.orm import sessionmaker
+
+    from app.models import Base
+    from app.routers import simulation
+    from app.services.simulation.repository import RunFileRepository
+
+    engine = create_engine(
+        "sqlite+pysqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    repository = RunFileRepository(sessionmaker(engine, expire_on_commit=False))
+    monkeypatch.setattr(simulation, "_run_file_repository", repository)
+    yield repository
+    engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def run_files(monkeypatch, tmp_path_factory, run_file_repository):
+    from obstore.store import LocalStore
+
+    from app.routers import simulation
+    from app.services.simulation.run_files import RunFiles
+
+    files = RunFiles(
+        LocalStore(tmp_path_factory.mktemp("storage")), run_file_repository
+    )
+    monkeypatch.setattr(simulation, "_run_files", lambda: files)
+    return files
+
+
 @pytest.fixture
 def api_client(db_session):
     """A TestClient whose requests use the test database."""
