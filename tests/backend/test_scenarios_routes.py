@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from app.auth import create_access_token
 from app.config import get_settings
 from app.models import Scenario, ScenarioVersion, User
+from app.repositories.scenario_reader import ScenarioReader
 from app.repositories.development_user import (
     DEVELOPMENT_USER_LOGIN,
     ensure_development_user_id,
@@ -556,9 +557,11 @@ def test_save_without_source_continues_default_even_if_another_branch_is_newer(
     assert invalid.status_code == 404
     assert scenario_client.get(url).json()["revision"] == 2
     assert scenario_client.get(f"{url}/versions").json()["total"] == 3
+    stale = {"scenario_id": "sc-1", "expected_revision": 3, "annotation": "x"}
+    assert scenario_client.patch(url, json=stale).status_code == 409
 
     saved = scenario_client.patch(
-        url, json={"scenario_id": "sc-1", "annotation": "note"}
+        url, json={"scenario_id": "sc-1", "expected_revision": 2, "annotation": "note"}
     )
     assert saved.status_code == 200
     assert saved.json()["revision"] == 4
@@ -566,30 +569,12 @@ def test_save_without_source_continues_default_even_if_another_branch_is_newer(
     assert version["previous_version_id"] == first.json()["version_id"]
     assert version["preview"] == "default"
     assert version["default_version_id"] == saved.json()["version_id"]
-
-
-def test_editor_save_after_a_branch_checks_the_default_version(
-    scenario_client, db_session
-):
-    add_scenario(db_session, scenario_text='{"scenario_text":[]}')
-    url = "/api/v1/scenarios/sc-1"
-    scenario_client.patch(url, json={"scenario_id": "sc-1", "preview": "default"})
-    scenario_client.patch(
-        url, json={"scenario_id": "sc-1", "source_version_number": 1, "preview": "x"}
-    )
-    opened = scenario_client.get(url).json()["revision"]
-
-    latest = scenario_client.patch(
-        url, json={"scenario_id": "sc-1", "expected_revision": 3, "preview": "y"}
-    )
-    saved = scenario_client.patch(
-        url, json={"scenario_id": "sc-1", "expected_revision": opened, "preview": "z"}
-    )
-
-    assert opened == 2
-    assert latest.status_code == 409
-    assert saved.status_code == 200
-    assert scenario_client.get(url).json()["revision"] == saved.json()["revision"] == 4
+    same_line = {
+        "scenario_id": "sc-1",
+        "expected_revision": 4,
+        "source_version_number": 4,
+    }
+    assert scenario_client.patch(url, json=same_line).json()["revision"] == 5
 
 
 def test_restore_scenario_appends_copy_of_selected_version(scenario_client, db_session):
@@ -960,15 +945,6 @@ def test_delete_scenario_404_when_missing(scenario_client):
 CAR_GROUP = {"vehicle": "car", "path": [{"x": 1, "y": 2, "z": 0}]}
 
 
-def _stored_blob(db_session, scenario_id: str) -> dict:
-    db_session.expire_all()
-    return db_session.scalar(
-        select(ScenarioVersion.content)
-        .join(Scenario, Scenario.default_version_id == ScenarioVersion.id)
-        .where(Scenario.scenario_id == scenario_id)
-    )
-
-
 def test_get_scenario_returns_the_content_in_the_current_format(
     scenario_client, db_session
 ):
@@ -1019,7 +995,7 @@ def test_format_2_save_is_checked(scenario_client, db_session):
     assert invalid.status_code == 422
     assert invalid.json()["detail"][0]["loc"][:2] == ["body", "scenario"]
     assert saved.status_code == 200
-    stored = _stored_blob(db_session, "sc-1")
+    stored = ScenarioReader(db_session).get("sc-1").blob
     assert stored["format_version"] == 2
     assert stored["scenario_text"][0]["path"][0]["x"] == 1
 
@@ -1043,7 +1019,7 @@ def test_map_change_drops_the_stored_map_offsets(scenario_client, db_session):
     )
 
     assert response.status_code == 200
-    assert "map_offsets" not in _stored_blob(db_session, "sc-1")
+    assert "map_offsets" not in ScenarioReader(db_session).get("sc-1").blob
 
 
 def test_a_map_change_without_the_scene_drops_the_stored_map_offsets(
@@ -1062,7 +1038,7 @@ def test_a_map_change_without_the_scene_drops_the_stored_map_offsets(
     )
 
     assert response.status_code == 200
-    assert "map_offsets" not in _stored_blob(db_session, "sc-1")
+    assert "map_offsets" not in ScenarioReader(db_session).get("sc-1").blob
 
 
 def test_a_new_opendrive_alone_drops_the_stored_map_offsets(
@@ -1082,7 +1058,32 @@ def test_a_new_opendrive_alone_drops_the_stored_map_offsets(
     )
 
     assert response.status_code == 200
-    assert "map_offsets" not in _stored_blob(db_session, "sc-1")
+    assert "map_offsets" not in ScenarioReader(db_session).get("sc-1").blob
+
+
+def test_a_save_on_the_same_map_keeps_the_stored_map_offsets(
+    scenario_client, db_session
+):
+    add_scenario(
+        db_session,
+        map="Town01",
+        scenario_text=json.dumps(
+            {"format_version": 2, "map_offsets": {"x": 10, "y": 20}}
+        ),
+    )
+
+    response = scenario_client.patch(
+        "/api/v1/scenarios/sc-1",
+        json={
+            "scenario_id": "sc-1",
+            "map": "Town01",
+            "scenario": {"format_version": 2, "scenario_text": [CAR_GROUP]},
+        },
+    )
+
+    assert response.status_code == 200
+    offsets = ScenarioReader(db_session).get("sc-1").blob["map_offsets"]
+    assert offsets == {"x": 10, "y": 20}
 
 
 def test_group_with_an_unhashable_vehicle_is_a_validation_error(scenario_client):
@@ -1114,4 +1115,4 @@ def test_non_finite_numbers_are_a_validation_error(scenario_client, scenario):
     )
 
     assert response.status_code == 422
-    assert all("input" not in error for error in response.json()["detail"])
+    assert '"input"' not in response.text

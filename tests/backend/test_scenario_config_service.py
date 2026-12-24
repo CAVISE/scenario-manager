@@ -84,7 +84,7 @@ def test_file_is_built_from_the_saved_scenario(service):
 
 def test_a_missing_version_is_not_found(service):
     assert service().file("sc-1", "summary", "cars", revision=3).content == "1"
-    with pytest.raises(ScenarioNotFoundError, match="no version 2"):
+    with pytest.raises(ScenarioNotFoundError, match="version 2 not found"):
         service().file("sc-1", "summary", "cars", revision=2)
 
 

@@ -385,8 +385,8 @@ class UpdateScenarioRequest(BaseModel):
         default=None,
         ge=1,
         description=(
-            "Optional check that the default version still has this number; "
-            "with source_version_number, the latest version."
+            "Optional check: the number of the default version when the save "
+            "continues it, otherwise of the latest version."
         ),
     )
     source_version_number: int | None = Field(

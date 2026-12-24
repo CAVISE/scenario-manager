@@ -387,29 +387,23 @@ def scenario_document():
 
 @pytest.fixture
 def saved_scenario(db_session):
-    """Factory: store a scenario with one version (format-1 groups by default)."""
     from app.models import Scenario, ScenarioVersion
-    from app.repositories.development_user import ensure_development_user_id
+    from app.repositories.scenario_repository import ScenarioRepository
 
     def save(*groups, scenario_id="sc-1", map_name="Town05", opendrive=None, **blob):
+        repository = ScenarioRepository(db_session)
         scenario = Scenario(
             scenario_id=scenario_id,
             name_of_scenario="Saved",
-            owner_id=ensure_development_user_id(db_session.connection()),
+            owner_id=repository.ensure_development_user_id(),
         )
-        db_session.add(scenario)
-        db_session.flush()
         version = ScenarioVersion(
-            scenario_id=scenario.id,
             iid=1,
             content={"scenario_text": list(groups), **blob},
             map=map_name,
             file_=opendrive,
         )
-        db_session.add(version)
-        db_session.flush()
-        scenario.default_version_id = version.id
-        db_session.commit()
+        repository.create(scenario, version)
         return version
 
     return save

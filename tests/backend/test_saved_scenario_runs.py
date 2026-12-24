@@ -58,6 +58,19 @@ def test_saved_scenario_run_checks_the_scenario(
     assert response.status_code == status
 
 
+def test_an_older_version_cannot_be_run(scenario_client, saved_scenario):
+    saved_scenario(_group(ROUTED_CAR))
+    scenario_client.patch(
+        "/api/v1/scenarios/sc-1",
+        json={"scenario_id": "sc-1", "scenario": [_group(ROUTED_CAR, CAR)]},
+    )
+
+    response = scenario_client.post("/api/v1/scenarios/sc-1/runs", json={"revision": 1})
+
+    assert response.status_code == 409
+    assert "at revision 2" in response.json()["detail"]
+
+
 def _check_draft(client, *groups, **body):
     return client.post(
         "/api/v1/scenarios/validate",

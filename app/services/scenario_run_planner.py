@@ -17,11 +17,16 @@ from app.scenario_format.content import (
     prepare_scenario_blob,
     read_scenario_content,
 )
-from app.services.scenario_documents import RevisionMismatchError, load_scenario
+from app.services.scenario_documents import load_scenario
 
 log = get_logger(__name__)
 
 DEFAULT_MAX_TICKS = 2000
+
+
+class RevisionMismatchError(Exception):
+    def __init__(self, current: int):
+        super().__init__(f"The scenario is at revision {current}; reload it first")
 
 
 class RunPlanError(ValueError):

@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Text, cast, func, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, load_only
 
@@ -250,13 +250,6 @@ class ScenarioRepository(IScenarioRepository):
         else:
             query = query.order_by(ScenarioVersion.iid.desc()).limit(1)
         return self.session.scalar(query)
-
-    def get_version_content_text(self, version_id: int) -> str | None:
-        return self.session.scalar(
-            select(cast(ScenarioVersion.content, Text)).where(
-                ScenarioVersion.id == version_id
-            )
-        )
 
     def save_version(
         self,

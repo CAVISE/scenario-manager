@@ -25,7 +25,8 @@ from app.routers import (
     simulation_router,
 )
 from app.routers.simulation import cleanup_old_results
-from app.services.scenario_documents import RevisionMismatchError, ScenarioNotFoundError
+from app.services.scenario_documents import ScenarioNotFoundError
+from app.services.scenario_run_planner import RevisionMismatchError
 
 log = get_logger(__name__)
 

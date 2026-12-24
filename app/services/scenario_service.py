@@ -58,19 +58,11 @@ def _prepare_content(
         raise ScenarioConflictError(str(exc)) from exc
 
 
-def _scenario_text_has_content(scenario_text: str | None) -> bool:
-    """Require explicit_clear for saved objects and unrecognized legacy content."""
-    if not scenario_text or scenario_text in ("{}", "null", "[]"):
-        return False
+def _has_content(content: object) -> bool:
     try:
-        parsed = json.loads(scenario_text)
-    except (TypeError, ValueError):
-        return True
-    try:
-        groups = extract_scenario_groups(parsed)
+        return any(group.get("path") for group in extract_scenario_groups(content))
     except ValueError:
         return True
-    return any(g.get("path") for g in groups)
 
 
 class ScenarioService:
@@ -201,7 +193,6 @@ class ScenarioService:
             )
             if source is None:
                 raise ScenarioNotFoundError("Scenario version not found")
-            checked = previous
         else:
             if scenario.default_version_id is None:
                 raise MissingScenarioHistoryError("Scenario default version is missing")
@@ -210,7 +201,7 @@ class ScenarioService:
             )
             if source is None:
                 raise MissingScenarioHistoryError("Scenario default version is missing")
-            checked = source
+        checked = source if source.id == scenario.default_version_id else previous
         if body.expected_revision is not None and body.expected_revision != checked.iid:
             raise ScenarioConflictError(
                 "Scenario was changed in another session; reload before saving"
@@ -220,8 +211,8 @@ class ScenarioService:
         incoming_is_empty = not incoming_groups or all(
             not g.get("path") for g in incoming_groups
         )
-        had_existing_content = body.scenario is not None and _scenario_text_has_content(
-            self.repository.get_version_content_text(source.id)
+        had_existing_content = body.scenario is not None and _has_content(
+            source.content
         )
         if incoming_is_empty and had_existing_content and not body.explicit_clear:
             raise ScenarioConflictError(
@@ -246,16 +237,12 @@ class ScenarioService:
                 "Choose the new map in the editor to create a new draft."
             )
 
-        # Offsets belong to the stored map; a new map or OpenDRIVE drops them.
         same_map = not map_changed and body.file_ in (None, source.file_)
         base = dict(source.content) if isinstance(source.content, dict) else {}
-        offsets = None if same_map else base.pop("map_offsets", None)
+        dropped = not same_map and base.pop("map_offsets", None) is not None
+        content = base if dropped else None
         if body.scenario is not None:
             content = _prepare_content(body.scenario, base)
-        elif offsets is not None:
-            content = base
-        else:
-            content = None
         if body.scenario_name is not None:
             scenario.name_of_scenario = body.scenario_name
         if body.annotation is not None:

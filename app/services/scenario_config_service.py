@@ -1,4 +1,4 @@
-"""Simulator configs built from a saved scenario version."""
+"""Simulator configs built from a saved scenario revision."""
 
 import io
 import zipfile
@@ -87,7 +87,7 @@ class ScenarioConfigService:
         scenario_id: str,
         revision: int | None,
     ) -> tuple[ScenarioDocument, int]:
-        """The saved version, with its OpenDRIVE if a generator reads it."""
+        """The saved revision, with its OpenDRIVE if a generator reads it."""
         with_opendrive = any(generator.needs_opendrive for generator in generators)
         loaded = load_scenario(
             self._reader, scenario_id, revision, with_opendrive=with_opendrive
