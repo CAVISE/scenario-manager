@@ -12,7 +12,11 @@ class ScenarioReader(IScenarioReader):
         self._session = session
 
     def get(
-        self, scenario_id: str, *, with_opendrive: bool = False
+        self,
+        scenario_id: str,
+        *,
+        revision: int | None = None,
+        with_opendrive: bool = False,
     ) -> StoredScenario | None:
         columns: list[Any] = [
             ScenarioVersion.iid,
@@ -22,9 +26,15 @@ class ScenarioReader(IScenarioReader):
         ]
         if with_opendrive:
             columns.append(ScenarioVersion.file_)
+        version = (
+            ScenarioVersion.id == Scenario.default_version_id
+            if revision is None
+            else (ScenarioVersion.scenario_id == Scenario.id)
+            & (ScenarioVersion.iid == revision)
+        )
         row = self._session.execute(
             select(*columns)
-            .join(ScenarioVersion, ScenarioVersion.id == Scenario.default_version_id)
+            .join(ScenarioVersion, version)
             .where(Scenario.scenario_id == scenario_id, Scenario.is_archived.is_(False))
         ).one_or_none()
         if row is None:

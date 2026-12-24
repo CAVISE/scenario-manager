@@ -17,7 +17,7 @@ from app.scenario_format.content import (
     prepare_scenario_blob,
     read_scenario_content,
 )
-from app.services.scenario_documents import load_scenario
+from app.services.scenario_documents import RevisionMismatchError, load_scenario
 
 log = get_logger(__name__)
 
@@ -63,7 +63,9 @@ class ScenarioRunPlanner:
         carla_opendrive: str | None = None,
     ) -> RunPlan:
         """The run of the given saved revision."""
-        loaded = load_scenario(self._reader, scenario_id, revision, with_opendrive=True)
+        loaded = load_scenario(self._reader, scenario_id, with_opendrive=True)
+        if loaded.stored.revision != revision:
+            raise RevisionMismatchError(loaded.stored.revision)
         return self._plan(
             loaded.content,
             loaded.document,

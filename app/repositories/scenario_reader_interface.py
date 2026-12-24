@@ -23,7 +23,12 @@ class IScenarioReader(ABC):
 
     @abstractmethod
     def get(
-        self, scenario_id: str, *, with_opendrive: bool = False
+        self,
+        scenario_id: str,
+        *,
+        revision: int | None = None,
+        with_opendrive: bool = False,
     ) -> StoredScenario | None:
-        """The scenario; `with_opendrive` also reads the OpenDRIVE (up to 40M
-        characters) in the same query, so it belongs to the same revision."""
+        """The version numbered `revision`, the default version without one;
+        `with_opendrive` also reads its OpenDRIVE (up to 40M characters) in
+        the same query."""
