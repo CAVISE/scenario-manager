@@ -1,11 +1,15 @@
 from fastapi import Depends
 from sqlalchemy.orm import Session
 
+from app.config_generation.catalog import default_generators
 from app.database import get_session
+from app.repositories.scenario_reader import ScenarioReader
 from app.repositories.scenario_repository import ScenarioRepository
 from app.repositories.user_repository import UserRepository
 from app.services.auth_service import AuthService
 from app.services.scenario_access_service import ScenarioAccessService
+from app.services.scenario_config_service import ScenarioConfigService
+from app.services.scenario_run_planner import ScenarioRunPlanner
 from app.services.scenario_service import ScenarioService
 from app.services.user_service import UserService
 
@@ -35,3 +39,15 @@ def get_scenario_service(
     access: ScenarioAccessService = Depends(get_scenario_access_service),
 ) -> ScenarioService:
     return ScenarioService(ScenarioRepository(session), access)
+
+
+def get_scenario_config_service(
+    session: Session = Depends(get_session),
+) -> ScenarioConfigService:
+    return ScenarioConfigService(ScenarioReader(session), default_generators())
+
+
+def get_scenario_run_planner(
+    session: Session = Depends(get_session),
+) -> ScenarioRunPlanner:
+    return ScenarioRunPlanner(ScenarioReader(session), default_generators()["opencda"])

@@ -1,15 +1,15 @@
 import { useMutation } from '@tanstack/react-query';
-import { api } from '@/api/client';
-import type {
-  StartSimulationPayload,
-  StartSimulationResponse,
-} from '../types/useSimulationMutationTypes';
+import { simulationApi } from '@/api/simulation';
+import type { SavedRunRequest } from '@/api/types/simulationTypes';
 
 export function useStartSimulationMutation() {
   return useMutation({
-    mutationFn: (payload: StartSimulationPayload) =>
-      api
-        .post('api/v1/runs', { json: payload })
-        .json<StartSimulationResponse>(),
+    mutationFn: ({
+      scenarioId,
+      request,
+    }: {
+      scenarioId: string;
+      request: SavedRunRequest;
+    }) => simulationApi.run(scenarioId, request),
   });
 }

@@ -162,3 +162,11 @@ def test_migration_preserves_and_reports_legacy_content(
     assert "Scenario content must contain a list of groups" in report
     assert "id=43 scenario_id='old-43'" in report
     assert "migrated=3, records_with_issues=3" in report
+
+
+def test_migrations_have_a_single_head():
+    from alembic.script import ScriptDirectory
+
+    heads = ScriptDirectory.from_config(Config("alembic.ini")).get_heads()
+
+    assert len(heads) == 1

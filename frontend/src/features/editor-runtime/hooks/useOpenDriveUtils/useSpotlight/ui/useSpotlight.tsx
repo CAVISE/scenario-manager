@@ -1,4 +1,4 @@
-import { setCanvasReference } from '@right-panel/components/ScenarioControlWidget/Handlers/ui/scenario.load.handler';
+import { setCanvasReference } from '@right-panel/components/ScenarioControlWidget/Handlers/utils/scenarioPreview';
 import type {
   AnimationHandle,
   StartAnimateParams,

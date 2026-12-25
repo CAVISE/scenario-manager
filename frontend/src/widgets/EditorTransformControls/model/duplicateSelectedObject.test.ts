@@ -31,4 +31,19 @@ describe('duplicateSelectedObject', () => {
     expect(duplicate).toMatchObject({ x: 10.5, y: 20.5, z: 3 });
     expect(useEditorStore.getState().selectedIds).toEqual([duplicateId]);
   });
+
+  it('gives a duplicated RSU a name of its own', () => {
+    const store = useEditorStore.getState();
+    const id = store.addRSU(10, 20, 0);
+    store.selectObjects([{ type: 'rsu', id }]);
+
+    const duplicateId = duplicateSelectedObject();
+
+    expect(
+      useEditorStore.getState().RSUs.map(({ id, name }) => ({ id, name }))
+    ).toEqual([
+      { id, name: 'rsu_1' },
+      { id: duplicateId, name: 'rsu_2' },
+    ]);
+  });
 });

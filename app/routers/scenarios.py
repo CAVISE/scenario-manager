@@ -2,6 +2,8 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query
+from fastapi.exceptions import RequestValidationError
+from pydantic import ValidationError
 
 from app.auth import AuthenticatedUser, require_roles
 from app.dependencies import get_scenario_access_service, get_scenario_service
@@ -99,6 +101,21 @@ def get_scenario_version_v1(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+@router.put("/v1/scenarios/{scenario_id}/versions/{number}/default", status_code=204)
+def set_default_version_v1(
+    scenario_id: str,
+    number: Annotated[int, Path(ge=1)],
+    service: ScenarioServiceDependency,
+    user_id: ScenarioUserId,
+):
+    try:
+        service.set_default_version(scenario_id, number, user_id=user_id)
+    except ScenarioNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ScenarioPermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+
 @router.post(
     "/v1/scenarios",
     response_model=ScenarioMutationResponse,
@@ -115,6 +132,8 @@ def create_scenario_v1(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except InvalidScenarioContentError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ValidationError as exc:
+        raise _scenario_error(exc) from exc
 
     return ScenarioMutationResponse(
         status="success",
@@ -152,6 +171,8 @@ def update_scenario_v1(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except InvalidScenarioContentError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ValidationError as exc:
+        raise _scenario_error(exc) from exc
     except MissingScenarioHistoryError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
@@ -249,3 +270,10 @@ def revoke_scenario_access_v1(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ScenarioPermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+
+def _scenario_error(exc: ValidationError) -> RequestValidationError:
+    errors = exc.errors(include_url=False, include_context=False)
+    return RequestValidationError(
+        [{**error, "loc": ("body", "scenario", *error["loc"])} for error in errors]
+    )

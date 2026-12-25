@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Text, and_, cast, func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, load_only
 
@@ -257,13 +257,6 @@ class ScenarioRepository(IScenarioRepository):
             query = query.order_by(ScenarioVersion.iid.desc()).limit(1)
         return self.session.scalar(query)
 
-    def get_version_content_text(self, version_id: int) -> str | None:
-        return self.session.scalar(
-            select(cast(ScenarioVersion.content, Text)).where(
-                ScenarioVersion.id == version_id
-            )
-        )
-
     def save_version(
         self,
         scenario: Scenario,
@@ -287,6 +280,19 @@ class ScenarioRepository(IScenarioRepository):
             scenario.default_version_id = version.id
         self.session.commit()
         return version.id
+
+    def set_default_version(self, scenario: Scenario, number: int) -> bool:
+        version_id = self.session.scalar(
+            select(ScenarioVersion.id).where(
+                ScenarioVersion.scenario_id == scenario.id,
+                ScenarioVersion.iid == number,
+            )
+        )
+        if version_id is None:
+            return False
+        scenario.default_version_id = version_id
+        self.session.commit()
+        return True
 
     def archive(self, scenario: Scenario) -> None:
         scenario.is_archived = True
