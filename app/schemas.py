@@ -269,7 +269,28 @@ class ResultRun(BaseModel):
     scenario_id: Optional[str] = None
 
 
-class ScenarioSummary(BaseModel):
+ScenarioRole = Literal["owner", "editor", "reader"]
+
+
+class ScenarioAccessUpdate(BaseModel):
+    role: Literal["reader", "editor"]
+
+
+class ScenarioAccessCreate(ScenarioAccessUpdate):
+    login: str = Field(min_length=3, max_length=320, pattern=r"^[A-Za-z0-9_]+$")
+
+
+class ScenarioParticipant(ScenarioAccessUpdate):
+    user_id: int
+    login: str
+
+
+class ScenarioPermissions(BaseModel):
+    owner_id: int
+    role: ScenarioRole
+
+
+class ScenarioSummary(ScenarioPermissions):
     id: int
     scenario_id: str
     name: str
@@ -277,7 +298,7 @@ class ScenarioSummary(BaseModel):
     annotation: Optional[str]
 
 
-class ScenarioDetail(BaseModel):
+class ScenarioDetail(ScenarioPermissions):
     id: int
     revision: int
     default_version_id: int

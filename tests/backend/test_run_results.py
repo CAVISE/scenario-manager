@@ -9,7 +9,8 @@ from app.run_results import MANIFEST_NAME, read_run_metadata
 
 
 @pytest.fixture(autouse=True)
-def result_environment(monkeypatch, tmp_path):
+def result_environment(monkeypatch, tmp_path, saved_scenario):
+    saved_scenario(scenario_id="city-1")
     settings = types.SimpleNamespace(
         eval_dir=tmp_path,
         eval_retention_days=7,

@@ -5,47 +5,68 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 
-from app.auth import AuthenticatedUser, get_current_user, require_roles
-from app.dependencies import get_scenario_service
+from app.auth import AuthenticatedUser, require_roles
+from app.dependencies import get_scenario_access_service, get_scenario_service
 from app.schemas import (
+    ScenarioAccessCreate,
+    ScenarioAccessUpdate,
     ScenarioDetail,
     ScenarioMutationResponse,
     ScenarioPage,
+    ScenarioParticipant,
     ScenarioVersionDetail,
     ScenarioVersionMutationResponse,
     ScenarioVersionPage,
     UpdateScenarioRequest,
     UploadScenarioRequest,
 )
-from app.services.scenario_service import (
-    InvalidScenarioContentError,
-    MissingScenarioHistoryError,
+from app.services.scenario_access_service import (
+    ScenarioAccessService,
     ScenarioConflictError,
     ScenarioNotFoundError,
     ScenarioPermissionError,
+)
+from app.services.scenario_service import (
+    InvalidScenarioContentError,
+    MissingScenarioHistoryError,
     ScenarioService,
 )
 
-router = APIRouter(
-    tags=["scenarios"],
-    dependencies=[Depends(require_roles("admin", "operator", "viewer"))],
-)
+router = APIRouter(tags=["scenarios"])
 ScenarioServiceDependency = Annotated[ScenarioService, Depends(get_scenario_service)]
+AccessDependency = Annotated[
+    ScenarioAccessService, Depends(get_scenario_access_service)
+]
+
+
+def get_scenario_user_id(
+    user: Annotated[
+        AuthenticatedUser, Depends(require_roles("admin", "operator", "viewer"))
+    ],
+    access: AccessDependency,
+) -> int:
+    return access.resolve_user_id(user.id)
+
+
+ScenarioUserId = Annotated[int, Depends(get_scenario_user_id)]
 
 
 @router.get("/v1/scenarios", response_model=ScenarioPage)
 def list_scenarios_v1(
     service: ScenarioServiceDependency,
+    user_id: ScenarioUserId,
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=100),
 ):
-    return service.list_scenarios(offset, limit)
+    return service.list_scenarios(user_id, offset, limit)
 
 
 @router.get("/v1/scenarios/{scenario_id}", response_model=ScenarioDetail)
-def get_scenario_v1(scenario_id: str, service: ScenarioServiceDependency):
+def get_scenario_v1(
+    scenario_id: str, service: ScenarioServiceDependency, user_id: ScenarioUserId
+):
     try:
-        return service.get_scenario(scenario_id)
+        return service.get_scenario(scenario_id, user_id)
     except ScenarioNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -54,11 +75,12 @@ def get_scenario_v1(scenario_id: str, service: ScenarioServiceDependency):
 def list_scenario_versions_v1(
     scenario_id: str,
     service: ScenarioServiceDependency,
+    user_id: ScenarioUserId,
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=100),
 ):
     try:
-        return service.list_versions(scenario_id, offset, limit)
+        return service.list_versions(scenario_id, user_id, offset, limit)
     except ScenarioNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -71,9 +93,10 @@ def get_scenario_version_v1(
     scenario_id: str,
     number: Annotated[int, Path(ge=1)],
     service: ScenarioServiceDependency,
+    user_id: ScenarioUserId,
 ):
     try:
-        return service.get_version(scenario_id, number)
+        return service.get_version(scenario_id, number, user_id)
     except ScenarioNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -83,10 +106,10 @@ def set_default_version_v1(
     scenario_id: str,
     number: Annotated[int, Path(ge=1)],
     service: ScenarioServiceDependency,
-    user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    user_id: ScenarioUserId,
 ):
     try:
-        service.set_default_version(scenario_id, number, user_id=user.id)
+        service.set_default_version(scenario_id, number, user_id=user_id)
     except ScenarioNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ScenarioPermissionError as exc:
@@ -128,7 +151,7 @@ def update_scenario_v1(
     scenario_id: str,
     body: UpdateScenarioRequest,
     service: ScenarioServiceDependency,
-    user: Annotated[AuthenticatedUser, Depends(require_roles("admin", "operator"))],
+    user_id: ScenarioUserId,
     idempotency_key: Annotated[
         uuid.UUID | None,
         Header(description="Reuse the UUID when retrying the same save."),
@@ -138,10 +161,12 @@ def update_scenario_v1(
         raise HTTPException(status_code=400, detail="scenario_id does not match URL")
     try:
         version_id, number = service.update_scenario(
-            body, user_id=user.id, idempotency_key=idempotency_key
+            body, user_id=user_id, idempotency_key=idempotency_key
         )
     except ScenarioNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ScenarioPermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ScenarioConflictError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except InvalidScenarioContentError as exc:
@@ -163,19 +188,88 @@ def update_scenario_v1(
 @router.delete(
     "/v1/scenarios/{scenario_id}",
     response_model=ScenarioMutationResponse,
-    dependencies=[Depends(require_roles("admin", "operator"))],
 )
-def delete_scenario_v1(scenario_id: str, service: ScenarioServiceDependency):
+def delete_scenario_v1(
+    scenario_id: str, service: ScenarioServiceDependency, user_id: ScenarioUserId
+):
     try:
-        service.delete_scenario(scenario_id)
+        service.delete_scenario(scenario_id, user_id)
     except ScenarioNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ScenarioPermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
 
     return ScenarioMutationResponse(
         status="success",
         message="Scenario deleted",
         scenario_id=scenario_id,
     )
+
+
+@router.get(
+    "/v1/scenarios/{scenario_id}/access", response_model=list[ScenarioParticipant]
+)
+def list_scenario_access_v1(
+    scenario_id: str, access: AccessDependency, user_id: ScenarioUserId
+):
+    try:
+        return access.list_participants(scenario_id, user_id)
+    except ScenarioNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ScenarioPermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+
+@router.post(
+    "/v1/scenarios/{scenario_id}/access",
+    response_model=ScenarioParticipant,
+    status_code=201,
+)
+def grant_scenario_access_v1(
+    scenario_id: str,
+    body: ScenarioAccessCreate,
+    access: AccessDependency,
+    user_id: ScenarioUserId,
+):
+    try:
+        return access.grant(scenario_id, user_id, body)
+    except ScenarioNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ScenarioPermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ScenarioConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.patch("/v1/scenarios/{scenario_id}/access/{participant_id}", status_code=204)
+def update_scenario_access_v1(
+    scenario_id: str,
+    participant_id: Annotated[int, Path(ge=1)],
+    body: ScenarioAccessUpdate,
+    access: AccessDependency,
+    user_id: ScenarioUserId,
+):
+    try:
+        access.update(scenario_id, user_id, participant_id, body)
+    except ScenarioNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ScenarioPermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+
+@router.delete("/v1/scenarios/{scenario_id}/access/{participant_id}", status_code=204)
+def revoke_scenario_access_v1(
+    scenario_id: str,
+    participant_id: Annotated[int, Path(ge=1)],
+    access: AccessDependency,
+    user_id: ScenarioUserId,
+):
+    try:
+        access.revoke(scenario_id, user_id, participant_id)
+    except ScenarioNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ScenarioPermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
 
 
 def _scenario_error(exc: ValidationError) -> RequestValidationError:
