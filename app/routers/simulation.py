@@ -15,7 +15,7 @@ from fastapi import (
 from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.auth import require_roles
+from app.auth import ScenarioAccessCheck, require_roles
 from app.config import get_settings
 from app.database import SessionLocal
 from app.log_config import get_logger
@@ -376,8 +376,10 @@ def run_saved_scenario(
     scenario_id: str,
     body: SavedScenarioRunRequest,
     planner: RunPlanner,
+    check_access: ScenarioAccessCheck,
 ):
     """Queue a run of the given saved revision; the backend builds its configs."""
+    check_access("editor")
     try:
         plan = planner.plan(
             scenario_id,

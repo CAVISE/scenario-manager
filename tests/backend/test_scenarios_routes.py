@@ -1214,6 +1214,70 @@ def test_private_scenario_hidden_even_from_another_admin(
     assert client.patch(url, headers=other, json=save).status_code == 404
 
 
+@pytest.fixture
+def runnable_scenario(scenario_client, scenario_users):
+    owner, _, _ = scenario_users
+    url = "/api/v1/scenarios/shared"
+    car = {"x": 1, "y": 2, "z": 0, "points": [{"x": 5, "y": 6, "z": 0}]}
+    body = {
+        "scenario_id": "shared",
+        "map": "Town05",
+        "scenario": [{"vehicle": "car", "path": [car]}],
+    }
+    saved = scenario_client.patch(url, headers=owner, json=body)
+    assert saved.status_code == 200
+    return url, saved.json()["revision"]
+
+
+@pytest.mark.parametrize("path", ["configs/opencda/config", "configs.zip"])
+def test_config_download_requires_read_access(
+    scenario_client, scenario_users, runnable_scenario, path
+):
+    client = scenario_client
+    owner, guest, other = scenario_users
+    url, revision = runnable_scenario
+    download = f"{url}/{path}"
+    assert client.get(download).status_code == 401
+    assert client.get(download, headers=other).status_code == 404
+
+    grant = {"login": "guest", "role": "reader"}
+    reader = client.post(f"{url}/access", headers=owner, json=grant)
+    assert reader.status_code == 201
+    assert client.get(download, headers=guest).status_code == 200
+    participant = f"{url}/access/{reader.json()['user_id']}"
+    assert client.delete(participant, headers=owner).status_code == 204
+    revoked = client.get(download, headers=guest, params={"revision": revision})
+    assert revoked.status_code == 404
+
+
+def test_saved_run_requires_edit_access_and_global_run_permission(
+    scenario_client, scenario_users, runnable_scenario, run_output
+):
+    client = scenario_client
+    owner, guest, other = scenario_users
+    url, revision = runnable_scenario
+    run = f"{url}/runs"
+    body = {"revision": revision}
+    assert client.post(run, json=body).status_code == 401
+    assert client.post(run, headers=other, json=body).status_code == 404
+
+    grant = {"login": "other", "role": "reader"}
+    reader = client.post(f"{url}/access", headers=owner, json=grant)
+    assert reader.status_code == 201
+    assert client.post(run, headers=other, json=body).status_code == 403
+    editor = {"login": "guest", "role": "editor"}
+    assert client.post(f"{url}/access", headers=owner, json=editor).status_code == 201
+    assert client.post(run, headers=guest, json=body).status_code == 403
+    assert not any(run_output.iterdir())
+
+    participant = f"{url}/access/{reader.json()['user_id']}"
+    promote = {"role": "editor"}
+    assert client.patch(participant, headers=owner, json=promote).status_code == 204
+    assert client.post(run, headers=other, json=body).status_code == 202
+    assert client.delete(participant, headers=owner).status_code == 204
+    assert client.post(run, headers=other, json=body).status_code == 404
+
+
 @pytest.mark.parametrize("role", ["reader", "editor"])
 def test_only_owner_can_select_default_version(scenario_client, scenario_users, role):
     client = scenario_client

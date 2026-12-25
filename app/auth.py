@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Annotated
+
 from fastapi import Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from starlette.requests import HTTPConnection
 
 from app.config import get_settings
-from app.dependencies import get_auth_service
+from app.dependencies import get_auth_service, get_scenario_access_service
+from app.schemas import ScenarioRole
 from app.security import (
     AuthenticatedUser,
     Role,
@@ -23,11 +27,17 @@ from app.services.auth_service import (
     InvalidCredentialsError,
     InvalidUserRoleError,
 )
+from app.services.scenario_access_service import (
+    ScenarioAccessService,
+    ScenarioNotFoundError,
+    ScenarioPermissionError,
+)
 from app.services.user_service import UserService
 
 __all__ = [
     "AuthenticatedUser",
     "Role",
+    "ScenarioAccessCheck",
     "bootstrap_admin",
     "create_access_token",
     "get_current_user",
@@ -95,6 +105,32 @@ def require_roles(*roles: Role):
         return user
 
     return dependency
+
+
+def get_scenario_access_check(
+    scenario_id: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+    access: ScenarioAccessService = Depends(get_scenario_access_service),
+) -> Callable[[ScenarioRole], None]:
+    def check(minimum: ScenarioRole) -> None:
+        user_id = access.resolve_user_id(user.id)
+        try:
+            access.require(scenario_id, user_id, minimum)
+        except ScenarioNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)
+            ) from exc
+        except ScenarioPermissionError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)
+            ) from exc
+
+    return check
+
+
+ScenarioAccessCheck = Annotated[
+    Callable[[ScenarioRole], None], Depends(get_scenario_access_check)
+]
 
 
 def bootstrap_admin(session: Session) -> None:
