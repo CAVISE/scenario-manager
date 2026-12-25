@@ -3,17 +3,23 @@ from datetime import datetime
 from uuid import uuid4
 
 import pytest
+from fastapi import WebSocketDisconnect
 from sqlalchemy import func, select
+from sqlalchemy.orm import sessionmaker
 
 from app.auth import create_access_token
 from app.config import get_settings
-from app.models import Scenario, ScenarioVersion, User
+from app.models import Scenario, ScenarioVersion, SimulationRun, User
 from app.repositories.scenario_reader import ScenarioReader
 from app.repositories.development_user import (
     DEVELOPMENT_USER_LOGIN,
     ensure_development_user_id,
 )
+from app.routers import simulation
+from app.run_results import write_run_metadata
 from app.scenario_format.settings import SimulationSettings
+from app.services.simulation import notifications
+from app.services.simulation.repository import SimulationRunRepository
 
 
 def add_scenario(db_session, **overrides) -> Scenario:
@@ -1250,32 +1256,147 @@ def test_config_download_requires_read_access(
     assert revoked.status_code == 404
 
 
-def test_saved_run_requires_edit_access_and_global_run_permission(
-    scenario_client, scenario_users, runnable_scenario, run_output
+@pytest.mark.parametrize("login", ["guest", "other"])
+def test_saved_run_requires_scenario_edit_access(
+    scenario_client, scenario_users, runnable_scenario, run_output, login
 ):
     client = scenario_client
     owner, guest, other = scenario_users
+    user = guest if login == "guest" else other
     url, revision = runnable_scenario
     run = f"{url}/runs"
     body = {"revision": revision}
     assert client.post(run, json=body).status_code == 401
-    assert client.post(run, headers=other, json=body).status_code == 404
+    assert client.post(run, headers=user, json=body).status_code == 404
 
-    grant = {"login": "other", "role": "reader"}
+    grant = {"login": login, "role": "reader"}
     reader = client.post(f"{url}/access", headers=owner, json=grant)
     assert reader.status_code == 201
-    assert client.post(run, headers=other, json=body).status_code == 403
-    editor = {"login": "guest", "role": "editor"}
-    assert client.post(f"{url}/access", headers=owner, json=editor).status_code == 201
-    assert client.post(run, headers=guest, json=body).status_code == 403
+    assert client.post(run, headers=user, json=body).status_code == 403
     assert not any(run_output.iterdir())
 
     participant = f"{url}/access/{reader.json()['user_id']}"
     promote = {"role": "editor"}
     assert client.patch(participant, headers=owner, json=promote).status_code == 204
-    assert client.post(run, headers=other, json=body).status_code == 202
+    assert client.post(run, headers=user, json=body).status_code == 202
     assert client.delete(participant, headers=owner).status_code == 204
-    assert client.post(run, headers=other, json=body).status_code == 404
+    assert client.post(run, headers=user, json=body).status_code == 404
+    assert client.post(run, headers=owner, json=body).status_code == 202
+
+
+@pytest.fixture
+def shared_run(run_output, db_session, monkeypatch, request):
+    source = getattr(request, "param", "both")
+    sessions = sessionmaker(bind=db_session.get_bind())
+    monkeypatch.setattr(
+        simulation, "_run_repository", SimulationRunRepository(sessions)
+    )
+    monkeypatch.setattr(notifications, "SessionLocal", sessions)
+    if source != "metadata":
+        db_session.add(
+            SimulationRun(
+                run_id="run",
+                scenario_id="shared",
+                map_name="Town05",
+                status="complete",
+                scenario_raw="{}",
+                params="{}",
+            )
+        )
+        db_session.commit()
+    metadata = {"outcome": "complete"}
+    if source != "database":
+        metadata["scenario_id"] = "shared"
+    write_run_metadata("run", metadata)
+    (run_output / "run" / "plot.png").write_bytes(b"plot")
+
+
+@pytest.mark.parametrize("shared_run", ["database", "metadata", "both"], indirect=True)
+def test_scenario_results_require_read_access(
+    scenario_client, scenario_users, shared_run
+):
+    client = scenario_client
+    owner, guest, other = scenario_users
+    access = "/api/v1/scenarios/shared/access"
+    paths = (
+        "/api/results/run",
+        "/api/results/run/files/plot.png",
+        "/api/v1/runs/run",
+        "/api/v1/runs/run/details",
+    )
+
+    def check_results(headers, allowed):
+        for path in ("/api/results", "/api/v1/runs"):
+            response = client.get(path, headers=headers)
+            assert response.status_code == 200
+            assert [r["run_id"] for r in response.json()] == (
+                ["run"] if allowed else []
+            )
+        for path in paths:
+            response = client.get(path, headers=headers)
+            assert response.status_code == (200 if allowed else 404), path
+
+    assert client.get("/api/results/run/files/plot.png").status_code == 401
+    check_results(other, False)
+    check_results(owner, True)
+    grant = {"login": "guest", "role": "reader"}
+    reader = client.post(access, headers=owner, json=grant)
+    assert reader.status_code == 201
+    participant = f"{access}/{reader.json()['user_id']}"
+    check_results(guest, True)
+    promote = {"role": "editor"}
+    assert client.patch(participant, headers=owner, json=promote).status_code == 204
+    check_results(guest, True)
+    assert client.delete(participant, headers=owner).status_code == 204
+    check_results(guest, False)
+    assert client.delete("/api/v1/scenarios/shared", headers=owner).status_code == 200
+    check_results(owner, False)
+
+
+def test_result_history_filters_scenarios_and_preserves_unlinked_runs(
+    scenario_client, scenario_users, run_output
+):
+    owner, _, other = scenario_users
+    write_run_metadata("private", {"outcome": "partial", "scenario_id": "shared"})
+    write_run_metadata("missing", {"outcome": "complete", "scenario_id": "missing"})
+    write_run_metadata(
+        "demo", {"outcome": "complete", "is_demo": True, "scenario_id": "demo-town01"}
+    )
+    (run_output / "legacy").mkdir()
+    (run_output / "legacy" / "plot.png").write_bytes(b"legacy")
+    for path in ("/api/results", "/api/v1/runs"):
+        visible = scenario_client.get(path, headers=owner).json()
+        assert {run["run_id"] for run in visible} == {"private", "demo", "legacy"}
+        visible = scenario_client.get(path, headers=other).json()
+        assert {run["run_id"] for run in visible} == {"demo", "legacy"}
+    file = scenario_client.get("/api/results/legacy/files/plot.png", headers=other)
+    assert file.content == b"legacy"
+    assert scenario_client.get("/api/results/demo", headers=other).status_code == 200
+    assert scenario_client.get("/api/results/missing", headers=owner).status_code == 404
+
+
+def test_run_subscription_loses_access_on_revocation(
+    scenario_client, scenario_users, shared_run
+):
+    owner, guest, other = scenario_users
+    path = "/api/v1/ws/runs/run"
+    with scenario_client.websocket_connect(path, headers=other) as ws:
+        with pytest.raises(WebSocketDisconnect) as closed:
+            ws.receive_json()
+        assert closed.value.code == 1008
+
+    access = "/api/v1/scenarios/shared/access"
+    grant = {"login": "guest", "role": "reader"}
+    reader = scenario_client.post(access, headers=owner, json=grant)
+    assert reader.status_code == 201
+    participant = f"{access}/{reader.json()['user_id']}"
+    with scenario_client.websocket_connect(path, headers=guest) as ws:
+        assert ws.receive_json()["scenario_id"] == "shared"
+        assert scenario_client.delete(participant, headers=owner).status_code == 204
+        simulation._broadcast_state()
+        with pytest.raises(WebSocketDisconnect) as closed:
+            ws.receive_json()
+        assert closed.value.code == 1008
 
 
 @pytest.mark.parametrize("role", ["reader", "editor"])

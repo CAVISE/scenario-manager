@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import cache
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
@@ -37,10 +38,12 @@ from app.services.user_service import UserService
 __all__ = [
     "AuthenticatedUser",
     "Role",
+    "RunReadAccess",
     "ScenarioAccessCheck",
     "bootstrap_admin",
     "create_access_token",
     "get_current_user",
+    "get_run_read_access",
     "hash_password",
     "normalize_login",
     "require_roles",
@@ -131,6 +134,26 @@ def get_scenario_access_check(
 ScenarioAccessCheck = Annotated[
     Callable[[ScenarioRole], None], Depends(get_scenario_access_check)
 ]
+
+
+def get_run_read_access(
+    user: AuthenticatedUser = Depends(get_current_user),
+    access: ScenarioAccessService = Depends(get_scenario_access_service),
+) -> Callable[[str | None], bool]:
+    @cache
+    def can_read(scenario_id: str | None) -> bool:
+        if scenario_id is None:
+            return True
+        try:
+            access.require(scenario_id, access.resolve_user_id(user.id), "reader")
+        except ScenarioNotFoundError:
+            return False
+        return True
+
+    return can_read
+
+
+RunReadAccess = Annotated[Callable[[str | None], bool], Depends(get_run_read_access)]
 
 
 def bootstrap_admin(session: Session) -> None:

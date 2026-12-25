@@ -9,6 +9,7 @@ from urllib.parse import quote
 from pydantic import ValidationError
 
 from app.chart_schema import CHARTS_NAME, ChartDocument
+from app.models import SimulationRun
 from app.run_results import MANIFEST_NAME, read_run_metadata
 from app.schemas import ResultFile, ResultRun
 
@@ -34,6 +35,14 @@ class ResultAccessError(Exception):
         super().__init__(detail)
         self.status_code = status_code
         self.detail = detail
+
+
+def run_scenario_id(record: SimulationRun | None, metadata: dict) -> str | None:
+    if record is not None and record.scenario_id is not None:
+        return record.scenario_id
+    if record is None and metadata.get("is_demo") is True:
+        return None
+    return metadata.get("scenario_id")
 
 
 def result_directory(eval_dir: Path, run_id: str) -> Path:
@@ -113,7 +122,10 @@ def public_result_artifacts(directory: Path, run_id: str) -> list[ResultFile]:
 
 
 def list_completed_runs(
-    eval_dir: Path, *, active_run_id: str | None = None
+    eval_dir: Path,
+    *,
+    can_read: Callable[[str, dict], bool],
+    active_run_id: str | None = None,
 ) -> list[ResultRun]:
     if not eval_dir.exists():
         return []
@@ -130,7 +142,7 @@ def list_completed_runs(
         metadata = read_run_metadata(entry)
         if metadata.get("outcome") not in COMPLETED_OUTCOMES:
             continue
-        if entry.name == active_run_id:
+        if entry.name == active_run_id or not can_read(entry.name, metadata):
             continue
         runs.append(
             ResultRun(

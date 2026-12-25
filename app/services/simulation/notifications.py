@@ -8,21 +8,25 @@ from typing import Any
 from fastapi import HTTPException, WebSocket, WebSocketDisconnect
 from starlette.websockets import WebSocketState
 
-from app.auth import get_current_user
+from app.auth import get_current_user, get_run_read_access
 from app.database import SessionLocal
-from app.repositories.user_repository import UserRepository
-from app.services.auth_service import AuthService
+from app.dependencies import get_auth_service, get_scenario_access_service
 
 PayloadFactory = Callable[[], dict[str, Any]]
 RunPayloadFactory = Callable[[str], dict[str, Any]]
 
 
-def _check_websocket_access(websocket: WebSocket) -> None:
+def _authorized_payload(
+    websocket: WebSocket, payload: PayloadFactory
+) -> dict[str, Any]:
+    data = payload()
     with SessionLocal() as session:
-        repository = UserRepository(session)
-        auth_service = AuthService(repository)
-
-        get_current_user(websocket, auth_service=auth_service)
+        user = get_current_user(websocket, auth_service=get_auth_service(session))
+        if data.get("scenario_id") is not None:
+            can_read = get_run_read_access(user, get_scenario_access_service(session))
+            if not can_read(data["scenario_id"]):
+                raise HTTPException(status_code=404, detail="Run not found")
+        return data
 
 
 class SimulationNotifier:
@@ -70,7 +74,7 @@ class SimulationNotifier:
         self, websocket: WebSocket, payload: PayloadFactory
     ) -> None:
         try:
-            await asyncio.to_thread(_check_websocket_access, websocket)
+            data = await asyncio.to_thread(_authorized_payload, websocket, payload)
         except HTTPException:
             if websocket.application_state == WebSocketState.CONNECTED:
                 await websocket.close(code=1008)
@@ -79,7 +83,7 @@ class SimulationNotifier:
         if websocket.application_state != WebSocketState.CONNECTED:
             raise WebSocketDisconnect(code=1008)
 
-        await websocket.send_json(payload())
+        await websocket.send_json(data)
 
     async def serve_state(self, websocket: WebSocket, payload: PayloadFactory) -> None:
         await websocket.accept()
