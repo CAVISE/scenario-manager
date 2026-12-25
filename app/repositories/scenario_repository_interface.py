@@ -75,5 +75,9 @@ class IScenarioRepository(ABC):
         pass
 
     @abstractmethod
+    def set_default_version(self, scenario: Scenario, number: int) -> bool:
+        pass
+
+    @abstractmethod
     def archive(self, scenario: Scenario) -> None:
         pass

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 
-from app.auth import AuthenticatedUser, require_roles
+from app.auth import AuthenticatedUser, get_current_user, require_roles
 from app.dependencies import get_scenario_service
 from app.schemas import (
     ScenarioDetail,
@@ -22,6 +22,7 @@ from app.services.scenario_service import (
     MissingScenarioHistoryError,
     ScenarioConflictError,
     ScenarioNotFoundError,
+    ScenarioPermissionError,
     ScenarioService,
 )
 
@@ -75,6 +76,21 @@ def get_scenario_version_v1(
         return service.get_version(scenario_id, number)
     except ScenarioNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.put("/v1/scenarios/{scenario_id}/versions/{number}/default", status_code=204)
+def set_default_version_v1(
+    scenario_id: str,
+    number: Annotated[int, Path(ge=1)],
+    service: ScenarioServiceDependency,
+    user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+):
+    try:
+        service.set_default_version(scenario_id, number, user_id=user.id)
+    except ScenarioNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ScenarioPermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
 
 
 @router.post(

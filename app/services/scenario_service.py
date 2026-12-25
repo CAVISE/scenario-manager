@@ -33,6 +33,10 @@ class ScenarioNotFoundError(Exception):
     pass
 
 
+class ScenarioPermissionError(Exception):
+    pass
+
+
 class ScenarioConflictError(Exception):
     pass
 
@@ -117,6 +121,19 @@ class ScenarioService:
         if row is None:
             raise ScenarioNotFoundError("Scenario version not found")
         return ScenarioVersionDetail(**row)
+
+    def set_default_version(
+        self, scenario_id: str, number: int, *, user_id: int | None
+    ) -> None:
+        scenario = self.repository.get_active(scenario_id, for_update=True)
+        if scenario is None:
+            raise ScenarioNotFoundError("Scenario not found")
+        if user_id is None:
+            user_id = self.repository.ensure_development_user_id()
+        if scenario.owner_id != user_id:
+            raise ScenarioPermissionError("Only the owner can set the default version")
+        if not self.repository.set_default_version(scenario, number):
+            raise ScenarioNotFoundError("Scenario version not found")
 
     def create_scenario(
         self, body: UploadScenarioRequest, *, user_id: int | None

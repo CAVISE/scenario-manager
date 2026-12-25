@@ -275,6 +275,19 @@ class ScenarioRepository(IScenarioRepository):
         self.session.commit()
         return version.id
 
+    def set_default_version(self, scenario: Scenario, number: int) -> bool:
+        version_id = self.session.scalar(
+            select(ScenarioVersion.id).where(
+                ScenarioVersion.scenario_id == scenario.id,
+                ScenarioVersion.iid == number,
+            )
+        )
+        if version_id is None:
+            return False
+        scenario.default_version_id = version_id
+        self.session.commit()
+        return True
+
     def archive(self, scenario: Scenario) -> None:
         scenario.is_archived = True
         self.session.commit()
