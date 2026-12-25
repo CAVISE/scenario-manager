@@ -15,7 +15,6 @@ from app.services.scenario_config_service import (
     UnknownConfigError,
 )
 from app.services.scenario_documents import (
-    RevisionMismatchError,
     ScenarioNotFoundError,
 )
 
@@ -83,9 +82,9 @@ def test_file_is_built_from_the_saved_scenario(service):
     assert download.media_type == "text/plain"
 
 
-def test_requested_revision_must_be_current(service):
+def test_a_missing_version_is_not_found(service):
     assert service().file("sc-1", "summary", "cars", revision=3).content == "1"
-    with pytest.raises(RevisionMismatchError, match="at revision 3"):
+    with pytest.raises(ScenarioNotFoundError, match="version 2 not found"):
         service().file("sc-1", "summary", "cars", revision=2)
 
 

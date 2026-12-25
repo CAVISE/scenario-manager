@@ -24,6 +24,11 @@ log = get_logger(__name__)
 DEFAULT_MAX_TICKS = 2000
 
 
+class RevisionMismatchError(Exception):
+    def __init__(self, current: int):
+        super().__init__(f"The scenario is at revision {current}; reload it first")
+
+
 class RunPlanError(ValueError):
     """The saved scenario cannot be run as requested; the message is for the user."""
 
@@ -63,7 +68,9 @@ class ScenarioRunPlanner:
         carla_opendrive: str | None = None,
     ) -> RunPlan:
         """The run of the given saved revision."""
-        loaded = load_scenario(self._reader, scenario_id, revision, with_opendrive=True)
+        loaded = load_scenario(self._reader, scenario_id, with_opendrive=True)
+        if loaded.stored.revision != revision:
+            raise RevisionMismatchError(loaded.stored.revision)
         return self._plan(
             loaded.content,
             loaded.document,

@@ -9,7 +9,6 @@ class StoredScenario:
     name: str
     map: str | None
     blob: Any
-    """The parsed scenario_text, None when it is not valid JSON."""
     opendrive: str | None = None
     """The editor's OpenDRIVE text, when it was asked for."""
 
@@ -23,7 +22,11 @@ class IScenarioReader(ABC):
 
     @abstractmethod
     def get(
-        self, scenario_id: str, *, with_opendrive: bool = False
+        self,
+        scenario_id: str,
+        *,
+        revision: int | None = None,
+        with_opendrive: bool = False,
     ) -> StoredScenario | None:
         """The scenario; `with_opendrive` also reads the OpenDRIVE (up to 40M
         characters) in the same query, so it belongs to the same revision."""

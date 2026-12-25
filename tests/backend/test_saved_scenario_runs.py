@@ -58,6 +58,19 @@ def test_saved_scenario_run_checks_the_scenario(
     assert response.status_code == status
 
 
+def test_an_older_version_cannot_be_run(scenario_client, saved_scenario):
+    saved_scenario(_group(ROUTED_CAR))
+    scenario_client.patch(
+        "/api/v1/scenarios/sc-1",
+        json={"scenario_id": "sc-1", "scenario": [_group(ROUTED_CAR, CAR)]},
+    )
+
+    response = scenario_client.post("/api/v1/scenarios/sc-1/runs", json={"revision": 1})
+
+    assert response.status_code == 409
+    assert "at revision 2" in response.json()["detail"]
+
+
 def _check_draft(client, *groups, **body):
     return client.post(
         "/api/v1/scenarios/validate",
@@ -97,18 +110,19 @@ def test_preflight_accepts_a_valid_scenario(scenario_client):
 def test_preflight_checks_the_draft_without_saving_it(
     scenario_client, saved_scenario, db_session
 ):
-    from app.models import Scenario
+    from app.models import Scenario, ScenarioVersion
     from app.routers import simulation
 
-    row = saved_scenario(_group(CAR))
-    saved = (row.revision, row.scenario_text)
+    version = saved_scenario(_group(CAR))
+    saved = (version.iid, version.content)
 
     response = _check_draft(scenario_client, _group(ROUTED_CAR))
 
     assert response.json()["valid"] is True
-    db_session.refresh(row)
-    assert (row.revision, row.scenario_text) == saved
+    db_session.refresh(version)
+    assert (version.iid, version.content) == saved
     assert db_session.query(Scenario).count() == 1
+    assert db_session.query(ScenarioVersion).count() == 1
     assert simulation._run_repository.method_calls == []
 
 

@@ -10,7 +10,6 @@
 Nothing is migrated in the database: format 1 is upgraded when read.
 """
 
-import json
 from collections.abc import Mapping
 from typing import Annotated, Any, Literal, TypeVar
 
@@ -96,16 +95,6 @@ def prepare_scenario_blob(raw: Any, previous: Any = None) -> dict[str, Any]:
     ):
         stored["map_offsets"] = offsets.model_dump(mode="json")
     return stored
-
-
-def parse_stored_blob(text: str | None) -> Any:
-    """Scenario.scenario_text as JSON; None when it is empty or not JSON."""
-    if not text:
-        return None
-    try:
-        return json.loads(text)
-    except (TypeError, ValueError):
-        return None
 
 
 def read_scenario_content(blob: Any) -> ScenarioContent:

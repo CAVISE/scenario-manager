@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Any, Literal, Optional, Union
 
 from pydantic import (
@@ -279,6 +280,7 @@ class ScenarioSummary(BaseModel):
 class ScenarioDetail(BaseModel):
     id: int
     revision: int
+    default_version_id: int
     scenario_id: str
     name_of_scenario: str
     scenario_text: Optional[Any]
@@ -303,6 +305,32 @@ class ScenarioPage(BaseModel):
     total: int
     offset: int
     limit: int
+
+
+class ScenarioVersionSummary(BaseModel):
+    id: int
+    number: int
+    author_id: int | None
+    previous_version_id: int | None
+    created_at: datetime
+    map: str | None
+
+
+class ScenarioVersionDetail(ScenarioVersionSummary):
+    content: Any
+    file_: str | None
+    preview: str | None
+    latest_revision: int
+    default_version_id: int
+
+
+class ScenarioVersionPage(BaseModel):
+    items: list[ScenarioVersionSummary]
+    total: int
+    offset: int
+    limit: int
+    latest_revision: int | None
+    default_version_id: int | None
 
 
 class UploadScenarioRequest(BaseModel):
@@ -353,7 +381,23 @@ class UploadScenarioRequest(BaseModel):
 
 class UpdateScenarioRequest(BaseModel):
     scenario_id: str = Field(..., min_length=1, max_length=128)
-    expected_revision: int | None = Field(default=None, ge=1)
+    expected_revision: int | None = Field(
+        default=None,
+        ge=1,
+        description=(
+            "Optional check: the number of the default version when the save "
+            "continues it, otherwise of the latest version."
+        ),
+    )
+    source_version_number: int | None = Field(
+        default=None,
+        ge=1,
+        description=(
+            "Parent version number for this save. Concurrent saves from the same "
+            "parent create separate child versions. Omit expected_revision to "
+            "allow branching from an older version."
+        ),
+    )
     scenario_name: Optional[str] = Field(default=None, max_length=200)
     scenario: Optional[Union[dict, list]] = None
     preview: Optional[str] = None
@@ -413,3 +457,7 @@ class ScenarioMutationResponse(BaseModel):
     scenario_id: Optional[str] = None
     revision: Optional[int] = None
     warning: Optional[str] = None
+
+
+class ScenarioVersionMutationResponse(ScenarioMutationResponse):
+    version_id: int
