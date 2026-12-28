@@ -81,7 +81,13 @@ export function ScenarioVersionHistory({
                           : `Author #${version.author_id}`}{' '}
                         ·{' '}
                         <time dateTime={version.created_at}>
-                          {new Date(version.created_at).toLocaleString()}
+                          {new Date(version.created_at).toLocaleString(
+                            undefined,
+                            {
+                              dateStyle: 'medium',
+                              timeStyle: 'short',
+                            }
+                          )}
                         </time>
                       </>
                     }
