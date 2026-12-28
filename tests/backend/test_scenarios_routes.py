@@ -8,10 +8,12 @@ from sqlalchemy import func, select
 from app.auth import create_access_token
 from app.config import get_settings
 from app.models import Scenario, ScenarioVersion, User
+from app.repositories.scenario_reader import ScenarioReader
 from app.repositories.development_user import (
     DEVELOPMENT_USER_LOGIN,
     ensure_development_user_id,
 )
+from app.scenario_format.settings import SimulationSettings
 
 
 def add_scenario(db_session, **overrides) -> Scenario:
@@ -455,6 +457,10 @@ def test_two_editors_save_children_of_the_same_version(
         assert [response.status_code for response in saved] == [200, 200]
         assert [response.json()["revision"] for response in saved] == [4, 5]
         assert saved[0].json()["version_id"] != saved[1].json()["version_id"]
+        denied = scenario_client.put(
+            f"{url}/versions/5/default", headers=requests[1][1]
+        )
+        assert denied.status_code == 403
         for number, user, (body, headers), response in zip(
             (4, 5), users, requests, saved, strict=True
         ):
@@ -555,9 +561,11 @@ def test_save_without_source_continues_default_even_if_another_branch_is_newer(
     assert invalid.status_code == 404
     assert scenario_client.get(url).json()["revision"] == 2
     assert scenario_client.get(f"{url}/versions").json()["total"] == 3
+    stale = {"scenario_id": "sc-1", "expected_revision": 3, "annotation": "x"}
+    assert scenario_client.patch(url, json=stale).status_code == 409
 
     saved = scenario_client.patch(
-        url, json={"scenario_id": "sc-1", "annotation": "note"}
+        url, json={"scenario_id": "sc-1", "expected_revision": 2, "annotation": "note"}
     )
     assert saved.status_code == 200
     assert saved.json()["revision"] == 4
@@ -565,6 +573,55 @@ def test_save_without_source_continues_default_even_if_another_branch_is_newer(
     assert version["previous_version_id"] == first.json()["version_id"]
     assert version["preview"] == "default"
     assert version["default_version_id"] == saved.json()["version_id"]
+    same_line = {
+        "scenario_id": "sc-1",
+        "expected_revision": 4,
+        "source_version_number": 4,
+    }
+    assert scenario_client.patch(url, json=same_line).json()["revision"] == 5
+
+
+def test_save_conflicted_draft_keeps_default_and_shared_metadata(
+    scenario_client, db_session
+):
+    add_scenario(db_session, scenario_text='{"scenario_text":[]}')
+    url = "/api/v1/scenarios/sc-1"
+    winner = scenario_client.patch(
+        url,
+        json={
+            "scenario_id": "sc-1",
+            "expected_revision": 1,
+            "scenario_name": "Winner's name",
+            "annotation": "Winner's description",
+        },
+    )
+    assert winner.status_code == 200
+    draft = {
+        "scenario_id": "sc-1",
+        "source_version_number": 1,
+        "scenario_name": "Stale draft name",
+        "annotation": "Stale draft description",
+        "preview": "draft preview",
+    }
+    assert (
+        scenario_client.patch(url, json={**draft, "expected_revision": 1}).status_code
+        == 409
+    )
+
+    branch = scenario_client.patch(url, json={**draft, "save_as_branch": True})
+    assert branch.status_code == 200
+    assert branch.json()["revision"] == 3
+    version = scenario_client.get(f"{url}/versions/3").json()
+    assert (
+        version["previous_version_id"]
+        == scenario_client.get(f"{url}/versions/1").json()["id"]
+    )
+    assert version["preview"] == "draft preview"
+    assert version["editor_content"]["format_version"] == 2
+    assert version["default_version_id"] == winner.json()["version_id"]
+    detail = scenario_client.get(url).json()
+    assert detail["name_of_scenario"] == "Winner's name"
+    assert detail["annotation"] == "Winner's description"
 
 
 def test_restore_scenario_appends_copy_of_selected_version(scenario_client, db_session):
@@ -612,6 +669,46 @@ def test_restore_scenario_appends_copy_of_selected_version(scenario_client, db_s
     assert original["file_"] == restored["file_"] == "<OpenDRIVE></OpenDRIVE>"
     assert original["preview"] == restored["preview"] == "old-preview"
     assert scenario_client.get(f"{url}/versions/8").json()["preview"] == "new-preview"
+
+
+def test_set_default_version_preserves_history_and_continues_selected_version(
+    scenario_client, db_session
+):
+    add_scenario(db_session, scenario_id="other")
+    scenario = add_scenario(db_session, revision=3, preview="original")
+    original_id = scenario.default_version_id
+    url = "/api/v1/scenarios/sc-1"
+    save = {"scenario_id": "sc-1", "preview": "new"}
+    assert scenario_client.patch(url, json=save).json()["revision"] == 4
+    before = scenario_client.get(f"{url}/versions").json()
+
+    for _ in range(2):
+        response = scenario_client.put(f"{url}/versions/3/default")
+        assert response.status_code == 204
+        assert response.content == b""
+    after = scenario_client.get(f"{url}/versions").json()
+    assert after == {**before, "default_version_id": original_id}
+    detail = scenario_client.get(url).json()
+    assert detail["revision"] == 3
+    assert detail["preview"] == "original"
+    assert ScenarioReader(db_session).get("sc-1").revision == 3
+
+    saved = scenario_client.patch(url, json={**save, "expected_revision": 3})
+    assert saved.json()["revision"] == 5
+    child = scenario_client.get(f"{url}/versions/5").json()
+    assert child["previous_version_id"] == original_id
+    assert child["default_version_id"] == child["id"]
+
+
+def test_set_default_version_rejects_invalid_targets(scenario_client, db_session):
+    add_scenario(db_session)
+    add_scenario(db_session, scenario_id="other", revision=2)
+    url = "/api/v1/scenarios/sc-1"
+    assert scenario_client.put(f"{url}/versions/0/default").status_code == 422
+    assert scenario_client.put(f"{url}/versions/2/default").status_code == 404
+    assert scenario_client.get(url).json()["revision"] == 1
+    assert scenario_client.delete(url).status_code == 200
+    assert scenario_client.put(f"{url}/versions/1/default").status_code == 404
 
 
 def test_restore_scenario_rejects_source_from_another_scenario(
@@ -930,3 +1027,179 @@ def test_delete_scenario_404_when_missing(scenario_client):
     response = scenario_client.delete("/api/v1/scenarios/missing")
     assert response.status_code == 404
     assert response.json()["detail"] == "Scenario not found"
+
+
+CAR_GROUP = {"vehicle": "car", "path": [{"x": 1, "y": 2, "z": 0}]}
+
+
+def test_get_scenario_returns_the_content_in_the_current_format(
+    scenario_client, db_session
+):
+    stored = {"scenario_text": [CAR_GROUP]}
+    add_scenario(db_session, scenario_text=json.dumps(stored))
+
+    data = scenario_client.get("/api/v1/scenarios/sc-1").json()
+
+    assert data["scenario_text"] == stored
+    content = data["content"]
+    assert content["format_version"] == 2
+    (car,) = content["scenario_text"][0]["path"]
+    assert "opencda_id" not in car and "map_offsets" not in content
+    assert content["settings"] == SimulationSettings().model_dump(
+        mode="json", exclude_none=True
+    )
+
+
+def test_format_1_save_onto_a_format_2_scenario_is_a_conflict(
+    scenario_client, db_session
+):
+    add_scenario(
+        db_session, scenario_text=json.dumps({"format_version": 2, "scenario_text": []})
+    )
+
+    response = scenario_client.patch(
+        "/api/v1/scenarios/sc-1",
+        json={"scenario_id": "sc-1", "scenario": {"scenario_text": [CAR_GROUP]}},
+    )
+
+    assert response.status_code == 409
+    assert "newer editor" in response.json()["detail"]
+
+
+def test_format_2_save_is_checked(scenario_client, db_session):
+    add_scenario(db_session, scenario_text=json.dumps({"format_version": 2}))
+    red_car = {"vehicle": "car", "path": [{"x": 1, "y": 2, "z": 0, "color": "red"}]}
+
+    def save(*groups):
+        scenario = {"format_version": 2, "scenario_text": list(groups)}
+        return scenario_client.patch(
+            "/api/v1/scenarios/sc-1", json={"scenario_id": "sc-1", "scenario": scenario}
+        )
+
+    invalid = save(red_car)
+    saved = save(CAR_GROUP)
+
+    assert invalid.status_code == 422
+    assert invalid.json()["detail"][0]["loc"][:2] == ["body", "scenario"]
+    assert saved.status_code == 200
+    stored = ScenarioReader(db_session).get("sc-1").blob
+    assert stored["format_version"] == 2
+    assert stored["scenario_text"][0]["path"][0]["x"] == 1
+
+
+def test_map_change_drops_the_stored_map_offsets(scenario_client, db_session):
+    add_scenario(
+        db_session,
+        map="Town01",
+        scenario_text=json.dumps(
+            {"format_version": 2, "map_offsets": {"x": 10, "y": 20}}
+        ),
+    )
+
+    response = scenario_client.patch(
+        "/api/v1/scenarios/sc-1",
+        json={
+            "scenario_id": "sc-1",
+            "map": "Town05",
+            "scenario": {"format_version": 2, "scenario_text": [CAR_GROUP]},
+        },
+    )
+
+    assert response.status_code == 200
+    assert "map_offsets" not in ScenarioReader(db_session).get("sc-1").blob
+
+
+def test_a_map_change_without_the_scene_drops_the_stored_map_offsets(
+    scenario_client, db_session
+):
+    add_scenario(
+        db_session,
+        map="Town01",
+        scenario_text=json.dumps(
+            {"format_version": 2, "map_offsets": {"x": 10, "y": 20}}
+        ),
+    )
+
+    response = scenario_client.patch(
+        "/api/v1/scenarios/sc-1", json={"scenario_id": "sc-1", "map": "Town05"}
+    )
+
+    assert response.status_code == 200
+    assert "map_offsets" not in ScenarioReader(db_session).get("sc-1").blob
+
+
+def test_a_new_opendrive_alone_drops_the_stored_map_offsets(
+    scenario_client, db_session
+):
+    add_scenario(
+        db_session,
+        map="Town01",
+        scenario_text=json.dumps(
+            {"format_version": 2, "map_offsets": {"x": 10, "y": 20}}
+        ),
+    )
+
+    response = scenario_client.patch(
+        "/api/v1/scenarios/sc-1",
+        json={"scenario_id": "sc-1", "file_": "<OpenDRIVE><header/></OpenDRIVE>"},
+    )
+
+    assert response.status_code == 200
+    assert "map_offsets" not in ScenarioReader(db_session).get("sc-1").blob
+
+
+def test_a_save_on_the_same_map_keeps_the_stored_map_offsets(
+    scenario_client, db_session
+):
+    add_scenario(
+        db_session,
+        map="Town01",
+        scenario_text=json.dumps(
+            {"format_version": 2, "map_offsets": {"x": 10, "y": 20}}
+        ),
+    )
+
+    response = scenario_client.patch(
+        "/api/v1/scenarios/sc-1",
+        json={
+            "scenario_id": "sc-1",
+            "map": "Town01",
+            "scenario": {"format_version": 2, "scenario_text": [CAR_GROUP]},
+        },
+    )
+
+    assert response.status_code == 200
+    offsets = ScenarioReader(db_session).get("sc-1").blob["map_offsets"]
+    assert offsets == {"x": 10, "y": 20}
+
+
+def test_group_with_an_unhashable_vehicle_is_a_validation_error(scenario_client):
+    response = scenario_client.post(
+        "/api/v1/scenarios",
+        json={"name_of_scenario": "S", "scenario": [{"vehicle": ["car"], "path": []}]},
+    )
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    [
+        '{"format_version": 2, "scenario_text": [{"vehicle": "car",'
+        ' "path": [{"x": 1e999, "y": 0, "z": 0}]}]}',
+        '{"format_version": 2, "scenario_text": [], "settings": {"sim_duration": NaN}}',
+        '{"scenario_text": [{"vehicle": "car", "path": [{"x": 1e999, "y": 0, "z": 0}]}]}',
+    ],
+    ids=["format-2-coordinate", "setting", "format-1-coordinate"],
+)
+def test_non_finite_numbers_are_a_validation_error(scenario_client, scenario):
+    body = f'{{"name_of_scenario": "S", "scenario": {scenario}}}'
+
+    response = scenario_client.post(
+        "/api/v1/scenarios",
+        content=body,
+        headers={"content-type": "application/json"},
+    )
+
+    assert response.status_code == 422
+    assert '"input"' not in response.text

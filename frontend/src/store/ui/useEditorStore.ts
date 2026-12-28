@@ -1,6 +1,7 @@
 import { create, type StateCreator } from 'zustand';
 import { persist, type PersistOptions } from 'zustand/middleware';
 import { mergeSimConfigWithDefaults } from '@scenario-export/model/utils/configGeneratorUtils';
+import { getScenarioDraftFingerprint } from '@/shared/lib/scenarioDraftFingerprint';
 import { createHistorySlice } from '../model/slices/createHistorySlice';
 import { createSceneSlice } from '../model/slices/createSceneSlice';
 import { createSimulationSlice } from '../model/slices/createSimulationSlice';
@@ -29,7 +30,7 @@ export type { SimulationConfig } from '@scenario-export';
 
 const persistOptions: PersistOptions<EditorState, EditorPersist> = {
   name: 'editor-scenario-cache',
-  version: 2,
+  version: 3,
   migrate: (persisted, version) => {
     const state = persisted as Partial<EditorPersist> & {
       selectedId?: string | null;
@@ -50,22 +51,53 @@ const persistOptions: PersistOptions<EditorState, EditorPersist> = {
     }
 
     const simConfig = next.simConfig;
-    if (!simConfig?.opencda) return next as EditorPersist;
-
-    return {
-      ...next,
-      simConfig: {
-        ...simConfig,
-        opencda: {
-          ...simConfig.opencda,
-          local_planner: {
-            ...simConfig.opencda.local_planner,
-            debug: true,
-            debug_trajectory: true,
+    if (version < 2 && simConfig?.opencda) {
+      next = {
+        ...next,
+        simConfig: {
+          ...simConfig,
+          opencda: {
+            ...simConfig.opencda,
+            local_planner: {
+              ...simConfig.opencda.local_planner,
+              debug: true,
+              debug_trajectory: true,
+            },
           },
         },
-      },
-    } as EditorPersist;
+      };
+    }
+
+    if (version < 3) {
+      // The fingerprint held only the map of the settings; keep a clean
+      // draft clean instead of reporting changes nobody made.
+      const legacy = JSON.stringify({
+        scenario: {
+          name: next.Scenario?.name ?? '',
+          weather: next.Scenario?.weather ?? '',
+          description: next.Scenario?.description ?? '',
+        },
+        map: next.simConfig?.carla?.map ?? '',
+        cars: next.cars,
+        rsus: next.RSUs,
+        lidars: next.lidars,
+        points: next.points,
+        buildings: next.buildings,
+        pedestrians: next.pedestrians,
+      });
+      next = {
+        ...next,
+        savedScenarioFingerprint:
+          next.savedScenarioFingerprint === legacy
+            ? getScenarioDraftFingerprint({
+                ...(next as EditorPersist),
+                simConfig: mergeSimConfigWithDefaults(next.simConfig),
+              })
+            : null,
+      };
+    }
+
+    return next as EditorPersist;
   },
   partialize: (state): EditorPersist => ({
     cars: state.cars,

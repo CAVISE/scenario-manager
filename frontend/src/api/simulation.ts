@@ -1,10 +1,27 @@
-import { api } from './client';
-import type { StartSimulationPayload } from '@editor/hooks/useApiHooks/useSimulationMutation/types/useSimulationMutationTypes';
-import type { ScenarioPreflightResult } from './types/simulationTypes';
+import { api, LARGE_REQUEST_TIMEOUT_MS, scenarioPath } from './client';
+import type {
+  SavedRunRequest,
+  ScenarioDraftCheck,
+  ScenarioPreflightResult,
+  StartSimulationResponse,
+} from './types/simulationTypes';
 
+/** Checks of the editor's scenario and runs of a saved revision; the backend
+ * builds every config. */
 export const simulationApi = {
-  preflight: (payload: StartSimulationPayload) =>
+  validate: (request: ScenarioDraftCheck) =>
     api
-      .post('api/v1/scenarios/validate', { json: payload })
+      .post('api/v1/scenarios/validate', {
+        json: request,
+        timeout: LARGE_REQUEST_TIMEOUT_MS,
+      })
       .json<ScenarioPreflightResult>(),
+
+  run: (scenarioId: string, request: SavedRunRequest) =>
+    api
+      .post(`${scenarioPath(scenarioId)}/runs`, {
+        json: request,
+        timeout: LARGE_REQUEST_TIMEOUT_MS,
+      })
+      .json<StartSimulationResponse>(),
 };

@@ -64,10 +64,6 @@ class IScenarioRepository(ABC):
         pass
 
     @abstractmethod
-    def get_version_content_text(self, version_id: int) -> str | None:
-        pass
-
-    @abstractmethod
     def save_version(
         self,
         scenario: Scenario,
@@ -76,6 +72,10 @@ class IScenarioRepository(ABC):
         source_version_id: int | None = None,
         advance_default: bool = False,
     ) -> int:
+        pass
+
+    @abstractmethod
+    def set_default_version(self, scenario: Scenario, number: int) -> bool:
         pass
 
     @abstractmethod

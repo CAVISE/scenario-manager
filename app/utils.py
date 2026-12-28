@@ -2,18 +2,9 @@ import copy
 import math
 import logging
 
-log = logging.getLogger(__name__)
+from app.maps.catalog import MAP_OFFSETS
 
-MAP_OFFSETS = {
-    "Town01": (212.003, 123.089),
-    "Town02": (97.995, 223.571),
-    "Town03": (18.755, -22.391),
-    "Town04": (199.921, -169.704),
-    "Town05": (-56.835, 3.766),
-    "Town06": (122.551, 110.646),
-    "Town07": (-74.443, -47.197),
-    "Town10HD": (-8.377, 28.583),
-}
+log = logging.getLogger(__name__)
 
 _FALLBACK_SPAWN_Z = 0.5
 _FALLBACK_DEST_Z = 0.0
@@ -618,7 +609,7 @@ def yaml_to_runtime_scenario(
     json_data: dict,
     carla_map=None,
 ) -> tuple[dict, list, list[dict]]:
-    """Compile the frontend YAML scenario into CARLA world coordinates."""
+    """Compile the run's OpenCDA YAML scenario into CARLA world coordinates."""
     if "scenario" not in json_data or not isinstance(json_data["scenario"], list):
         raise ValueError("Invalid payload: 'scenario' must be a list")
 
@@ -655,6 +646,26 @@ def yaml_to_runtime_scenario(
             carla_map=carla_map,
             is_spawn=False,
         )
+        source_waypoints = cav.get("route_waypoints", [])
+        route_waypoints = []
+        for waypoint_index, point in enumerate(source_waypoints):
+            x, y, _ = _source_xyz(
+                point, f"CAV{index} route waypoint {waypoint_index + 1}"
+            )
+            route_waypoints.append(
+                convert_coords(
+                    x, y, offset_x, offset_y, carla_map=carla_map, is_spawn=False
+                )
+            )
+        if route_waypoints:
+            _record_config_override(
+                overrides,
+                f"scenario.single_cav_list[{index - 1}].route_waypoints",
+                source_waypoints,
+                route_waypoints,
+                "convert editor coordinates and snap the route waypoints to the CARLA road",
+            )
+            cav["route_waypoints"] = route_waypoints
 
         if "spawn_special" not in cav:
             source_spawn = cav["spawn_position"]
@@ -667,8 +678,9 @@ def yaml_to_runtime_scenario(
                 carla_map=carla_map,
                 is_spawn=True,
             )
-            spawn_yaw = _compute_yaw(sx, sy, sz, dx, dy, carla_map=carla_map)
-            if carla_map is not None:
+            first_target = route_waypoints[0] if route_waypoints else (dx, dy, dz)
+            spawn_yaw = _compute_yaw(sx, sy, sz, *first_target[:2], carla_map=carla_map)
+            if carla_map is not None and not route_waypoints:
                 dx, dy, dz = _nudge_dest_if_same_waypoint(
                     sx, sy, sz, dx, dy, dz, index, carla_map
                 )

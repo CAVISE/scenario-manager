@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CarlaWeather } from '@/store/types/useEditorStoreTypes';
-import { WEATHER_BY_PRESET, weatherParamsFromPreset } from './opencdaWeather';
+import { weatherParamsFromPreset } from './opencdaWeather';
 
 describe('weatherParamsFromPreset', () => {
   it('returns ClearNoon params for undefined preset', () => {
@@ -264,18 +264,9 @@ describe('weatherParamsFromPreset', () => {
     expect(result1).toEqual(result2);
   });
 
-  it('covers line: returns ClearNoon when preset is not in WEATHER_BY_PRESET', () => {
-    const result = weatherParamsFromPreset('NonExistentPreset' as CarlaWeather);
-    expect(result).toBe(WEATHER_BY_PRESET.ClearNoon);
-  });
-
-  it('covers line: returns ClearNoon when preset is undefined', () => {
-    const result = weatherParamsFromPreset(undefined);
-    expect(result).toBe(WEATHER_BY_PRESET.ClearNoon);
-  });
-
-  it('covers line: returns ClearNoon when preset is null', () => {
-    const result = weatherParamsFromPreset(null as unknown as CarlaWeather);
-    expect(result).toBe(WEATHER_BY_PRESET.ClearNoon);
+  it('returns ClearNoon params for a null preset', () => {
+    expect(weatherParamsFromPreset(null as unknown as CarlaWeather)).toEqual(
+      weatherParamsFromPreset('ClearNoon')
+    );
   });
 });

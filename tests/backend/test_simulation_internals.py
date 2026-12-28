@@ -41,21 +41,6 @@ def worker_environment(monkeypatch, tmp_path):
     return install
 
 
-def test_normalize_known_map_case_insensitive():
-    from app.routers.simulation import _normalize_map_name
-
-    assert _normalize_map_name("town01") == "Town01"
-    assert _normalize_map_name("TOWN10HD") == "Town10HD"
-    assert _normalize_map_name("Town05") == "Town05"
-
-
-def test_normalize_unknown_map_returns_as_is():
-    from app.routers.simulation import _normalize_map_name
-
-    assert _normalize_map_name("MyCustomMap") == "MyCustomMap"
-    assert _normalize_map_name("town99") == "town99"
-
-
 def test_cleanup_removes_old_directories(tmp_path):
     from app.routers.simulation import cleanup_old_results
 

@@ -1,3 +1,4 @@
+import dataclasses
 import os
 import sys
 import types
@@ -9,6 +10,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
+
+from app.repositories.scenario_reader_interface import IScenarioReader, StoredScenario
 
 os.environ.setdefault("DB_NAME", "scenario_manager_test")
 os.environ.setdefault("DB_USER", "scenario_manager_test")
@@ -106,6 +109,14 @@ sys.modules["carla"] = _build_fake_carla_module()
 sys.modules["carla.libcarla"] = types.ModuleType("carla.libcarla")
 
 
+@pytest.fixture(autouse=True)
+def fresh_rate_limits():
+    """Each test starts with no requests counted against the API limits."""
+    from app.rate_limit import limiter
+
+    limiter.reset()
+
+
 @pytest.fixture
 def db_session():
     from app.models import Base
@@ -123,13 +134,24 @@ def db_session():
 
 
 @pytest.fixture
-def scenario_client(db_session, monkeypatch):
+def api_client(db_session):
+    """A TestClient whose requests use the test database."""
     from app.database import get_session
-    from app.routers import simulation
     from main import app
 
     def override_session():
         yield db_session
+
+    app.dependency_overrides[get_session] = override_session
+    client = TestClient(app)
+    yield client
+    client.close()
+    app.dependency_overrides.pop(get_session, None)
+
+
+@pytest.fixture
+def scenario_client(api_client, monkeypatch):
+    from app.routers import simulation
 
     # Simulation queue access is intentionally outside FastAPI's request
     # session dependency.  Route tests using the shared client do not need a
@@ -138,11 +160,7 @@ def scenario_client(db_session, monkeypatch):
     run_repository.get.return_value = None
     run_repository.list_all.return_value = []
     monkeypatch.setattr(simulation, "_run_repository", run_repository)
-    app.dependency_overrides[get_session] = override_session
-    client = TestClient(app)
-    yield client
-    client.close()
-    app.dependency_overrides.pop(get_session, None)
+    return api_client
 
 
 def make_open_cda_config(cav_count=1, rsu_count=0, attacks=None):
@@ -320,3 +338,85 @@ def open_cda_config_factory():
 @pytest.fixture
 def open_cda_yaml(open_cda_config_factory):
     return yaml.safe_dump(open_cda_config_factory(), sort_keys=False)
+
+
+class FakeScenarioReader(IScenarioReader):
+    """An in-memory IScenarioReader with one saved scenario."""
+
+    def __init__(
+        self, blob, *, scenario_id="sc-1", revision=1, map_name=None, opendrive=None
+    ):
+        self.scenario_id = scenario_id
+        self.stored = StoredScenario(revision, "Saved", map_name, blob, opendrive)
+
+    def get(self, scenario_id, *, revision=None, with_opendrive=False):
+        if scenario_id != self.scenario_id or revision not in (
+            None,
+            self.stored.revision,
+        ):
+            return None
+        if with_opendrive:
+            return self.stored
+        return dataclasses.replace(self.stored, opendrive=None)
+
+
+@pytest.fixture
+def fake_scenario_reader():
+    """Factory: fake_scenario_reader(blob, revision=..., map_name=..., opendrive=...)."""
+    return FakeScenarioReader
+
+
+@pytest.fixture
+def scenario_document():
+    """Factory: a ScenarioDocument from format-2 groups and settings."""
+    from app.config_generation.document import ScenarioDocument
+    from app.scenario_format.content import read_scenario_content
+
+    def build(*groups, map_name=None, **settings):
+        blob = {
+            "format_version": 2,
+            "scenario_text": list(groups),
+            "settings": settings,
+        }
+        return ScenarioDocument.from_content(
+            read_scenario_content(blob), map_name=map_name
+        )
+
+    return build
+
+
+@pytest.fixture
+def saved_scenario(db_session):
+    from app.models import Scenario, ScenarioVersion
+    from app.repositories.scenario_repository import ScenarioRepository
+
+    def save(*groups, scenario_id="sc-1", map_name="Town05", opendrive=None, **blob):
+        repository = ScenarioRepository(db_session)
+        scenario = Scenario(
+            scenario_id=scenario_id,
+            name_of_scenario="Saved",
+            owner_id=repository.ensure_development_user_id(),
+        )
+        version = ScenarioVersion(
+            iid=1,
+            content={"scenario_text": list(groups), **blob},
+            map=map_name,
+            file_=opendrive,
+        )
+        repository.create(scenario, version)
+        return version
+
+    return save
+
+
+@pytest.fixture
+def run_output(monkeypatch, tmp_path):
+    """Send run metadata and uploaded maps to a temporary directory."""
+    from types import SimpleNamespace
+
+    from app.routers import simulation
+
+    settings = SimpleNamespace(eval_dir=tmp_path, xodr_dir=tmp_path / "xodrs")
+    monkeypatch.setattr(simulation, "get_settings", lambda: settings)
+    monkeypatch.setattr("app.run_results.get_settings", lambda: settings)
+    return tmp_path

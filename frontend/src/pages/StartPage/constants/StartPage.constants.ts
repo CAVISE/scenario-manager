@@ -7,6 +7,7 @@ export const ROUTES = {
 
 export const DEFAULT_SCENARIO = {
   id: '',
+  revision: undefined,
   name: 'New Scenario',
   weather: 'ClearNoon' as CarlaWeather,
   description: '',

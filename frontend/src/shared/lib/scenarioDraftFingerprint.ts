@@ -5,7 +5,7 @@ type ScenarioDraftState = {
     weather?: string;
     description?: string;
   };
-  simConfig: { carla: { map?: string } };
+  simConfig: unknown;
   cars: unknown[];
   RSUs: unknown[];
   lidars: unknown[];
@@ -22,7 +22,7 @@ export function getScenarioDraftFingerprint(state: ScenarioDraftState): string {
       weather: state.Scenario.weather ?? '',
       description: state.Scenario.description ?? '',
     },
-    map: state.simConfig.carla.map ?? '',
+    settings: state.simConfig,
     cars: state.cars,
     rsus: state.RSUs,
     lidars: state.lidars,

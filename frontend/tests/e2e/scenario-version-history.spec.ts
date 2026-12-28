@@ -4,6 +4,7 @@ test('restores a historical version and preserves the draft on conflict', async 
   page,
 }) => {
   const versions = [2, 1];
+  const content = { format_version: 2, scenario_text: [], settings: {} };
   const saves: Record<string, unknown>[] = [];
   const summary = (number: number) => ({
     id: number,
@@ -19,7 +20,7 @@ test('restores a historical version and preserves the draft on conflict', async 
     if (request.method() === 'PATCH') {
       const body = request.postDataJSON();
       saves.push(body);
-      if (body.expected_revision !== versions[0]) {
+      if (!body.save_as_branch && body.expected_revision !== versions[0]) {
         return route.fulfill({
           status: 409,
           json: {
@@ -58,7 +59,7 @@ test('restores a historical version and preserves the draft on conflict', async 
           ...summary(number),
           latest_revision: versions[0],
           default_version_id: 2,
-          content: { scenario_text: [] },
+          editor_content: content,
           file_: null,
           preview: null,
         },
@@ -71,7 +72,7 @@ test('restores a historical version and preserves the draft on conflict', async 
         default_version_id: 2,
         scenario_id: 'history-test',
         name_of_scenario: 'History test',
-        scenario_text: { scenario_text: [] },
+        content,
         file_: 'Town01.xodr',
         map: 'Town01',
       },
@@ -140,4 +141,36 @@ test('restores a historical version and preserves the draft on conflict', async 
   await expect(dialog).toBeHidden();
   await expect(name).toHaveValue('History test');
   await expect(page.getByText('Version 4', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Save my draft as a new version' })
+  ).toBeHidden();
+
+  versions.unshift(5);
+  await name.fill('Keep this local name');
+  await page
+    .getByRole('button', { name: 'Save scenario', exact: true })
+    .click();
+  const recover = page.getByRole('button', {
+    name: 'Save my draft as a new version',
+  });
+  await expect(recover).toBeVisible();
+  await recover.click();
+  await expect(page.getByText('Version 6', { exact: true })).toBeVisible();
+  expect(saves.at(-1)).toMatchObject({
+    save_as_branch: true,
+    source_version_number: 4,
+    scenario: expect.any(Object),
+  });
+  expect(saves.at(-1)).not.toHaveProperty('expected_revision');
+  expect(saves.at(-1)).not.toHaveProperty('scenario_name');
+  expect(saves.at(-1)).not.toHaveProperty('annotation');
+  await expect(name).toHaveValue('Keep this local name');
+  await expect(
+    page.getByRole('button', { name: 'Save changes', exact: true })
+  ).toBeVisible();
+  await expect(recover).toBeHidden();
+  await history.click();
+  await expect(
+    dialog.getByRole('button', { name: 'Open version 5' })
+  ).toBeVisible();
 });

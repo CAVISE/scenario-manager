@@ -37,6 +37,15 @@ describe('hasUnsavedScenarioChanges', () => {
     expect(hasUnsavedScenarioChanges(state)).toBe(true);
   });
 
+  it('flags changed simulation settings', () => {
+    const state = createState();
+    state.savedScenarioFingerprint = getScenarioDraftFingerprint(state);
+
+    state.simConfig = { carla: { map: 'Town01', seed: 7 } };
+
+    expect(hasUnsavedScenarioChanges(state)).toBe(true);
+  });
+
   it('treats a legacy draft without a fingerprint as changed when it has data', () => {
     expect(hasUnsavedScenarioChanges(createState())).toBe(true);
   });

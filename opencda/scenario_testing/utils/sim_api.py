@@ -29,6 +29,20 @@ from opencda.scenario_testing.utils.customized_map_api import load_customized_wo
 log = logging.getLogger(__name__)
 
 
+def _set_vehicle_route(vehicle_manager, cav_config):
+    destination = carla.Location(*cav_config['destination'][:3])
+    route_waypoints = [
+        carla.Location(*point[:3]) for point in cav_config.get('route_waypoints', [])
+    ]
+    vehicle_manager.update_info()
+    vehicle_manager.set_destination(
+        vehicle_manager.vehicle.get_location(),
+        destination,
+        clean=True,
+        route_waypoints=route_waypoints)
+    return destination
+
+
 def car_blueprint_filter(blueprint_library, carla_version='0.9.11'):
     """
     Exclude the uncommon vehicles from the default CARLA blueprint library
@@ -417,14 +431,7 @@ class ScenarioManager:
 
                 vehicle_manager.v2x_manager.set_platoon(None)
 
-                destination = carla.Location(x=cav_config['destination'][0],
-                                             y=cav_config['destination'][1],
-                                             z=cav_config['destination'][2])
-                vehicle_manager.update_info()
-                vehicle_manager.set_destination(
-                    vehicle_manager.vehicle.get_location(),
-                    destination,
-                    clean=True)
+                destination = _set_vehicle_route(vehicle_manager, cav_config)
 
                 buf_len = len(vehicle_manager.agent.get_local_planner().get_waypoint_buffer())
                 if buf_len == 0:
@@ -486,14 +493,7 @@ class ScenarioManager:
 
         vehicle_manager.v2x_manager.set_platoon(None)
 
-        destination = carla.Location(x=cav_config['destination'][0],
-                                     y=cav_config['destination'][1],
-                                     z=cav_config['destination'][2])
-        vehicle_manager.update_info()
-        vehicle_manager.set_destination(
-            vehicle_manager.vehicle.get_location(),
-            destination,
-            clean=True)
+        _set_vehicle_route(vehicle_manager, cav_config)
 
         return [vehicle_manager]
 

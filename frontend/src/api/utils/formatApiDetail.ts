@@ -1,10 +1,8 @@
-import type { ValidationIssue } from '../types/IScenarioTypes';
+import type { ApiErrorDetail } from '../types/IScenarioTypes';
 
-export function formatApiDetail(
-  detail: string | ValidationIssue[] | undefined
-): string | null {
+export function formatApiDetail(detail: ApiErrorDetail): string | null {
   if (!detail) return null;
-  if (typeof detail === 'string' && detail.trim()) return detail;
+  if (typeof detail === 'string') return detail.trim() ? detail : null;
   if (Array.isArray(detail)) {
     const lines = detail
       .map((issue) => {
@@ -17,5 +15,7 @@ export function formatApiDetail(
       .filter(Boolean);
     return lines.length > 0 ? lines.join('; ') : null;
   }
-  return null;
+  // Config generation and runs report why a scenario cannot be built.
+  const messages = detail.issues?.map((issue) => issue.message) ?? [];
+  return messages.length > 0 ? messages.join('; ') : null;
 }

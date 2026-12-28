@@ -1,4 +1,4 @@
-import { api } from './client';
+import { api, LARGE_REQUEST_TIMEOUT_MS, scenarioPath } from './client';
 import {
   normalizeLoadedScenario,
   toUpdateScenarioBody,
@@ -20,6 +20,7 @@ export const scenariosApi = {
     api
       .post('api/v1/scenarios', {
         json: toUploadScenarioBody(payload, scenarioIdInput),
+        timeout: LARGE_REQUEST_TIMEOUT_MS,
       })
       .json<ScenarioMutationResponse>(),
 
@@ -27,10 +28,8 @@ export const scenariosApi = {
     api.get('api/v1/scenarios?offset=0&limit=100').json<ScenarioPageResponse>(),
 
   get: async (id: string): Promise<ScenarioDetail> => {
-    const scenario = await api
-      .get(`api/v1/scenarios/${id}`)
-      .json<ScenarioApiDetail>();
-    return normalizeLoadedScenario(scenario) as ScenarioDetail;
+    const scenario = await api.get(scenarioPath(id)).json<ScenarioApiDetail>();
+    return normalizeLoadedScenario(scenario);
   },
 
   listVersions: (id: string, offset = 0) =>
@@ -53,19 +52,23 @@ export const scenariosApi = {
       ...normalizeLoadedScenario({
         ...scenario,
         revision: version.number,
-        scenario_text: version.content,
+        content: version.editor_content,
         file_: version.file_,
         map: version.map,
         preview: version.preview,
       }),
-      latestRevision: version.latest_revision,
+      latestRevision:
+        version.id === version.default_version_id
+          ? undefined
+          : version.latest_revision,
     };
   },
 
   update: (payload: Partial<ScenarioPayload> & { scenario_id: string }) =>
     api
-      .patch(`api/v1/scenarios/${payload.scenario_id}`, {
+      .patch(scenarioPath(payload.scenario_id), {
         json: toUpdateScenarioBody(payload),
+        timeout: LARGE_REQUEST_TIMEOUT_MS,
       })
       .json<ScenarioMutationResponse>(),
 
@@ -75,7 +78,7 @@ export const scenariosApi = {
       throw new Error(validation.message);
     }
     return api
-      .delete(`api/v1/scenarios/${scenarioId.trim()}`)
+      .delete(scenarioPath(scenarioId.trim()))
       .json<ScenarioMutationResponse>();
   },
 };

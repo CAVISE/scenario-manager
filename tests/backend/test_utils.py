@@ -119,6 +119,40 @@ def test_map_offset_is_applied_to_yaml_coordinates(open_cda_config_factory):
     assert result["scenario"]["map"] == "Town01"
 
 
+def test_runtime_route_keeps_waypoint_order_and_uses_first_for_spawn_yaw(
+    scenario_document,
+):
+    from app.config_generation.generators.opencda.generator import OpenCdaGenerator
+    from app.opencda_config import parse_open_cda_yaml
+
+    points = [
+        {"x": 0, "y": -10, "z": 0},
+        {"x": 10, "y": -10, "z": 0},
+        {"x": 10, "y": 0, "z": 0},
+    ]
+    payload = _payload()
+    payload["map_offsets"] = {"x": 100, "y": 200}
+    payload["scenario"][0]["path"][0]["points"] = points
+    document = scenario_document(*payload["scenario"])
+    (generated,) = OpenCdaGenerator().generate(document)
+    config = parse_open_cda_yaml(generated.content)
+
+    result, _, overrides = yaml_to_runtime_scenario(config, payload)
+
+    cav = result["scenario"]["single_cav_list"][0]
+    assert cav["route_waypoints"] == [
+        [100, 210, _FALLBACK_DEST_Z],
+        [110, 210, _FALLBACK_DEST_Z],
+    ]
+    assert cav["destination"] == [110, 200, _FALLBACK_DEST_Z]
+    assert cav["spawn_position"][4] == 90
+    assert any(item["path"].endswith(".route_waypoints") for item in overrides)
+    assert config["scenario"]["single_cav_list"][0]["route_waypoints"] == [
+        [0, -10, 0],
+        [10, -10, 0],
+    ]
+
+
 def test_yaml_compiler_preserves_rsu_configuration(open_cda_config_factory):
     config = open_cda_config_factory(cav_count=0, rsu_count=1)
     source_rsu = config["scenario"]["rsu_list"][0]

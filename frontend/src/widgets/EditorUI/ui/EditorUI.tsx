@@ -2,6 +2,7 @@ import { CoordinatesWidget } from '@widgets/CoordinateWidget';
 import { EditorTransformControls } from '../../EditorTransformControls';
 import { lazy, Suspense, useEffect, useState, type CSSProperties } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { Button } from '@mui/material';
 import { EditorToolbar } from '@widgets/EditorToolbar';
 import type { EditorTab } from '@widgets/EditorNavigation/types/EditorNavigationTypes';
 import SceneTreePanel from '@right-panel/components/SceneTreePanel';
@@ -81,10 +82,22 @@ export function EditorUI() {
             {controls.notice}
           </span>
         ) : null}
+        {controls.saveConflictedDraft && (
+          <Button
+            size="small"
+            variant="outlined"
+            disabled={isReadOnly}
+            onClick={controls.saveConflictedDraft}
+          >
+            Save my draft as a new version
+          </Button>
+        )}
         <EditorToolbar
           readOnly={isReadOnly}
           onWorkspaceChange={setActiveTab}
           onSave={controls.save}
+          onExport={controls.exportConfigs}
+          exportDisabled={controls.isBusy || isMapLoading}
           onToggleScene={() =>
             preferences.update({ sceneGraphOpen: !preferences.sceneGraphOpen })
           }

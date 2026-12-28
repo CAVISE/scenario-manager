@@ -6,8 +6,6 @@ import { useEditorStore } from '@/store';
 const mocks = vi.hoisted(() => ({
   fetchXodrText: vi.fn(),
   setStoredXodrName: vi.fn(),
-  clearLoadedSumoNetwork: vi.fn(),
-  invalidatePreviewCache: vi.fn(),
 }));
 
 vi.mock(
@@ -27,13 +25,6 @@ vi.mock(
 vi.mock('@editor/lib/mapLoadRequest', () => ({
   beginMapLoadRequest: () => () => true,
 }));
-vi.mock('@scenario-export', () => ({
-  clearLoadedSumoNetwork: mocks.clearLoadedSumoNetwork,
-}));
-vi.mock(
-  '@right-panel/components/ScenarioControlWidget/Handlers/utils/scenarioPreview',
-  () => ({ invalidatePreviewCache: mocks.invalidatePreviewCache })
-);
 
 describe('useMapSelection', () => {
   const loadFile = vi.fn();
@@ -104,7 +95,6 @@ describe('useMapSelection', () => {
     expect(setMapLoading).toHaveBeenNthCalledWith(1, true);
     expect(setMapLoading).toHaveBeenLastCalledWith(false);
     expect(cancelMapLoad).toHaveBeenCalledOnce();
-    expect(mocks.invalidatePreviewCache).toHaveBeenCalledOnce();
     expect(toastSuccess).toHaveBeenCalledWith('Map Town05 loaded.');
     expect(mapLoaded).toBe(true);
     expect(useEditorStore.getState().historyStack).toEqual([]);

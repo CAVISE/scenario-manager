@@ -28,3 +28,6 @@ export interface ToastApi {
     subscribeInvalidate?: (invalidate: () => void) => () => void
   ) => void;
 }
+
+/** Shows a message in the panel and as a toast. */
+export type Notify = (message: string, level?: NoticeLevel) => void;

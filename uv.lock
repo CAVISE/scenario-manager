@@ -360,6 +360,22 @@ wheels = [
 ]
 
 [[package]]
+name = "eclipse-sumo"
+version = "1.27.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "sumo-data" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ce/df/82b3fe0b2549ea9bf6c279d7d2d2c6d97d1a84278cd1f807d7156813a846/eclipse_sumo-1.27.0-py3-none-macosx_14_0_arm64.whl", hash = "sha256:ecfe4662c2ae50fe06ba5e7ce72e176b590dbd639abb5d605ba851bd97cbf80c", size = 53685596 },
+    { url = "https://files.pythonhosted.org/packages/ae/7e/45efe87959da1c7e0b6635cd8ca5dbdcf11ca023ee8f3d092740db4ffe98/eclipse_sumo-1.27.0-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:f533cb2eb6db5e02ddd5b56279708cd03972f3cf8fc88b026ed1e6d4600d6e79", size = 77373662 },
+    { url = "https://files.pythonhosted.org/packages/3e/18/5871af6c7edccd68c2105b70a58cffa622a4a565018f596c34b701526eb8/eclipse_sumo-1.27.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:79a9bf9340ba824f9b498b137db17a71e472d284386bb25f39a1d889c070a84b", size = 87344863 },
+    { url = "https://files.pythonhosted.org/packages/78/9c/290f7e6c0ea8a3d6f81e027fc34ec6845c6884c0a8e689d081c36c5be0ff/eclipse_sumo-1.27.0-py3-none-manylinux_2_28_aarch64.whl", hash = "sha256:4192e3809719fb091b8b1022e61b6fc523ede43cc9173f146f23134090d5f91e", size = 124849586 },
+    { url = "https://files.pythonhosted.org/packages/60/f8/eff24d8122ad35ce48937e7d677e4961253e6a1bded6d0db190f04dc2ad4/eclipse_sumo-1.27.0-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:c5817ed463b0d716e935a069653f82ce4147cb31476188a6628660cd68d11802", size = 145048675 },
+    { url = "https://files.pythonhosted.org/packages/4e/7a/0300275c6d02dc7958f85b855b66776e61d572ce32b3a7762e700e34bc6e/eclipse_sumo-1.27.0-py3-none-win_amd64.whl", hash = "sha256:d875ffce33b7cee7f1a4567c9286fc0829e73f27bc3437255eef35c7f12fc3ae", size = 161493701 },
+]
+
+[[package]]
 name = "executing"
 version = "2.2.1"
 source = { registry = "https://pypi.org/simple" }
@@ -1650,6 +1666,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "alembic" },
+    { name = "eclipse-sumo" },
     { name = "fastapi" },
     { name = "omegaconf" },
     { name = "psycopg", extra = ["binary"] },
@@ -1704,6 +1721,7 @@ requires-dist = [
     { name = "antlr4-python3-runtime", marker = "extra == 'simulation'", specifier = "==4.9.3" },
     { name = "carla", marker = "extra == 'simulation'", specifier = "==0.9.16" },
     { name = "configargparse", marker = "extra == 'simulation'", specifier = "==1.7.5" },
+    { name = "eclipse-sumo", specifier = "==1.27.0" },
     { name = "fastapi", specifier = ">=0.139.0" },
     { name = "matplotlib", marker = "extra == 'simulation'", specifier = "==3.10.9" },
     { name = "networkx", marker = "extra == 'simulation'", specifier = "==3.6.1" },
@@ -1910,6 +1928,16 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/eb/e3/7c1dc7381d9f8ab7d854328ebfa884e62cb3f3d8549ddfd37c7814f42afa/starlette-1.3.1.tar.gz", hash = "sha256:05d0213193f2fbaae60e2ecb593b4add4262ad4e46536b54abe36f11a71724e0", size = 2703240 }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ec/bb/2799cc2ede3ed41131f8975621e7213dfc7ef4acbbaadfa440f32500c370/starlette-1.3.1-py3-none-any.whl", hash = "sha256:c7372aae11c3c3f26a42df7bd626cec2f47d03483d261d369516a615a53714c6", size = 73632 },
+]
+
+[[package]]
+name = "sumo-data"
+version = "1.27.0"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a3/c1/35475032d610c3bd3ca963f54addaf94e8af95c42ee6477e184d7aab2c82/sumo_data-1.27.0-py3-none-any.whl", hash = "sha256:cecebb47e7fb13634b4d057073b91332aa200a14b52cf378caa46c97a6ff6acd", size = 16028995 },
+    { url = "https://files.pythonhosted.org/packages/54/87/edeac05144f95443d1cc4e53a2156752a72a95ead86133e0a7ac17bb25f3/sumo_data-1.27.0-py3-none-macosx_14_0_arm64.whl", hash = "sha256:ba6d0b13a30d8a45e5b540f99bbe637bd7c71e3833f6a5195867ac495ab6a922", size = 115019527 },
+    { url = "https://files.pythonhosted.org/packages/51/7b/0d6702c5d1d48d59ae120383410bd305c71732acf6770f1e255e05d84f1b/sumo_data-1.27.0-py3-none-win_amd64.whl", hash = "sha256:cd1960c553f2b042ac86878a842ff5251508b4656a8980525f0cd4401d9ba31f", size = 124759248 },
 ]
 
 [[package]]

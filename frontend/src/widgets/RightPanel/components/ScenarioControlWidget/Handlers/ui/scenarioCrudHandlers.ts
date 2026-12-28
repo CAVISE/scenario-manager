@@ -1,129 +1,129 @@
-import {
-  validateDeletePayload,
-  validateUpdatePayload,
-} from '@/api/scenarioValidation';
-import { getApiErrorMessage } from '@/api/errors';
 import { HTTPError } from 'ky';
-import { hasUnsavedScenarioChanges } from '@/shared/lib/scenarioDraftFingerprint';
+import { getApiErrorMessage } from '@/api/errors';
+import type { SavedScenarioRevision } from '@/entities/scenario';
+import {
+  getScenarioDraftFingerprint,
+  hasUnsavedScenarioChanges,
+} from '@/shared/lib/scenarioDraftFingerprint';
+import type { MapOffsets } from '@/shared/types/coordinateTransformTypes';
+import type { Notify } from '@/shared/ui/AppToast';
 import { useEditorStore } from '@/store';
 import {
   useScenarioCreateMutation,
-  useScenarioDeleteMutation,
   useScenarioPatchMutation,
 } from '@editor/hooks/useApiHooks/useScenarioQueries';
+import { buildScenarioPayload } from './buildScenarioPayload';
 
-import { buildScenarioPayload } from './scenario.load.handler';
-
-export const handleCreate = async (
-  setNotice: (value: string) => void,
-  createMutation: ReturnType<typeof useScenarioCreateMutation>
-): Promise<boolean> => {
-  try {
-    const payload = buildScenarioPayload();
-    const scenarioName = payload.name_of_scenario ?? payload.scenario_name;
-    if (!scenarioName || !scenarioName.trim()) {
-      setNotice('Scenario name is required.');
-      return false;
-    }
-
-    const data = await createMutation.mutateAsync({
-      payload,
-      scenarioIdInput: payload.scenario_id ?? '',
-    });
-    const resolvedId = data?.scenario_id?.trim() || '';
-
-    if (resolvedId) {
-      useEditorStore.getState().updateScenario({
-        id: resolvedId,
-        revision: data.revision ?? undefined,
-      });
-    }
-    useEditorStore.getState().setSceneExplicitlyCleared(false);
-    useEditorStore.getState().markScenarioClean?.();
-    setNotice('Scenario saved.');
-    return true;
-  } catch (err) {
-    console.error(err);
-    setNotice(await getApiErrorMessage(err, 'Failed to save scenario.'));
-    return false;
-  }
+type SaveScenarioOptions = {
+  notify: Notify;
+  createMutation: ReturnType<typeof useScenarioCreateMutation>;
+  patchMutation: ReturnType<typeof useScenarioPatchMutation>;
+  mapOffsets: MapOffsets | null;
+  asBranch?: boolean;
+  onRevisionConflict?: (version: SavedScenarioRevision) => void;
 };
 
-export const handlePatch = async (
-  setNotice: (value: string) => void,
-  scenarioIdInput: string,
-  hasId: boolean,
-  patchMutation: ReturnType<typeof useScenarioPatchMutation>
-): Promise<boolean> => {
-  if (!hasId) return false;
+/**
+ * Saves the editor's scenario: creates it until it has a revision, then
+ * patches that revision. Returns what was saved, or null after saying why.
+ */
+export const saveScenario = async ({
+  notify,
+  createMutation,
+  patchMutation,
+  mapOffsets,
+  asBranch = false,
+  onRevisionConflict,
+}: SaveScenarioOptions): Promise<SavedScenarioRevision | null> => {
+  const state = useEditorStore.getState();
+  const { id, revision, latestRevision } = state.Scenario;
+  const created = !(id && revision);
+  // Edits made while the request runs stay unsaved.
+  if (asBranch && created) return null;
+  const historical =
+    latestRevision !== undefined && latestRevision > (revision ?? 0);
+  const sent = getScenarioDraftFingerprint(state);
   try {
-    const id = scenarioIdInput.trim();
-    const state = useEditorStore.getState();
-    const { revision, latestRevision } = state.Scenario;
-    const historical =
-      latestRevision !== undefined && latestRevision !== revision;
-    const payload = {
-      ...(historical && !hasUnsavedScenarioChanges(state)
-        ? {}
-        : buildScenarioPayload()),
-      revision: latestRevision ?? revision,
-      source_version_number: revision,
+    const priorMetadata = state.savedScenarioFingerprint
+      ? (JSON.parse(state.savedScenarioFingerprint).scenario as Pick<
+          typeof state.Scenario,
+          'name' | 'description'
+        >)
+      : undefined;
+    const payload = buildScenarioPayload(mapOffsets);
+    const response = created
+      ? await createMutation.mutateAsync({ payload, scenarioIdInput: id })
+      : await patchMutation.mutateAsync({
+          id,
+          payload: {
+            ...(historical && !asBranch && !hasUnsavedScenarioChanges(state)
+              ? {}
+              : payload),
+            revision: asBranch ? undefined : (latestRevision ?? revision),
+            source_version_number: revision,
+            ...(asBranch ? { save_as_branch: true } : {}),
+            name_of_scenario:
+              asBranch || priorMetadata?.name === state.Scenario.name
+                ? undefined
+                : payload.name_of_scenario,
+            description:
+              asBranch ||
+              priorMetadata?.description === state.Scenario.description
+                ? undefined
+                : payload.description,
+          },
+        });
+    if (!response.revision) {
+      throw new Error('The server did not return the saved revision.');
+    }
+    const saved = {
+      id: response.scenario_id?.trim() || id,
+      revision: response.revision,
     };
-    const validation = validateUpdatePayload(id, payload);
-    if (!validation.ok) {
-      setNotice(validation.message);
-      return false;
+    const store = useEditorStore.getState();
+    store.updateScenario({ ...saved, latestRevision: undefined });
+    store.setSceneExplicitlyCleared(false);
+    if (!asBranch || priorMetadata) {
+      store.markScenarioClean(
+        asBranch && priorMetadata
+          ? getScenarioDraftFingerprint({
+              ...state,
+              Scenario: {
+                ...state.Scenario,
+                name: priorMetadata.name,
+                description: priorMetadata.description,
+              },
+            })
+          : sent
+      );
     }
-    const result = await patchMutation.mutateAsync({ id, payload });
-    if (result?.revision) {
-      useEditorStore.getState().updateScenario({
-        revision: result.revision,
-        latestRevision: undefined,
-      });
-    }
-    useEditorStore.getState().setSceneExplicitlyCleared(false);
-    useEditorStore.getState().markScenarioClean?.();
-    setNotice(
-      result?.warning
-        ? `The scenario has been updated. ${result.warning}`
-        : historical && result?.revision
-          ? `Saved as version ${result.revision}. Previous versions are unchanged.`
-          : 'The scenario has been updated.'
-    );
-    return true;
+    const message = created
+      ? 'Scenario saved.'
+      : asBranch
+        ? `Saved scene as version ${saved.revision}. Any edits to the shared name or description remain unsaved.`
+        : 'The scenario has been updated.';
+    notify(response.warning ? `${message} ${response.warning}` : message);
+    return saved;
   } catch (err) {
     console.error(err);
     const message = await getApiErrorMessage(
       err,
-      'Failed to update the scenario.'
+      'Failed to save the scenario.'
     );
-    setNotice(
-      err instanceof HTTPError && err.response.status === 409
-        ? `${message} Your changes are still in the editor. Open Version history to review or load a saved version.`
-        : message
-    );
-    return false;
-  }
-};
-
-export const handleDelete = async (
-  setNotice: (value: string) => void,
-  scenarioIdInput: string,
-  hasId: boolean,
-  deleteMutation: ReturnType<typeof useScenarioDeleteMutation>
-) => {
-  if (!hasId) return;
-  try {
-    const id = scenarioIdInput.trim();
-    const validation = validateDeletePayload(id);
-    if (!validation.ok) {
-      setNotice(validation.message);
-      return;
+    const conflict = err instanceof HTTPError && err.response.status === 409;
+    if (
+      conflict &&
+      message ===
+        'Scenario was changed in another session; reload before saving' &&
+      id &&
+      revision
+    ) {
+      onRevisionConflict?.({ id, revision });
     }
-    await deleteMutation.mutateAsync({ id, payload: buildScenarioPayload() });
-    setNotice('The scenario has been deleted.');
-  } catch (err) {
-    console.error(err);
-    setNotice(await getApiErrorMessage(err, 'Failed to delete scenario.'));
+    notify(
+      conflict ? `${message} Your changes are still in the editor.` : message,
+      'error'
+    );
+    return null;
   }
 };

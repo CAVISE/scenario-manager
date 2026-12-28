@@ -452,11 +452,17 @@ def parse_open_cda_yaml(config_yaml: str) -> dict[str, Any]:
             raise OpenCDAConfigError(
                 f"scenario.single_cav_list[{index}] must contain destination"
             )
-        _validate_coordinates(
-            cav["destination"],
-            f"scenario.single_cav_list[{index}].destination",
-            3,
-        )
+        cav_path = f"scenario.single_cav_list[{index}]"
+        _validate_coordinates(cav["destination"], f"{cav_path}.destination", 3)
+        route_waypoints = cav.get("route_waypoints", [])
+        if not isinstance(route_waypoints, list):
+            raise OpenCDAConfigError(
+                f"OpenCDA YAML '{cav_path}.route_waypoints' must be a list"
+            )
+        for waypoint_index, point in enumerate(route_waypoints):
+            _validate_coordinates(
+                point, f"{cav_path}.route_waypoints[{waypoint_index}]", 3
+            )
         if "spawn_position" not in cav and "spawn_special" not in cav:
             raise OpenCDAConfigError(
                 f"scenario.single_cav_list[{index}] must contain spawn_position or spawn_special"

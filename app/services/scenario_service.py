@@ -5,6 +5,11 @@ import uuid
 from app.log_config import get_logger
 from app.models import Scenario, ScenarioVersion
 from app.repositories.scenario_repository_interface import IScenarioRepository
+from app.scenario_format.content import (
+    OlderFormatError,
+    prepare_scenario_blob,
+    read_scenario_content,
+)
 from app.scenario_validation import (
     extract_scenario_groups,
     normalize_optional_str,
@@ -28,6 +33,10 @@ class ScenarioNotFoundError(Exception):
     pass
 
 
+class ScenarioPermissionError(Exception):
+    pass
+
+
 class ScenarioConflictError(Exception):
     pass
 
@@ -40,34 +49,24 @@ class MissingScenarioHistoryError(Exception):
     pass
 
 
-def _normalize_scenario_blob(scenario: dict | list | None) -> dict:
+def _prepare_content(
+    scenario: dict | list | None, previous: dict | None = None
+) -> dict:
     try:
         validate_scenario_jsonb(scenario)
     except ValueError as exc:
         raise InvalidScenarioContentError(str(exc)) from exc
-
-    if scenario is None:
-        return {}
-    if isinstance(scenario, list):
-        return {"scenario_text": scenario}
-    if "scenario_text" in scenario:
-        return scenario
-    return {"scenario_text": [scenario]}
-
-
-def _scenario_text_has_content(scenario_text: str | None) -> bool:
-    """Require explicit_clear for saved objects and unrecognized legacy content."""
-    if not scenario_text or scenario_text in ("{}", "null", "[]"):
-        return False
     try:
-        parsed = json.loads(scenario_text)
-    except (TypeError, ValueError):
-        return True
+        return prepare_scenario_blob(scenario, previous=previous)
+    except OlderFormatError as exc:
+        raise ScenarioConflictError(str(exc)) from exc
+
+
+def _has_content(content: object) -> bool:
     try:
-        groups = extract_scenario_groups(parsed)
+        return any(group.get("path") for group in extract_scenario_groups(content))
     except ValueError:
         return True
-    return any(g.get("path") for g in groups)
 
 
 class ScenarioService:
@@ -97,7 +96,9 @@ class ScenarioService:
         row = self.repository.get_scenario_detail(scenario_id)
         if row is None:
             raise ScenarioNotFoundError("Scenario not found")
-        return ScenarioDetail(**row)
+        return ScenarioDetail(
+            **row, content=read_scenario_content(row["scenario_text"])
+        )
 
     def list_versions(
         self, scenario_id: str, offset: int, limit: int
@@ -119,7 +120,22 @@ class ScenarioService:
         row = self.repository.get_version_detail(scenario_id, number)
         if row is None:
             raise ScenarioNotFoundError("Scenario version not found")
-        return ScenarioVersionDetail(**row)
+        return ScenarioVersionDetail(
+            **row, editor_content=read_scenario_content(row["content"])
+        )
+
+    def set_default_version(
+        self, scenario_id: str, number: int, *, user_id: int | None
+    ) -> None:
+        scenario = self.repository.get_active(scenario_id, for_update=True)
+        if scenario is None:
+            raise ScenarioNotFoundError("Scenario not found")
+        if user_id is None:
+            user_id = self.repository.ensure_development_user_id()
+        if scenario.owner_id != user_id:
+            raise ScenarioPermissionError("Only the owner can set the default version")
+        if not self.repository.set_default_version(scenario, number):
+            raise ScenarioNotFoundError("Scenario version not found")
 
     def create_scenario(
         self, body: UploadScenarioRequest, *, user_id: int | None
@@ -130,7 +146,7 @@ class ScenarioService:
         if body.scenario_id and self.repository.scenario_exists(scenario_id):
             raise ScenarioConflictError("Scenario with this ID already exists")
 
-        content = _normalize_scenario_blob(body.scenario)
+        content = _prepare_content(body.scenario)
         if user_id is None:
             user_id = self.repository.ensure_development_user_id()
         scenario = Scenario(
@@ -189,13 +205,6 @@ class ScenarioService:
         previous = self.repository.get_version(scenario.id)
         if previous is None:
             raise MissingScenarioHistoryError("Scenario version history is missing")
-        if (
-            body.expected_revision is not None
-            and body.expected_revision != previous.iid
-        ):
-            raise ScenarioConflictError(
-                "Scenario was changed in another session; reload before saving"
-            )
 
         if body.source_version_number is not None:
             source = self.repository.get_version(
@@ -211,13 +220,18 @@ class ScenarioService:
             )
             if source is None:
                 raise MissingScenarioHistoryError("Scenario default version is missing")
+        checked = source if source.id == scenario.default_version_id else previous
+        if body.expected_revision is not None and body.expected_revision != checked.iid:
+            raise ScenarioConflictError(
+                "Scenario was changed in another session; reload before saving"
+            )
 
         incoming_groups = extract_scenario_groups(body.scenario)
         incoming_is_empty = not incoming_groups or all(
             not g.get("path") for g in incoming_groups
         )
-        had_existing_content = body.scenario is not None and _scenario_text_has_content(
-            self.repository.get_version_content_text(source.id)
+        had_existing_content = body.scenario is not None and _has_content(
+            source.content
         )
         if incoming_is_empty and had_existing_content and not body.explicit_clear:
             raise ScenarioConflictError(
@@ -242,14 +256,15 @@ class ScenarioService:
                 "Choose the new map in the editor to create a new draft."
             )
 
-        content = (
-            _normalize_scenario_blob(body.scenario)
-            if body.scenario is not None
-            else None
-        )
-        if body.scenario_name is not None:
+        same_map = not map_changed and body.file_ in (None, source.file_)
+        base = dict(source.content) if isinstance(source.content, dict) else {}
+        dropped = not same_map and base.pop("map_offsets", None) is not None
+        content = base if dropped else None
+        if body.scenario is not None:
+            content = _prepare_content(body.scenario, base)
+        if not body.save_as_branch and body.scenario_name is not None:
             scenario.name_of_scenario = body.scenario_name
-        if body.annotation is not None:
+        if not body.save_as_branch and body.annotation is not None:
             scenario.annotation = body.annotation
 
         iid = previous.iid + 1
@@ -270,8 +285,9 @@ class ScenarioService:
         version_id = self.repository.save_version(
             scenario,
             version,
-            source_version_id=source.id if body.scenario is None else None,
-            advance_default=source.id == scenario.default_version_id,
+            source_version_id=source.id if content is None else None,
+            advance_default=not body.save_as_branch
+            and source.id == scenario.default_version_id,
         )
         return version_id, iid
 

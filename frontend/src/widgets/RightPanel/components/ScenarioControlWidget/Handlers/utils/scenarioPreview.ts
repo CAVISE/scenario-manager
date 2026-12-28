@@ -1,7 +1,4 @@
 let canvasRef: HTMLCanvasElement | null = null;
-let cachedPreview: string | null = null;
-let previewGenerationInProgress = false;
-let pendingPreviewCallbacks: Array<(preview: string | null) => void> = [];
 
 const PREVIEW_MAX_DIMENSION = 400;
 
@@ -11,10 +8,10 @@ function asPreview(value: string): string | null {
 
 export function setCanvasReference(canvas: HTMLCanvasElement | null): void {
   canvasRef = canvas;
-  cachedPreview = null;
 }
 
-function capturePreview(): string | null {
+/** A PNG data URL of the editor canvas, at most 400 px on a side. */
+export function capturePreview(): string | null {
   if (!canvasRef) return null;
   try {
     const { width, height } = canvasRef;
@@ -35,46 +32,4 @@ function capturePreview(): string | null {
     console.warn('Failed to capture preview:', error);
     return null;
   }
-}
-
-export function invalidatePreviewCache(): void {
-  cachedPreview = null;
-}
-
-export function generatePreviewAsync(): Promise<string | null> {
-  return new Promise((resolve) => {
-    if (!canvasRef) return resolve(null);
-    if (cachedPreview) return resolve(cachedPreview);
-    if (previewGenerationInProgress) {
-      pendingPreviewCallbacks.push(resolve);
-      return;
-    }
-    previewGenerationInProgress = true;
-    requestAnimationFrame(() => {
-      let preview: string | null = null;
-      try {
-        preview = capturePreview();
-        if (preview) cachedPreview = preview;
-      } catch (error) {
-        console.warn('Failed to generate preview:', error);
-      } finally {
-        previewGenerationInProgress = false;
-        resolve(preview);
-        const callbacks = pendingPreviewCallbacks;
-        pendingPreviewCallbacks = [];
-        callbacks.forEach((callback) => callback(preview));
-      }
-    });
-  });
-}
-
-export function generatePreviewSync(): string | null {
-  if (!canvasRef) {
-    console.warn('No canvas reference set, cannot generate preview');
-    return null;
-  }
-  if (cachedPreview) return cachedPreview;
-  const preview = capturePreview();
-  if (preview) cachedPreview = preview;
-  return preview;
 }

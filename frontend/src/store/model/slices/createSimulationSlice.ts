@@ -98,9 +98,10 @@ export const createSimulationSlice: StateCreator<
     })),
   setSceneExplicitlyCleared: (value) => set({ sceneExplicitlyCleared: value }),
   setMapLoading: (value) => set({ isMapLoading: value }),
-  markScenarioClean: () =>
+  markScenarioClean: (fingerprint) =>
     set((state) => ({
-      savedScenarioFingerprint: getScenarioDraftFingerprint(state),
+      savedScenarioFingerprint:
+        fingerprint ?? getScenarioDraftFingerprint(state),
     })),
   updateSimConfig: (props) =>
     set((state) => ({
