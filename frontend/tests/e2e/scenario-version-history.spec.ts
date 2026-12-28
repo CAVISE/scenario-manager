@@ -4,10 +4,12 @@ test('restores a historical version and preserves the draft on conflict', async 
   page,
 }) => {
   const versions = [2, 1];
+  let defaultVersion = 2;
+  let allowDefaultChange = false;
   const content = { format_version: 2, scenario_text: [], settings: {} };
   const saves: Record<string, unknown>[] = [];
   const summary = (number: number) => ({
-    id: number,
+    id: number + 100,
     number,
     author_id: 7,
     created_at: '2026-12-01T10:00:00Z',
@@ -17,6 +19,16 @@ test('restores a historical version and preserves the draft on conflict', async 
   await page.route('**/api/v1/scenarios/history-test**', async (route) => {
     const request = route.request();
     const pathname = new URL(request.url()).pathname;
+    if (request.method() === 'PUT' && pathname.endsWith('/default')) {
+      if (!allowDefaultChange) {
+        return route.fulfill({
+          status: 403,
+          json: { detail: 'Only the owner can set the default version' },
+        });
+      }
+      defaultVersion = Number(pathname.split('/').at(-2));
+      return route.fulfill({ status: 204 });
+    }
     if (request.method() === 'PATCH') {
       const body = request.postDataJSON();
       saves.push(body);
@@ -48,7 +60,7 @@ test('restores a historical version and preserves the draft on conflict', async 
           limit: 50,
           total: versions.length,
           latest_revision: versions[0],
-          default_version_id: 2,
+          default_version_id: defaultVersion + 100,
         },
       });
     }
@@ -58,7 +70,7 @@ test('restores a historical version and preserves the draft on conflict', async 
         json: {
           ...summary(number),
           latest_revision: versions[0],
-          default_version_id: 2,
+          default_version_id: defaultVersion + 100,
           editor_content: content,
           file_: null,
           preview: null,
@@ -68,8 +80,8 @@ test('restores a historical version and preserves the draft on conflict', async 
     return route.fulfill({
       json: {
         id: 1,
-        revision: 2,
-        default_version_id: 2,
+        revision: defaultVersion,
+        default_version_id: defaultVersion + 100,
         scenario_id: 'history-test',
         name_of_scenario: 'History test',
         content,
@@ -172,5 +184,32 @@ test('restores a historical version and preserves the draft on conflict', async 
   await history.click();
   await expect(
     dialog.getByRole('button', { name: 'Open version 5' })
+  ).toBeVisible();
+  const setDefault = dialog.getByRole('button', {
+    name: 'Set version 5 as default',
+  });
+  await setDefault.click();
+  await expect(dialog.getByRole('alert')).toHaveText(
+    'Only the owner can set the default version'
+  );
+  await expect(
+    dialog.getByText('Version 2 · Default', { exact: true })
+  ).toBeVisible();
+
+  allowDefaultChange = true;
+  await setDefault.click();
+  await expect(
+    dialog.getByText('Version 5 · Default', { exact: true })
+  ).toBeVisible();
+  await expect(
+    dialog.getByText('Version 6 · Open · Latest', { exact: true })
+  ).toBeVisible();
+  await expect(
+    dialog.getByText('Version 2 · Default', { exact: true })
+  ).toBeHidden();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(name).toHaveValue('Keep this local name');
+  await expect(
+    page.getByRole('button', { name: 'Save changes', exact: true })
   ).toBeVisible();
 });

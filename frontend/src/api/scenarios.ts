@@ -64,6 +64,10 @@ export const scenariosApi = {
     };
   },
 
+  setDefaultVersion: async (id: string, number: number): Promise<void> => {
+    await api.put(`${scenarioPath(id)}/versions/${number}/default`);
+  },
+
   update: (payload: Partial<ScenarioPayload> & { scenario_id: string }) =>
     api
       .patch(scenarioPath(payload.scenario_id), {

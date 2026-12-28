@@ -55,6 +55,7 @@ export interface ScenarioVersionPage {
   offset: number;
   limit: number;
   latest_revision: number | null;
+  default_version_id: number | null;
 }
 
 export interface ScenarioVersionDetail extends ScenarioVersionSummary {
