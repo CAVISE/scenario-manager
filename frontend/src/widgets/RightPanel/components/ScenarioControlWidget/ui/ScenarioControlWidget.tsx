@@ -9,7 +9,9 @@ import {
 } from '@mui/material';
 import { useEditorStore } from '@/store';
 import type { ScenarioControlWidgetProps } from '../types/ScenarioControlWidgetTypes';
+import { useScenarioVersionsQuery } from '@editor/hooks/useApiHooks/useScenarioQueries';
 import { ScenarioPreflight } from './ScenarioPreflight';
+import { ScenarioVersionHistory } from './ScenarioVersionHistory';
 
 export default function ScenarioControlWidget({
   controls,
@@ -25,6 +27,14 @@ export default function ScenarioControlWidget({
   const rsuCount = useEditorStore((s) => s.RSUs.length);
   const isMapLoading = useEditorStore((s) => s.isMapLoading);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const versions = useScenarioVersionsQuery(scenario.id.trim());
+  const latest = Math.max(
+    scenario.latestRevision ?? 0,
+    versions.data?.latest_revision ?? 0
+  );
+  const historical =
+    scenario.revision !== undefined && latest > scenario.revision;
   const fieldId = useId();
   const hasId = Boolean(scenario.id?.trim());
   const disabled = readOnly || controls.isBusy || isMapLoading;
@@ -40,9 +50,38 @@ export default function ScenarioControlWidget({
       <div className="rp-context-heading">
         <span className="rp-title">Scenario</span>
         <span className="rp-context-status">
-          {hasId ? 'Stored scenario' : 'Local draft'}
+          {hasId
+            ? scenario.revision
+              ? `Version ${scenario.revision}`
+              : 'Stored scenario'
+            : 'Local draft'}
         </span>
       </div>
+      {historical && (
+        <p className="rp-context-help" role="status">
+          You are viewing an older version. Latest: version {latest}.
+        </p>
+      )}
+      {hasId && (
+        <button
+          type="button"
+          className="rp-btn"
+          disabled={disabled}
+          onClick={() => setHistoryOpen(true)}
+        >
+          Version history
+        </button>
+      )}
+      {hasId && historyOpen && (
+        <ScenarioVersionHistory
+          key={scenario.id}
+          id={scenario.id}
+          revision={scenario.revision}
+          disabled={disabled}
+          onClose={() => setHistoryOpen(false)}
+          onOpenVersion={controls.openVersion}
+        />
+      )}
       <fieldset className="rp-context-fields" disabled={disabled}>
         <label htmlFor={`${fieldId}-name`}>Name</label>
         <input
@@ -91,7 +130,11 @@ export default function ScenarioControlWidget({
         disabled={disabled}
         onClick={controls.save}
       >
-        {controls.operation === 'save' ? 'Saving…' : 'Save scenario'}
+        {controls.operation === 'save'
+          ? 'Saving…'
+          : historical
+            ? 'Save as new version'
+            : 'Save scenario'}
       </button>
       {readOnly && (
         <p className="rp-context-help">

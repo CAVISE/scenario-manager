@@ -414,6 +414,7 @@ describe('UploadScenariosModal', () => {
     await waitFor(() => {
       expect(patchMutateAsyncMock).toHaveBeenCalledWith({
         id: 's-save-2',
+        syncEditor: false,
         payload: { description: 'updated note' },
       });
     });

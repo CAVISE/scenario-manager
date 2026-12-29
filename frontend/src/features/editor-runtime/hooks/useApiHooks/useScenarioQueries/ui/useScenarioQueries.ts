@@ -1,3 +1,4 @@
+import { HTTPError } from 'ky';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { scenariosApi } from '@/api/scenarios';
 import { useEditorStore } from '@/store';
@@ -11,6 +12,7 @@ export const scenarioKeys = {
   all: ['scenarios'] as const,
   detail: (id: string) => ['scenarios', id] as const,
   list: () => ['scenarios', 'list'] as const,
+  versions: (id: string) => ['scenarios', id, 'versions'] as const,
 };
 
 export function useScenariosListQuery(enabled: boolean) {
@@ -21,6 +23,15 @@ export function useScenariosListQuery(enabled: boolean) {
       return res.items;
     },
     enabled,
+  });
+}
+
+export function useScenarioVersionsQuery(id: string, offset = 0) {
+  return useQuery({
+    queryKey: [...scenarioKeys.versions(id), offset],
+    queryFn: () => scenariosApi.listVersions(id, offset),
+    staleTime: 0,
+    enabled: Boolean(id),
   });
 }
 
@@ -54,12 +65,21 @@ export function useScenarioPatchMutation() {
         ...payload,
         scenario_id: id,
       }),
-    onSuccess: (data, { id, payload }) => {
+    onError: (error, { id }) => {
+      if (error instanceof HTTPError && error.response.status === 409) {
+        void queryClient.invalidateQueries({
+          queryKey: scenarioKeys.versions(id),
+        });
+      }
+    },
+    onSuccess: (data, { id, payload, syncEditor = true }) => {
       queryClient.invalidateQueries({ queryKey: scenarioKeys.detail(id) });
       // The editor follows only the scenario it has open, and its own saves
       // update it themselves, so edits typed meanwhile are not undone.
       if (
+        !syncEditor ||
         useEditorStore.getState().Scenario.id !== id ||
+        payload.source_version_number !== undefined ||
         payload.scenario !== undefined
       ) {
         return;

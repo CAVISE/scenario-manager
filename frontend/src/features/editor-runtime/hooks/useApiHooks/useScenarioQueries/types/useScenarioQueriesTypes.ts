@@ -8,6 +8,7 @@ export interface ScenarioCreateVariables {
 export interface ScenarioPatchVariables {
   id: string;
   payload: Partial<ScenarioPayload>;
+  syncEditor?: boolean;
 }
 
 export interface ScenarioDeleteVariables {

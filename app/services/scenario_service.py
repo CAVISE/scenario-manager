@@ -126,7 +126,9 @@ class ScenarioService:
         if row is None:
             raise ScenarioNotFoundError("Scenario version not found")
         opendrive = self.maps.read(row.pop("map_key"))
-        return ScenarioVersionDetail(**row, file_=opendrive)
+        return ScenarioVersionDetail(
+            **row, file_=opendrive, editor_content=read_scenario_content(row["content"])
+        )
 
     def set_default_version(
         self, scenario_id: str, number: int, *, user_id: int | None
@@ -267,9 +269,9 @@ class ScenarioService:
         content = base if dropped else None
         if body.scenario is not None:
             content = _prepare_content(body.scenario, base)
-        if body.scenario_name is not None:
+        if not body.save_as_branch and body.scenario_name is not None:
             scenario.name_of_scenario = body.scenario_name
-        if body.annotation is not None:
+        if not body.save_as_branch and body.annotation is not None:
             scenario.annotation = body.annotation
 
         iid = previous.iid + 1
@@ -291,7 +293,8 @@ class ScenarioService:
             scenario,
             version,
             source_version_id=source.id if content is None else None,
-            advance_default=source.id == scenario.default_version_id,
+            advance_default=not body.save_as_branch
+            and source.id == scenario.default_version_id,
         )
         return version_id, iid
 
