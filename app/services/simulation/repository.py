@@ -1,10 +1,10 @@
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
-from sqlalchemy import func, select, tuple_
+from sqlalchemy import delete, func, select, tuple_
 from sqlalchemy.orm import Session
 
-from app.models import SimulationRun
+from app.models import RunFile, SimulationRun
 from app.services.simulation.contracts import (
     QueuedSimulation,
     RunStatus,
@@ -155,3 +155,33 @@ class SimulationRunRepository:
             scenario_raw=json.loads(record.scenario_raw),
             params=json.loads(record.params),
         )
+
+
+class RunFileRepository:
+    def __init__(self, session_factory: Callable[[], Session]) -> None:
+        self._session_factory = session_factory
+
+    def save(self, files: list[RunFile]) -> None:
+        with self._session_factory() as session:
+            for file in files:
+                session.merge(file)
+            session.commit()
+
+    def list(self, run_id: str) -> Sequence[RunFile]:
+        with self._session_factory() as session:
+            query = select(RunFile).where(RunFile.run_id == run_id)
+            return session.scalars(query.order_by(RunFile.name)).all()
+
+    def counts(self) -> dict[str, int]:
+        with self._session_factory() as session:
+            query = select(RunFile.run_id, func.count()).group_by(RunFile.run_id)
+            return dict(session.execute(query).tuples().all())
+
+    def get(self, run_id: str, name: str) -> RunFile | None:
+        with self._session_factory() as session:
+            return session.get(RunFile, (run_id, name))
+
+    def delete(self, run_id: str) -> None:
+        with self._session_factory() as session:
+            session.execute(delete(RunFile).where(RunFile.run_id == run_id))
+            session.commit()

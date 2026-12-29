@@ -1,5 +1,7 @@
 import json
+import os
 import types
+from datetime import datetime, timedelta
 from unittest.mock import MagicMock
 
 import pytest
@@ -73,10 +75,13 @@ def create_run(root, name, outcome=None):
     return directory
 
 
-def test_history_lists_complete_partial_and_legacy_runs(scenario_client, tmp_path):
+def test_history_lists_complete_partial_and_legacy_runs(
+    scenario_client, tmp_path, run_files
+):
     for outcome in ("complete", "partial", "running", "failed"):
         create_run(tmp_path, outcome, outcome)
     create_run(tmp_path, "legacy")
+    run_files.upload(tmp_path / "partial")
     response = scenario_client.get("/api/results")
     assert response.status_code == 200
     runs = {run["run_id"]: run for run in response.json()}
@@ -101,9 +106,12 @@ def test_running_results_cannot_be_read_or_deleted(scenario_client, tmp_path):
     assert directory.exists()
 
 
-def test_results_encode_special_characters_in_file_urls(scenario_client, tmp_path):
+def test_results_encode_special_characters_in_file_urls(
+    scenario_client, tmp_path, run_files
+):
     directory = create_run(tmp_path, "run", "complete")
     (directory / "vehicle #1.png").write_bytes(b"plot")
+    run_files.upload(directory)
     response = scenario_client.get("/api/results/run")
     files = {file["filename"]: file["url"] for file in response.json()["files"]}
     assert files["vehicle #1.png"] == "/api/results/run/files/vehicle%20%231.png"
@@ -168,3 +176,85 @@ def test_failed_run_retains_failure_metadata_and_error_status(monkeypatch, tmp_p
     assert simulation.simulation_state["status"] == "error"
     assert simulation.simulation_state["error"] == "CARLA crashed"
     assert simulation.simulation_state["running"] is False
+
+
+def test_upload_moves_public_files_and_keeps_run_state(
+    tmp_path, run_files, run_file_repository
+):
+    directory = create_run(tmp_path, "run", "complete")
+    (directory / "forensic.log").write_text("log")
+    (directory / "worker_input.json").write_text("{}")
+    (directory / "notes.csv").write_text("a,b")
+    (directory / "link.png").symlink_to(directory / "plot.png")
+    old = 1_700_000_000
+    os.utime(directory, (old, old))
+
+    assert run_files.upload(directory) == 2
+
+    files = run_file_repository.list("run")
+    assert [file.name for file in files] == ["forensic.log", "plot.png"]
+    assert files[1].content_type == "image/png"
+    assert run_files.read(files[1]) == b"plot"
+    assert {path.name for path in directory.iterdir()} == {
+        MANIFEST_NAME,
+        "link.png",
+        "notes.csv",
+        "worker_input.json",
+    }
+    assert directory.stat().st_mtime == old
+
+
+def test_result_files_are_served_from_storage(scenario_client, tmp_path, run_files):
+    run_files.upload(create_run(tmp_path, "run", "complete"))
+
+    response = scenario_client.get("/api/results/run/files/plot.png")
+
+    assert response.status_code == 200
+    assert response.content == b"plot"
+    assert response.headers["content-type"] == "image/png"
+    assert response.headers["content-length"] == "4"
+    assert scenario_client.get("/api/results/run/files/other.png").status_code == 404
+
+
+def test_deleting_results_removes_their_files(
+    scenario_client, tmp_path, run_files, run_file_repository
+):
+    directory = create_run(tmp_path, "run", "complete")
+    run_files.upload(directory)
+    file = run_file_repository.get("run", "plot.png")
+
+    assert scenario_client.delete("/api/results/run").status_code == 200
+
+    assert not directory.exists()
+    assert run_file_repository.list("run") == []
+    with pytest.raises(FileNotFoundError):
+        run_files.read(file)
+
+
+def test_expired_results_are_removed_from_storage(
+    tmp_path, run_files, run_file_repository
+):
+    directory = create_run(tmp_path, "old", "complete")
+    run_files.upload(directory)
+    file = run_file_repository.get("old", "plot.png")
+    run_files.upload(create_run(tmp_path, "new", "complete"))
+    old = (datetime.now() - timedelta(days=8)).timestamp()
+    os.utime(directory, (old, old))
+
+    simulation.cleanup_old_results()
+
+    assert run_file_repository.list("old") == []
+    with pytest.raises(FileNotFoundError):
+        run_files.read(file)
+    assert [file.name for file in run_file_repository.list("new")] == ["plot.png"]
+
+
+def test_upload_all_moves_only_finished_runs(tmp_path, run_files, run_file_repository):
+    create_run(tmp_path, "done", "complete")
+    create_run(tmp_path, "active", "running")
+
+    run_files.upload_all(tmp_path)
+
+    assert [file.name for file in run_file_repository.list("done")] == ["plot.png"]
+    assert run_file_repository.list("active") == []
+    assert (tmp_path / "active" / "plot.png").exists()
