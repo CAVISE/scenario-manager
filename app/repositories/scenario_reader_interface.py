@@ -11,6 +11,7 @@ class StoredScenario:
     blob: Any
     opendrive: str | None = None
     """The editor's OpenDRIVE text, when it was asked for."""
+    map_key: str | None = None
 
 
 class IScenarioReader(ABC):
@@ -29,4 +30,4 @@ class IScenarioReader(ABC):
         with_opendrive: bool = False,
     ) -> StoredScenario | None:
         """The scenario; `with_opendrive` also reads the OpenDRIVE (up to 40M
-        characters) in the same query, so it belongs to the same revision."""
+        characters) from the map key of the selected revision."""

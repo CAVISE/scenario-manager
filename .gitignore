@@ -40,6 +40,7 @@ plots/
 evaluation_outputs/*
 !evaluation_outputs/.gitkeep
 assets/xodrs/
+/storage/
 frontend/coverage/
 frontend/test-results/
 frontend/stats.html

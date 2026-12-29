@@ -1,7 +1,9 @@
+import hashlib
 import json
 from datetime import datetime
 from uuid import uuid4
 
+import obstore
 import pytest
 from fastapi import WebSocketDisconnect
 from sqlalchemy import func, select
@@ -9,17 +11,19 @@ from sqlalchemy.orm import sessionmaker
 
 from app.auth import create_access_token
 from app.config import get_settings
+from app.maps.files import MapFiles
 from app.models import Scenario, ScenarioVersion, SimulationRun, User
-from app.repositories.scenario_reader import ScenarioReader
 from app.repositories.development_user import (
     DEVELOPMENT_USER_LOGIN,
     ensure_development_user_id,
 )
+from app.repositories.scenario_reader import ScenarioReader
 from app.routers import simulation
 from app.run_results import write_run_metadata
 from app.scenario_format.settings import SimulationSettings
 from app.services.simulation import notifications
 from app.services.simulation.repository import SimulationRunRepository
+from app.storage import get_store
 
 
 def add_scenario(db_session, **overrides) -> Scenario:
@@ -29,7 +33,6 @@ def add_scenario(db_session, **overrides) -> Scenario:
         "scenario_text": json.dumps({"key": "val"}),
         "preview": "preview",
         "annotation": "note",
-        "file_": "<OpenDRIVE></OpenDRIVE>",
     }
     values.update(overrides)
     if "owner_id" not in values:
@@ -42,12 +45,15 @@ def add_scenario(db_session, **overrides) -> Scenario:
         except json.JSONDecodeError:
             pass
 
+    opendrive = values.pop("file_", "<OpenDRIVE></OpenDRIVE>")
     version = ScenarioVersion(
         iid=values.pop("revision", 1),
         content=content,
         preview=values.pop("preview"),
         map=values.pop("map", None),
-        file_=values.pop("file_"),
+        map_key=MapFiles(get_store()).save(opendrive)
+        if opendrive is not None
+        else None,
     )
     scenario = Scenario(**values)
     db_session.add(scenario)
@@ -92,7 +98,7 @@ def test_scenario_reads_use_default_version(scenario_client, db_session):
         content=content,
         preview="latest-preview",
         map="Town05",
-        file_=file_content,
+        map_key=MapFiles(get_store()).save(file_content),
     )
     db_session.add(default_version)
     db_session.flush()
@@ -326,7 +332,7 @@ def test_create_scenario_accepts_scenario_array(scenario_client, db_session):
     assert version.author_id == development_user.id
     assert version.previous_version_id is None
     assert version.map == "Town05"
-    assert version.file_ == opendrive
+    assert MapFiles(get_store()).read(version.map_key) == opendrive
     assert version.preview == preview
 
     update = scenario_client.patch(
@@ -609,7 +615,7 @@ def test_restore_scenario_appends_copy_of_selected_version(scenario_client, db_s
             "scenario_text": [{"vehicle": "car", "path": [{"x": 1, "y": 2, "z": 3}]}]
         },
         map="Town05",
-        file_="<OpenDRIVE><road name='new'/></OpenDRIVE>",
+        map_key=MapFiles(get_store()).save("<OpenDRIVE><road name='new'/></OpenDRIVE>"),
         preview="new-preview",
     )
     db_session.add(head)
@@ -660,7 +666,7 @@ def test_set_default_version_preserves_history_and_continues_selected_version(
     detail = scenario_client.get(url).json()
     assert detail["revision"] == 3
     assert detail["preview"] == "original"
-    assert ScenarioReader(db_session).get("sc-1").revision == 3
+    assert ScenarioReader(db_session, MapFiles(get_store())).get("sc-1").revision == 3
 
     saved = scenario_client.patch(url, json={**save, "expected_revision": 3})
     assert saved.json()["revision"] == 5
@@ -759,7 +765,8 @@ def test_update_scenario_can_clear_preview(scenario_client, db_session):
     assert second.preview is None
     assert second.content == first.content == {"key": "val"}
     assert second.map == first.map == "Town05"
-    assert second.file_ == first.file_ == "<OpenDRIVE></OpenDRIVE>"
+    assert first.map_key == second.map_key
+    assert MapFiles(get_store()).read(first.map_key) == "<OpenDRIVE></OpenDRIVE>"
 
 
 def test_update_scenario_404_when_missing(scenario_client):
@@ -1051,7 +1058,7 @@ def test_format_2_save_is_checked(scenario_client, db_session):
     assert invalid.status_code == 422
     assert invalid.json()["detail"][0]["loc"][:2] == ["body", "scenario"]
     assert saved.status_code == 200
-    stored = ScenarioReader(db_session).get("sc-1").blob
+    stored = ScenarioReader(db_session, MapFiles(get_store())).get("sc-1").blob
     assert stored["format_version"] == 2
     assert stored["scenario_text"][0]["path"][0]["x"] == 1
 
@@ -1075,7 +1082,10 @@ def test_map_change_drops_the_stored_map_offsets(scenario_client, db_session):
     )
 
     assert response.status_code == 200
-    assert "map_offsets" not in ScenarioReader(db_session).get("sc-1").blob
+    assert (
+        "map_offsets"
+        not in ScenarioReader(db_session, MapFiles(get_store())).get("sc-1").blob
+    )
 
 
 def test_a_map_change_without_the_scene_drops_the_stored_map_offsets(
@@ -1094,7 +1104,10 @@ def test_a_map_change_without_the_scene_drops_the_stored_map_offsets(
     )
 
     assert response.status_code == 200
-    assert "map_offsets" not in ScenarioReader(db_session).get("sc-1").blob
+    assert (
+        "map_offsets"
+        not in ScenarioReader(db_session, MapFiles(get_store())).get("sc-1").blob
+    )
 
 
 def test_a_new_opendrive_alone_drops_the_stored_map_offsets(
@@ -1114,7 +1127,10 @@ def test_a_new_opendrive_alone_drops_the_stored_map_offsets(
     )
 
     assert response.status_code == 200
-    assert "map_offsets" not in ScenarioReader(db_session).get("sc-1").blob
+    assert (
+        "map_offsets"
+        not in ScenarioReader(db_session, MapFiles(get_store())).get("sc-1").blob
+    )
 
 
 def test_a_save_on_the_same_map_keeps_the_stored_map_offsets(
@@ -1138,7 +1154,11 @@ def test_a_save_on_the_same_map_keeps_the_stored_map_offsets(
     )
 
     assert response.status_code == 200
-    offsets = ScenarioReader(db_session).get("sc-1").blob["map_offsets"]
+    offsets = (
+        ScenarioReader(db_session, MapFiles(get_store()))
+        .get("sc-1")
+        .blob["map_offsets"]
+    )
     assert offsets == {"x": 10, "y": 20}
 
 
@@ -1171,7 +1191,54 @@ def test_non_finite_numbers_are_a_validation_error(scenario_client, scenario):
     )
 
     assert response.status_code == 422
-    assert '"input"' not in response.text
+    assert all("input" not in error for error in response.json()["detail"])
+
+
+def _create(client, scenario_id, opendrive):
+    return client.post(
+        "/api/v1/scenarios",
+        json={"scenario_id": scenario_id, "name_of_scenario": "S", "file_": opendrive},
+    )
+
+
+def _map_keys(store):
+    return [item["path"] for item in obstore.list(store, "maps/").collect()]
+
+
+def test_the_map_is_stored_once_by_its_hash(scenario_client, db_session, store):
+    opendrive = "<OpenDRIVE><header name='shared'/></OpenDRIVE>"
+    _create(scenario_client, "sc-1", opendrive)
+    _create(scenario_client, "sc-2", opendrive)
+
+    key = f"maps/{hashlib.sha256(opendrive.encode()).hexdigest()}.xodr"
+    assert _map_keys(store) == [key]
+    assert set(db_session.scalars(select(ScenarioVersion.map_key))) == {key}
+    assert scenario_client.get("/api/v1/scenarios/sc-2").json()["file_"] == opendrive
+
+
+@pytest.mark.parametrize(("status", "kept"), [("queued", True), ("complete", False)])
+def test_unused_maps_are_deleted(scenario_client, db_session, store, status, kept):
+    _create(scenario_client, "sc-1", "<OpenDRIVE><header name='kept'/></OpenDRIVE>")
+    maps = MapFiles(store)
+    run_key = maps.save("<OpenDRIVE><header name='run'/></OpenDRIVE>")
+    maps.save("<OpenDRIVE><header name='old'/></OpenDRIVE>")
+    archived_key = db_session.scalar(select(ScenarioVersion.map_key))
+    db_session.add(
+        SimulationRun(
+            run_id="run-1",
+            status=status,
+            map_name="custom",
+            scenario_raw="{}",
+            params="{}",
+            map_key=run_key,
+        )
+    )
+    db_session.commit()
+    scenario_client.delete("/api/v1/scenarios/sc-1")
+
+    MapFiles(store).delete_unused(db_session)
+
+    assert set(_map_keys(store)) == {archived_key} | ({run_key} if kept else set())
 
 
 @pytest.fixture
@@ -1285,7 +1352,7 @@ def test_saved_run_requires_scenario_edit_access(
 
 
 @pytest.fixture
-def shared_run(run_output, db_session, monkeypatch, request):
+def shared_run(run_output, db_session, monkeypatch, request, run_files):
     source = getattr(request, "param", "both")
     sessions = sessionmaker(bind=db_session.get_bind())
     monkeypatch.setattr(
@@ -1309,6 +1376,7 @@ def shared_run(run_output, db_session, monkeypatch, request):
         metadata["scenario_id"] = "shared"
     write_run_metadata("run", metadata)
     (run_output / "run" / "plot.png").write_bytes(b"plot")
+    run_files.upload(run_output / "run")
 
 
 @pytest.mark.parametrize("shared_run", ["database", "metadata", "both"], indirect=True)
@@ -1354,7 +1422,7 @@ def test_scenario_results_require_read_access(
 
 
 def test_result_history_filters_scenarios_and_preserves_unlinked_runs(
-    scenario_client, scenario_users, run_output
+    scenario_client, scenario_users, run_output, run_files
 ):
     owner, _, other = scenario_users
     write_run_metadata("private", {"outcome": "partial", "scenario_id": "shared"})
@@ -1364,6 +1432,7 @@ def test_result_history_filters_scenarios_and_preserves_unlinked_runs(
     )
     (run_output / "legacy").mkdir()
     (run_output / "legacy" / "plot.png").write_bytes(b"legacy")
+    run_files.upload(run_output / "legacy")
     for path in ("/api/results", "/api/v1/runs"):
         visible = scenario_client.get(path, headers=owner).json()
         assert {run["run_id"] for run in visible} == {"private", "demo", "legacy"}

@@ -10,3 +10,4 @@ function resolveApiUrl(): string {
 }
 
 export const API_URL = resolveApiUrl();
+export const ASSETS_URL = `${API_URL}api/assets/`;

@@ -19,5 +19,21 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Build backend test image
         run: docker build --target test --tag scenario-manager-backend-test .
+      - name: Start Garage
+        run: |
+          docker network create backend-tests
+          docker run -d --name garage --network backend-tests \
+            -v "$PWD/garage.toml:/etc/garage.toml:ro" \
+            -e GARAGE_RPC_SECRET="$(openssl rand -hex 32)" \
+            -e GARAGE_DEFAULT_ACCESS_KEY=ci-test-key \
+            -e GARAGE_DEFAULT_SECRET_KEY=ci-test-secret-key \
+            -e GARAGE_DEFAULT_BUCKET=scenario-manager \
+            dxflrs/garage:v2.6.0 /garage server --single-node --default-bucket
+          timeout 60 sh -c 'until docker exec garage /garage health >/dev/null 2>&1; do sleep 1; done'
       - name: Test backend in Docker
-        run: docker run --rm scenario-manager-backend-test
+        run: >-
+          docker run --rm --network backend-tests
+          -e S3_TEST_ENDPOINT_URL=http://garage:3900
+          -e S3_TEST_ACCESS_KEY_ID=ci-test-key
+          -e S3_TEST_SECRET_ACCESS_KEY=ci-test-secret-key
+          scenario-manager-backend-test

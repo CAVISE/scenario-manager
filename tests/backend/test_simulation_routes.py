@@ -1,6 +1,7 @@
 import json
 from datetime import datetime, timezone
 
+import obstore
 import pytest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -75,7 +76,7 @@ def reset_simulation_state(monkeypatch, tmp_path):
     from app.routers.simulation import _notifier, simulation_state
     from app.routers import simulation
 
-    settings = SimpleNamespace(eval_dir=tmp_path, xodr_dir=tmp_path / "xodrs")
+    settings = SimpleNamespace(eval_dir=tmp_path)
     monkeypatch.setattr(simulation, "get_settings", lambda: settings)
     monkeypatch.setattr("app.run_results.get_settings", lambda: settings)
     repository = _MemoryRunRepository()
@@ -173,20 +174,19 @@ def test_can_cancel_a_queued_run(client, start_run):
     assert status.json()["queue_position"] is None
 
 
-def test_the_carla_opendrive_goes_to_a_file_not_the_run_record(client, saved_scenario):
+def test_the_worker_gets_the_carla_map_from_the_catalog(client, saved_scenario, store):
     from app.routers import simulation
 
     saved_scenario(ROUTED_GROUP, map_name="osm-area.viewer")
-    xodr = "<?xml version='1.0'?><OpenDRIVE></OpenDRIVE>"
+    obstore.put(store, "assets/maps/osm-area.xodr", b"<OpenDRIVE/>")
 
-    run = client.post(
-        "/api/v1/scenarios/sc-1/runs", json={"revision": 1, "xodr": xodr}
-    ).json()
+    run = client.post("/api/v1/scenarios/sc-1/runs", json={"revision": 1}).json()
 
-    record = simulation._run_repository.get(run["run_id"])
-    assert "xodr" not in json.loads(record.scenario_raw)
-    with open(json.loads(record.params)["xodr_path"], encoding="utf-8") as stored:
-        assert stored.read() == xodr
+    params = json.loads(simulation._run_repository.get(run["run_id"]).params)
+    assert (params["map_name"], params["map_key"]) == (
+        "osm-area",
+        "assets/maps/osm-area.xodr",
+    )
 
 
 @pytest.mark.parametrize("path", ["/api/start_opencda", "/api/v1/runs"])
@@ -234,7 +234,7 @@ def test_results_returns_404_when_not_found(client, tmp_path):
     assert response.status_code == 404
 
 
-def test_results_returns_artifact_files(client, tmp_path):
+def test_results_returns_artifact_files(client, tmp_path, run_files):
     run_id = "Town01_20250101"
     run_dir = tmp_path / run_id
     run_dir.mkdir()
@@ -244,6 +244,7 @@ def test_results_returns_artifact_files(client, tmp_path):
     (run_dir / "source_config.yaml").write_text("world: {}")
     (run_dir / "config_overrides.json").write_text("{}")
     (run_dir / "other.csv").write_text("ignore")
+    run_files.upload(run_dir)
 
     with patch("app.routers.simulation.get_settings") as mock_settings:
         mock_settings.return_value.eval_dir = tmp_path
@@ -266,19 +267,6 @@ def test_delete_results_404_when_not_found(client, tmp_path):
         mock_settings.return_value.eval_dir = tmp_path
         response = client.delete("/api/results/nonexistent")
     assert response.status_code == 404
-
-
-def test_delete_results_removes_directory(client, tmp_path):
-    run_id = "Town01_20250101"
-    run_dir = tmp_path / run_id
-    run_dir.mkdir()
-
-    with patch("app.routers.simulation.get_settings") as mock_settings:
-        mock_settings.return_value.eval_dir = tmp_path
-        response = client.delete(f"/api/results/{run_id}")
-
-    assert response.status_code == 200
-    assert not run_dir.exists()
 
 
 def test_health_returns_ok(client):

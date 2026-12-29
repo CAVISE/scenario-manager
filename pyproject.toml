@@ -9,6 +9,7 @@ dependencies = [
     "eclipse-sumo==1.27.0",
     "fastapi>=0.139.0",
     "omegaconf>=2.3.1",
+    "obstore>=0.12.1",
     "psycopg[binary]>=3.2",
     "pydantic>=2.13.4",
     "pydantic-settings>=2.14.2",

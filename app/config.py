@@ -35,9 +35,16 @@ class Settings(BaseSettings):
     db_encoding: str
 
     base_dir: Path = BASE_DIR
-    xodr_dir: Path = BASE_DIR / "assets" / "xodrs"
     eval_dir: Path = BASE_DIR / "evaluation_outputs"
     log_dir: Path = BASE_DIR / "logs"
+
+    storage_backend: Literal["local", "s3"] = "local"
+    storage_dir: Path = BASE_DIR / "storage"
+    s3_endpoint_url: str | None = None
+    s3_region: str = "garage"
+    s3_bucket: str = "scenario-manager"
+    s3_access_key_id: str | None = None
+    s3_secret_access_key: SecretStr | None = None
 
     max_ticks_default: int = 3000
     eval_retention_days: int = 30
@@ -91,6 +98,17 @@ class Settings(BaseSettings):
             )
         if self.app_environment == "production" and "*" in self.cors_origins_list:
             raise ValueError("CORS_ORIGINS cannot contain '*' in production")
+        return self
+
+    @model_validator(mode="after")
+    def validate_storage(self) -> "Settings":
+        if self.storage_backend == "s3" and not (
+            self.s3_endpoint_url and self.s3_access_key_id and self.s3_secret_access_key
+        ):
+            raise ValueError(
+                "STORAGE_BACKEND=s3 needs S3_ENDPOINT_URL, S3_ACCESS_KEY_ID"
+                " and S3_SECRET_ACCESS_KEY"
+            )
         return self
 
     @property
