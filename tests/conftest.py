@@ -401,8 +401,11 @@ class FakeScenarioReader(IScenarioReader):
             revision, "Saved", map_name, blob, opendrive, map_key
         )
 
-    def get(self, scenario_id, *, with_opendrive=False):
-        if scenario_id != self.scenario_id:
+    def get(self, scenario_id, *, revision=None, with_opendrive=False):
+        if scenario_id != self.scenario_id or revision not in (
+            None,
+            self.stored.revision,
+        ):
             return None
         if with_opendrive:
             return self.stored
@@ -436,23 +439,25 @@ def scenario_document():
 
 @pytest.fixture
 def saved_scenario(db_session, store):
-    """Factory: store a scenario row (format-1 groups by default) and return it."""
-    import json
-
     from app.maps.files import MapFiles
-    from app.models import Scenario
+    from app.models import Scenario, ScenarioVersion
+    from app.repositories.scenario_repository import ScenarioRepository
 
     def save(*groups, scenario_id="sc-1", map_name="Town05", opendrive=None, **blob):
-        row = Scenario(
+        repository = ScenarioRepository(db_session)
+        scenario = Scenario(
             scenario_id=scenario_id,
             name_of_scenario="Saved",
-            map=map_name,
-            scenario_text=json.dumps({"scenario_text": list(groups), **blob}),
-            map_key=MapFiles(store).save(opendrive) if opendrive else None,
+            owner_id=repository.ensure_development_user_id(),
         )
-        db_session.add(row)
-        db_session.commit()
-        return row
+        version = ScenarioVersion(
+            iid=1,
+            content={"scenario_text": list(groups), **blob},
+            map=map_name,
+            map_key=MapFiles(store).save(opendrive) if opendrive is not None else None,
+        )
+        repository.create(scenario, version)
+        return version
 
     return save
 

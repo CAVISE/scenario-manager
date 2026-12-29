@@ -3,13 +3,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
-from app.config import get_settings
 from app.auth import bootstrap_admin
+from app.config import get_settings
 from app.database import (
     SessionLocal,
     close_database,
@@ -27,7 +27,8 @@ from app.routers import (
     simulation_router,
 )
 from app.routers.simulation import cleanup_old_results
-from app.services.scenario_documents import RevisionMismatchError, ScenarioNotFoundError
+from app.services.scenario_documents import ScenarioNotFoundError
+from app.services.scenario_run_planner import RevisionMismatchError
 from app.storage import get_store, upload_assets
 
 log = get_logger(__name__)

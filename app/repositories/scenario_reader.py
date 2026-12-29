@@ -2,9 +2,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.maps.files import MapFiles
-from app.models import Scenario
+from app.models import Scenario, ScenarioVersion
 from app.repositories.scenario_reader_interface import IScenarioReader, StoredScenario
-from app.scenario_format.content import parse_stored_blob
 
 
 class ScenarioReader(IScenarioReader):
@@ -13,24 +12,36 @@ class ScenarioReader(IScenarioReader):
         self._maps = maps
 
     def get(
-        self, scenario_id: str, *, with_opendrive: bool = False
+        self,
+        scenario_id: str,
+        *,
+        revision: int | None = None,
+        with_opendrive: bool = False,
     ) -> StoredScenario | None:
         row = self._session.execute(
             select(
-                Scenario.revision,
+                ScenarioVersion.iid,
                 Scenario.name_of_scenario,
-                Scenario.map,
-                Scenario.scenario_text,
-                Scenario.map_key,
-            ).where(Scenario.scenario_id == scenario_id)
+                ScenarioVersion.map,
+                ScenarioVersion.content,
+                ScenarioVersion.map_key,
+            )
+            .join(ScenarioVersion, ScenarioVersion.scenario_id == Scenario.id)
+            .where(
+                Scenario.scenario_id == scenario_id,
+                Scenario.is_archived.is_(False),
+                ScenarioVersion.id == Scenario.default_version_id
+                if revision is None
+                else ScenarioVersion.iid == revision,
+            )
         ).one_or_none()
         if row is None:
             return None
         return StoredScenario(
-            revision=row.revision,
+            revision=row.iid,
             name=row.name_of_scenario,
             map=row.map,
-            blob=parse_stored_blob(row.scenario_text),
+            blob=row.content,
             opendrive=self._maps.read(row.map_key) if with_opendrive else None,
             map_key=row.map_key,
         )

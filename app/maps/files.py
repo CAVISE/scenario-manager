@@ -5,7 +5,7 @@ from obstore.store import LocalStore, S3Store
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Scenario, SimulationRun
+from app.models import ScenarioVersion, SimulationRun
 from app.services.simulation.contracts import RunStatus
 
 ACTIVE_RUNS = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.STOPPING)
@@ -33,10 +33,10 @@ class MapFiles:
         return key
 
     def delete_unused(self, session: Session) -> None:
-        scenarios = session.scalars(select(Scenario.map_key))
+        versions = session.scalars(select(ScenarioVersion.map_key))
         runs = session.scalars(
             select(SimulationRun.map_key).where(SimulationRun.status.in_(ACTIVE_RUNS))
         )
-        used = {*scenarios, *runs}
+        used = {*versions, *runs}
         stored = [item["path"] for item in obstore.list(self._store, "maps/").collect()]
         obstore.delete(self._store, [key for key in stored if key not in used])

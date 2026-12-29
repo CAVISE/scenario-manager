@@ -25,7 +25,7 @@ router = APIRouter(
 ConfigService = Annotated[ScenarioConfigService, Depends(get_scenario_config_service)]
 Revision = Annotated[
     int | None,
-    Query(ge=1, description="Fail with 409 unless the scenario is at this revision"),
+    Query(ge=1, description="Version number; the default version without one"),
 ]
 
 

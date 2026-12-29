@@ -18,9 +18,11 @@ scenarios = sa.table(
 
 
 def upgrade() -> None:
-    op.add_column("scenarios", sa.Column("map_key", sa.String(length=128)))
     op.add_column("simulation_runs", sa.Column("map_key", sa.String(length=128)))
     connection = op.get_bind()
+    if sa.inspect(connection).has_table("scenario_versions"):
+        return
+    op.add_column("scenarios", sa.Column("map_key", sa.String(length=128)))
     maps = MapFiles(get_store())
     query = sa.select(scenarios.c.id).where(scenarios.c.file_.is_not(None))
     for scenario_id in connection.scalars(query).all():
@@ -36,8 +38,11 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.add_column("scenarios", sa.Column("file_", sa.Text()))
     connection = op.get_bind()
+    op.drop_column("simulation_runs", "map_key")
+    if sa.inspect(connection).has_table("scenario_versions"):
+        return
+    op.add_column("scenarios", sa.Column("file_", sa.Text()))
     maps = MapFiles(get_store())
     query = sa.select(scenarios.c.id, scenarios.c.map_key).where(
         scenarios.c.map_key.is_not(None)
@@ -49,4 +54,3 @@ def downgrade() -> None:
             .values(file_=maps.read(row.map_key))
         )
     op.drop_column("scenarios", "map_key")
-    op.drop_column("simulation_runs", "map_key")

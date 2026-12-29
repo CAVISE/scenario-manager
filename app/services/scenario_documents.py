@@ -19,11 +19,6 @@ class ScenarioNotFoundError(Exception):
     pass
 
 
-class RevisionMismatchError(Exception):
-    def __init__(self, current: int):
-        super().__init__(f"The scenario is at revision {current}; reload it first")
-
-
 @dataclass(frozen=True)
 class LoadedScenario:
     stored: StoredScenario
@@ -38,13 +33,13 @@ def load_scenario(
     *,
     with_opendrive: bool = False,
 ) -> LoadedScenario:
-    """The scenario as saved; `revision`, when given, must be the current one.
-    `with_opendrive` also fills in the document's OpenDRIVE and map offsets."""
-    stored = reader.get(scenario_id, with_opendrive=with_opendrive)
+    stored = reader.get(scenario_id, revision=revision, with_opendrive=with_opendrive)
     if stored is None:
-        raise ScenarioNotFoundError(f"Scenario '{scenario_id}' not found")
-    if revision is not None and revision != stored.revision:
-        raise RevisionMismatchError(stored.revision)
+        raise ScenarioNotFoundError(
+            f"Scenario '{scenario_id}' not found"
+            if revision is None
+            else f"Scenario '{scenario_id}' version {revision} not found"
+        )
     content = read_scenario_content(stored.blob)
     document = ScenarioDocument.from_content(content, map_name=stored.map)
     if with_opendrive:
