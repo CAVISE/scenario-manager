@@ -3,6 +3,7 @@ import {
   useScenarioPatchMutation,
   useScenarioDeleteMutation,
   useScenariosListQuery,
+  useScenarioVersionsQuery,
   scenarioKeys,
 } from './ui/useScenarioQueries';
 
@@ -12,4 +13,5 @@ export {
   useScenarioPatchMutation,
   useScenarioDeleteMutation,
   useScenariosListQuery,
+  useScenarioVersionsQuery,
 };

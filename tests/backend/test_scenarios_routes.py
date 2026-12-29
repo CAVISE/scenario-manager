@@ -587,6 +587,49 @@ def test_save_without_source_continues_default_even_if_another_branch_is_newer(
     assert scenario_client.patch(url, json=same_line).json()["revision"] == 5
 
 
+def test_save_conflicted_draft_keeps_default_and_shared_metadata(
+    scenario_client, db_session
+):
+    add_scenario(db_session, scenario_text='{"scenario_text":[]}')
+    url = "/api/v1/scenarios/sc-1"
+    winner = scenario_client.patch(
+        url,
+        json={
+            "scenario_id": "sc-1",
+            "expected_revision": 1,
+            "scenario_name": "Winner's name",
+            "annotation": "Winner's description",
+        },
+    )
+    assert winner.status_code == 200
+    draft = {
+        "scenario_id": "sc-1",
+        "source_version_number": 1,
+        "scenario_name": "Stale draft name",
+        "annotation": "Stale draft description",
+        "preview": "draft preview",
+    }
+    assert (
+        scenario_client.patch(url, json={**draft, "expected_revision": 1}).status_code
+        == 409
+    )
+
+    branch = scenario_client.patch(url, json={**draft, "save_as_branch": True})
+    assert branch.status_code == 200
+    assert branch.json()["revision"] == 3
+    version = scenario_client.get(f"{url}/versions/3").json()
+    assert (
+        version["previous_version_id"]
+        == scenario_client.get(f"{url}/versions/1").json()["id"]
+    )
+    assert version["preview"] == "draft preview"
+    assert version["editor_content"]["format_version"] == 2
+    assert version["default_version_id"] == winner.json()["version_id"]
+    detail = scenario_client.get(url).json()
+    assert detail["name_of_scenario"] == "Winner's name"
+    assert detail["annotation"] == "Winner's description"
+
+
 def test_restore_scenario_appends_copy_of_selected_version(scenario_client, db_session):
     content = {"scenario_text": []}
     scenario = add_scenario(

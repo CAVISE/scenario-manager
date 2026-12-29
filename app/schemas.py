@@ -298,6 +298,7 @@ class ScenarioVersionSummary(BaseModel):
 
 class ScenarioVersionDetail(ScenarioVersionSummary):
     content: Any
+    editor_content: ScenarioContent
     file_: str | None
     preview: str | None
     latest_revision: int
@@ -378,6 +379,11 @@ class UpdateScenarioRequest(BaseModel):
             "allow branching from an older version."
         ),
     )
+    save_as_branch: bool = Field(
+        default=False,
+        description="Append from the given source without changing the default or shared metadata.",
+    )
+
     scenario_name: Optional[str] = Field(default=None, max_length=200)
     scenario: Optional[Union[dict, list]] = None
     preview: Optional[str] = None
@@ -388,6 +394,12 @@ class UpdateScenarioRequest(BaseModel):
     map_change_confirmed: bool = False
 
     explicit_clear: bool = False
+
+    @model_validator(mode="after")
+    def validate_branch_source(self) -> "UpdateScenarioRequest":
+        if self.save_as_branch and self.source_version_number is None:
+            raise ValueError("A branch save requires a source version number")
+        return self
 
     @field_validator("scenario_id", mode="before")
     @classmethod

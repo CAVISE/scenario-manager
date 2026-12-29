@@ -11,9 +11,12 @@ export interface ScenarioPayload {
   map?: string | null;
   explicit_clear?: boolean;
   revision?: number;
+  source_version_number?: number;
+  save_as_branch?: boolean;
 }
 
 export interface ScenarioDetail {
+  latestRevision?: number;
   scenario_id: string;
   revision?: number;
   name_of_scenario: string | null;
@@ -37,6 +40,31 @@ export interface ScenarioPageResponse {
   total: number;
   offset: number;
   limit: number;
+}
+
+export interface ScenarioVersionSummary {
+  id: number;
+  number: number;
+  author_id: number | null;
+  created_at: string;
+}
+
+export interface ScenarioVersionPage {
+  items: ScenarioVersionSummary[];
+  total: number;
+  offset: number;
+  limit: number;
+  latest_revision: number | null;
+  default_version_id: number | null;
+}
+
+export interface ScenarioVersionDetail extends ScenarioVersionSummary {
+  editor_content: ScenarioApiDetail['content'];
+  file_: string | null;
+  map: string | null;
+  preview: string | null;
+  latest_revision: number;
+  default_version_id: number;
 }
 
 export interface ScenarioMutationResponse {

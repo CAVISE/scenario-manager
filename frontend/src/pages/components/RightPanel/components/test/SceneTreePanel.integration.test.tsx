@@ -23,6 +23,9 @@ const mocks = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
 }));
 vi.mock('@/api/client', () => ({ api: { get: mocks.get } }));
+vi.mock('@editor/hooks/useApiHooks/useScenarioQueries', () => ({
+  useScenarioVersionsQuery: () => ({}),
+}));
 vi.mock('../components/CarProperties', () => ({ default: () => null }));
 vi.mock('../components/LidarProperties', () => ({ default: () => null }));
 vi.mock('../components/RSUProperties', () => ({ default: () => null }));
@@ -74,6 +77,7 @@ function Workspace({
         notice: '',
         preflight: null,
         save: mocks.save,
+        openVersion: vi.fn(),
         run: mocks.run,
         remove: mocks.remove,
         validate: vi.fn(),

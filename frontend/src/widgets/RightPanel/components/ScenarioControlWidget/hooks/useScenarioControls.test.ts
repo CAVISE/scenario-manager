@@ -28,6 +28,7 @@ vi.mock('@scenario-export', async (importOriginal) => ({
   downloadConfigs: mocks.download,
 }));
 vi.mock('@editor/context', () => ({
+  useHooks: () => ({}),
   useEditorRefs: () => ({
     odrMapRef: { current: { x_offs: 100, y_offs: 200 } },
   }),

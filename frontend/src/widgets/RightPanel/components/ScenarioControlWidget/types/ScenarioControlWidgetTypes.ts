@@ -2,10 +2,12 @@ import type { ScenarioPreflightResult } from '@/api/types/simulationTypes';
 import type { ConfigExportTarget } from '@scenario-export';
 
 export type ScenarioOperation =
-  'save' | 'delete' | 'run' | 'validate' | 'export';
+  'save' | 'delete' | 'run' | 'validate' | 'export' | 'load';
 
 export interface ScenarioControls {
   notice: string;
+  saveConflictedDraft?: () => Promise<void>;
+  openVersion: (version: number | 'latest') => Promise<boolean>;
   operation: ScenarioOperation | null;
   isBusy: boolean;
   preflight: ScenarioPreflightResult | null;

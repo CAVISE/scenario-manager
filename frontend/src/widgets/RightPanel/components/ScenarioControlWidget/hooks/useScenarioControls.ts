@@ -7,7 +7,7 @@ import { downloadConfigs, type ConfigExportTarget } from '@scenario-export';
 import { hasUnsavedScenarioChanges } from '@/shared/lib/scenarioDraftFingerprint';
 import { useNoticeWithToast } from '@/shared/ui/AppToast';
 import { useEditorStore } from '@/store';
-import { useEditorRefs } from '@editor/context';
+import { useEditorRefs, useHooks } from '@editor/context';
 import { getOdrMapOffsets } from '@editor/lib/getOdrMapOffsets';
 import {
   useScenarioCreateMutation,
@@ -17,6 +17,7 @@ import {
 import { useStartSimulationMutation } from '@editor/hooks/useApiHooks/useSimulationMutation';
 import {
   buildScenarioDraft,
+  handleLoad,
   handleRunSimulation,
   saveScenario,
 } from '../Handlers';
@@ -27,6 +28,10 @@ import type {
 
 export function useScenarioControls(): ScenarioControls {
   const { odrMapRef } = useEditorRefs();
+  const { updateSceneGraph, loadFile, setStep } = useHooks();
+  const { id, revision } = useEditorStore((s) => s.Scenario);
+  const [conflict, setConflict] = useState<SavedScenarioRevision | null>(null);
+  const canRecover = conflict?.id === id && conflict.revision === revision;
   const createMutation = useScenarioCreateMutation();
   const patchMutation = useScenarioPatchMutation();
   const deleteMutation = useScenarioDeleteMutation();
@@ -41,13 +46,18 @@ export function useScenarioControls(): ScenarioControls {
 
   const mapOffsets = () => getOdrMapOffsets(odrMapRef.current);
 
-  const saveCurrent = () =>
-    saveScenario({
+  const saveCurrent = async (asBranch = false) => {
+    const saved = await saveScenario({
+      asBranch,
+      onRevisionConflict: setConflict,
       notify,
       createMutation,
       patchMutation,
       mapOffsets: mapOffsets(),
     });
+    if (saved) setConflict(null);
+    return saved;
+  };
 
   /** The backend builds configs from a saved revision, so save first if
    * the editor holds changes; null when saving failed (already reported). */
@@ -128,12 +138,63 @@ export function useScenarioControls(): ScenarioControls {
     notify('The scenario has been deleted.');
   };
 
+  const openVersion = async (version: number | 'latest') => {
+    const state = useEditorStore.getState();
+    const id = state.Scenario.id.trim();
+    if (
+      !id ||
+      operationRef.current ||
+      startMutation.isPending ||
+      state.isMapLoading ||
+      state.simulationSession.phase === 'running'
+    )
+      return false;
+    if (
+      hasUnsavedScenarioChanges(state) &&
+      !window.confirm('Discard unsaved changes and open a saved version?')
+    )
+      return false;
+
+    operationRef.current = 'load';
+    setOperation('load');
+    setNotice('');
+    try {
+      const loaded = await handleLoad({
+        hasId: true,
+        scenarioIdInput: id,
+        version,
+        setNotice: notify,
+        updateSceneGraph,
+        loadFile,
+        setStep,
+        isCurrent: () => useEditorStore.getState().Scenario.id.trim() === id,
+      });
+      if (loaded) setConflict(null);
+      return loaded;
+    } finally {
+      operationRef.current = null;
+      setOperation(null);
+    }
+  };
+
   return {
     notice,
+    openVersion,
+    saveConflictedDraft: canRecover
+      ? () =>
+          execute('save', async () => {
+            const current = useEditorStore.getState().Scenario;
+            if (
+              current.id === conflict.id &&
+              current.revision === conflict.revision
+            )
+              await saveCurrent(true);
+          })
+      : undefined,
     operation,
     isBusy: operation !== null || startMutation.isPending,
     preflight,
-    save: () => execute('save', saveCurrent),
+    save: () => execute('save', () => saveCurrent()),
     remove: () => execute('delete', remove),
     run: () => execute('run', run),
     validate: () => execute('validate', validate),
