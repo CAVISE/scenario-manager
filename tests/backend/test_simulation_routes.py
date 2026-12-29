@@ -1,6 +1,7 @@
 import json
 from datetime import datetime, timezone
 
+import obstore
 import pytest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -75,7 +76,7 @@ def reset_simulation_state(monkeypatch, tmp_path):
     from app.routers.simulation import _notifier, simulation_state
     from app.routers import simulation
 
-    settings = SimpleNamespace(eval_dir=tmp_path, xodr_dir=tmp_path / "xodrs")
+    settings = SimpleNamespace(eval_dir=tmp_path)
     monkeypatch.setattr(simulation, "get_settings", lambda: settings)
     monkeypatch.setattr("app.run_results.get_settings", lambda: settings)
     repository = _MemoryRunRepository()
@@ -173,20 +174,19 @@ def test_can_cancel_a_queued_run(client, start_run):
     assert status.json()["queue_position"] is None
 
 
-def test_the_carla_opendrive_goes_to_a_file_not_the_run_record(client, saved_scenario):
+def test_the_worker_gets_the_carla_map_from_the_catalog(client, saved_scenario, store):
     from app.routers import simulation
 
     saved_scenario(ROUTED_GROUP, map_name="osm-area.viewer")
-    xodr = "<?xml version='1.0'?><OpenDRIVE></OpenDRIVE>"
+    obstore.put(store, "assets/maps/osm-area.xodr", b"<OpenDRIVE/>")
 
-    run = client.post(
-        "/api/v1/scenarios/sc-1/runs", json={"revision": 1, "xodr": xodr}
-    ).json()
+    run = client.post("/api/v1/scenarios/sc-1/runs", json={"revision": 1}).json()
 
-    record = simulation._run_repository.get(run["run_id"])
-    assert "xodr" not in json.loads(record.scenario_raw)
-    with open(json.loads(record.params)["xodr_path"], encoding="utf-8") as stored:
-        assert stored.read() == xodr
+    params = json.loads(simulation._run_repository.get(run["run_id"]).params)
+    assert (params["map_name"], params["map_key"]) == (
+        "osm-area",
+        "assets/maps/osm-area.xodr",
+    )
 
 
 @pytest.mark.parametrize("path", ["/api/start_opencda", "/api/v1/runs"])

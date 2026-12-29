@@ -16,22 +16,15 @@ import type {
 import type { useStartSimulationMutation } from '@editor/hooks/useApiHooks/useSimulationMutation';
 import { handleLoad } from './scenarioLoadHandler';
 import { saveScenario } from './scenarioCrudHandlers';
-import { handleRunSimulation, scenarioDraftCheck } from './simulationHandlers';
+import { handleRunSimulation } from './simulationHandlers';
+import { buildScenarioDraft } from './buildScenarioPayload';
+import { ASSETS_URL } from '@/VARS';
 
-const mocks = vi.hoisted(() => ({ getScenario: vi.fn(), carlaXodr: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getScenario: vi.fn() }));
 
 vi.mock('@/api/scenarios', () => ({
   scenariosApi: { get: mocks.getScenario },
 }));
-vi.mock(
-  '@editor/hooks/useThreeScene/hooks/useOdrLoader/utils/xodrRepository',
-  async (importOriginal) => ({
-    ...(await importOriginal<
-      typeof import('@editor/hooks/useThreeScene/hooks/useOdrLoader/utils/xodrRepository')
-    >()),
-    fetchCarlaOnlyXodr: mocks.carlaXodr,
-  })
-);
 
 const VALID_XODR = '<?xml version="1.0"?><OpenDRIVE></OpenDRIVE>';
 
@@ -64,7 +57,6 @@ beforeEach(() => {
   useEditorStore.setState(useEditorStore.getInitialState(), true);
   queryClient.clear();
   localStorage.clear();
-  mocks.carlaXodr.mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -135,7 +127,7 @@ describe('handleLoad', () => {
     });
 
     expect(await done).toBe(true);
-    expect(fetchMock).toHaveBeenCalledWith('./Town03.xodr');
+    expect(fetchMock).toHaveBeenCalledWith(`${ASSETS_URL}maps/Town03.xodr`);
     expect(loadFile).toHaveBeenCalledWith(VALID_XODR, true, 'Town03.xodr');
     expect(setNotice).toHaveBeenCalledWith('The scenario has been uploaded.');
   });
@@ -279,22 +271,6 @@ describe('handleRunSimulation', () => {
     });
   });
 
-  it('sends the CARLA OpenDRIVE of a map CARLA loads from another file', async () => {
-    useEditorStore
-      .getState()
-      .updateSimConfigCarla({ map: 'strogino_modified_viewer' });
-    mocks.carlaXodr.mockResolvedValue(VALID_XODR);
-    const mutation = startMutation(({ onSuccess }) => onSuccess(started));
-
-    await handleRunSimulation(vi.fn(), saved, mutation);
-
-    expect(mocks.carlaXodr).toHaveBeenCalledWith('strogino_modified_viewer');
-    expect(mutation.mutate).toHaveBeenCalledWith(
-      { scenarioId: 'sc-1', request: { revision: 4, xodr: VALID_XODR } },
-      expect.any(Object)
-    );
-  });
-
   it('reports a run that fails to start', async () => {
     const notify = vi.fn();
     const mutation = startMutation(({ onError }) =>
@@ -313,32 +289,17 @@ describe('handleRunSimulation', () => {
   });
 });
 
-describe('scenarioDraftCheck', () => {
-  it('sends the map and scenario the editor holds', async () => {
+describe('buildScenarioDraft', () => {
+  it('sends the map and scenario the editor holds', () => {
     useEditorStore.getState().updateSimConfigCarla({ map: 'Town05' });
     useEditorStore.getState().addRSU(1, 2, 0);
 
-    const check = await scenarioDraftCheck({ x: 3, y: 4 });
+    const check = buildScenarioDraft({ x: 3, y: 4 });
 
-    expect(check).not.toHaveProperty('xodr');
     expect(check.map).toBe('Town05');
     expect(check.scenario.map_offsets).toEqual({ x: 3, y: 4 });
     expect(check.scenario.scenario_text).toContainEqual(
       expect.objectContaining({ vehicle: 'RSU' })
     );
-  });
-
-  it('sends the CARLA OpenDRIVE of a map CARLA loads from another file', async () => {
-    useEditorStore
-      .getState()
-      .updateSimConfigCarla({ map: 'strogino_modified_viewer' });
-    mocks.carlaXodr.mockResolvedValue(VALID_XODR);
-
-    const check = await scenarioDraftCheck(null);
-
-    expect(check).toMatchObject({
-      map: 'strogino_modified_viewer',
-      xodr: VALID_XODR,
-    });
   });
 });

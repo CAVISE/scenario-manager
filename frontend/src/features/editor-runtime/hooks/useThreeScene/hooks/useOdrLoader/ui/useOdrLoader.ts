@@ -5,12 +5,12 @@ import { useEffect, useRef, useState } from 'react';
 import { beginMapLoadRequest } from '@editor/lib/mapLoadRequest';
 import { UseOdrLoaderProps } from '../types/useOdrLoaderTypes';
 import {
+  MAP_FILE,
   MAP_PATH,
   ODR_MAP_OPTIONS,
 } from '../../../constants/openDriveConstants';
 import {
   setCachedCustomXodrContent,
-  DEFAULT_XODR,
   getCachedXodrContent,
   getStoredXodrName,
   normalizeMapName,
@@ -51,7 +51,7 @@ export function useOdrLoader({
         Module.FS_unlink(MAP_PATH);
       } catch {}
       try {
-        Module.FS_createDataFile('.', DEFAULT_XODR, fileText, true, true);
+        Module.FS_createDataFile('.', MAP_FILE, fileText, true, true);
         odrMapRef.current = null;
         mapRef.current?.delete();
         mapRef.current = new Module.OpenDriveMap(MAP_PATH, ODR_MAP_OPTIONS);
@@ -147,11 +147,11 @@ export function useOdrLoader({
     try {
       Module.FS_unlink(MAP_PATH);
     } catch {
-      console.warn('FS_unlink failed, maybe /DEFAULT_XODR did not exist yet');
+      console.warn(`FS_unlink failed, maybe ${MAP_PATH} did not exist yet`);
     }
 
     try {
-      Module.FS_createDataFile('.', DEFAULT_XODR, fileText, true, true);
+      Module.FS_createDataFile('.', MAP_FILE, fileText, true, true);
     } catch (err) {
       console.error('FS_createDataFile failed:', err);
       setStep('done');

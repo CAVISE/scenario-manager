@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../Handlers', () => ({
   saveScenario: mocks.save,
   handleRunSimulation: mocks.run,
-  scenarioDraftCheck: async (mapOffsets: unknown) => ({
+  buildScenarioDraft: (mapOffsets: unknown) => ({
     map: 'Town05',
     mapOffsets,
   }),

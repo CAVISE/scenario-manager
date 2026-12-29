@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.database import get_session
 from app.auth import require_roles
 from app.log_config import get_logger
+from app.maps.files import MapFiles
 from app.models import Scenario
 from app.scenario_format.content import (
     parse_stored_blob,
@@ -28,6 +29,7 @@ from app.schemas import (
     UpdateScenarioRequest,
     UploadScenarioRequest,
 )
+from app.storage import get_store
 
 router = APIRouter(
     tags=["scenarios"],
@@ -170,7 +172,7 @@ def _get_scenario_detail(scenario_id: str, session: DatabaseSession) -> Scenario
         scenario_text=scenario_text,
         preview=row.preview,
         annotation=row.annotation,
-        file_=row.file_,
+        file_=MapFiles(get_store()).read(row.map_key),
         map=row.map,
         content=read_scenario_content(scenario_text),
     )
@@ -198,7 +200,7 @@ def _create_scenario(
         scenario_text=json.dumps(_prepare_blob(body.scenario)),
         preview=body.preview,
         annotation=body.description,
-        file_=body.file_,
+        map_key=MapFiles(get_store()).save(body.file_) if body.file_ else None,
         map=body.map,
     )
     session.add(row)
@@ -275,7 +277,10 @@ def _update_scenario(
         )
 
     # Offsets belong to the stored map; a new map or OpenDRIVE drops them.
-    same_map = not map_changed and body.file_ in (None, row.file_)
+    old_key = row.map_key
+    if body.file_ is not None:
+        row.map_key = MapFiles(get_store()).save(body.file_)
+    same_map = not map_changed and row.map_key == old_key
     if body.scenario is not None:
         blob = _prepare_blob(
             body.scenario, previous_text=row.scenario_text, keep_offsets=same_map
@@ -291,8 +296,6 @@ def _update_scenario(
         row.preview = body.preview
     if body.annotation is not None:
         row.annotation = body.annotation
-    if body.file_ is not None:
-        row.file_ = body.file_
     if body.map is not None:
         row.map = body.map
     # Bump only the revision this request read: a concurrent save that got

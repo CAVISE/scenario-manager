@@ -1,10 +1,13 @@
+import hashlib
 import json
 
+import obstore
 import pytest
 
 from sqlalchemy import func, select
 
-from app.models import Scenario
+from app.maps.files import MapFiles
+from app.models import Scenario, SimulationRun
 from app.scenario_format.settings import SimulationSettings
 from app.scenario_validation import extract_scenario_groups
 
@@ -16,7 +19,6 @@ def add_scenario(db_session, **overrides) -> Scenario:
         "scenario_text": json.dumps({"key": "val"}),
         "preview": "preview",
         "annotation": "note",
-        "file_": "<OpenDRIVE></OpenDRIVE>",
     }
     values.update(overrides)
     scenario = Scenario(**values)
@@ -225,11 +227,7 @@ def test_update_scenario_updates_opendrive(scenario_client, db_session):
     )
 
     assert response.status_code == 200
-    db_session.expire_all()
-    assert (
-        db_session.scalar(select(Scenario.file_).where(Scenario.scenario_id == "sc-1"))
-        == file_content
-    )
+    assert scenario_client.get("/api/v1/scenarios/sc-1").json()["file_"] == file_content
 
 
 def test_update_scenario_can_clear_preview(scenario_client, db_session):
@@ -665,3 +663,52 @@ def test_non_finite_numbers_are_a_validation_error(scenario_client, scenario):
 
     assert response.status_code == 422
     assert all("input" not in error for error in response.json()["detail"])
+
+
+def _create(client, scenario_id, opendrive):
+    return client.post(
+        "/api/v1/scenarios",
+        json={"scenario_id": scenario_id, "name_of_scenario": "S", "file_": opendrive},
+    )
+
+
+def _map_keys(store):
+    return [item["path"] for item in obstore.list(store, "maps/").collect()]
+
+
+def test_the_map_is_stored_once_by_its_hash(scenario_client, db_session, store):
+    opendrive = "<OpenDRIVE><header name='shared'/></OpenDRIVE>"
+    _create(scenario_client, "sc-1", opendrive)
+    _create(scenario_client, "sc-2", opendrive)
+
+    key = f"maps/{hashlib.sha256(opendrive.encode()).hexdigest()}.xodr"
+    assert _map_keys(store) == [key]
+    assert set(db_session.scalars(select(Scenario.map_key))) == {key}
+    assert scenario_client.get("/api/v1/scenarios/sc-2").json()["file_"] == opendrive
+
+
+@pytest.mark.parametrize(("status", "kept"), [("queued", True), ("complete", False)])
+def test_unused_maps_are_deleted(scenario_client, db_session, store, status, kept):
+    _create(scenario_client, "sc-1", "<OpenDRIVE><header name='kept'/></OpenDRIVE>")
+    _create(scenario_client, "sc-2", "<OpenDRIVE><header name='run'/></OpenDRIVE>")
+    _create(scenario_client, "sc-3", "<OpenDRIVE><header name='old'/></OpenDRIVE>")
+    keys = dict(
+        db_session.execute(select(Scenario.scenario_id, Scenario.map_key)).all()
+    )
+    db_session.add(
+        SimulationRun(
+            run_id="run-1",
+            status=status,
+            map_name="custom",
+            scenario_raw="{}",
+            params="{}",
+            map_key=keys["sc-2"],
+        )
+    )
+    db_session.commit()
+    scenario_client.delete("/api/v1/scenarios/sc-2")
+    scenario_client.delete("/api/v1/scenarios/sc-3")
+
+    MapFiles(store).delete_unused(db_session)
+
+    assert set(_map_keys(store)) == {keys["sc-1"]} | ({keys["sc-2"]} if kept else set())

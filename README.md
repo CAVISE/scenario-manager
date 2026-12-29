@@ -298,7 +298,11 @@ The current request and response schemas are documented at `/docs`.
 - PostgreSQL data is stored in the `postgres_data` named volume.
 - S3 objects are stored in the `garage_data` named volume. Garage keeps one
   copy of each file, so back this volume up.
-- Uploaded custom OpenDRIVE maps are written under `assets/xodrs/`.
+- The map catalog and the editor's 3D models live in `assets/`. On startup the
+  backend uploads them to storage and removes files no longer there; the editor
+  loads them from `/api/assets/`. Maps saved with scenarios are kept in storage
+  under their SHA-256. On startup the backend deletes maps that no scenario and
+  no queued or running run uses.
 - Run artifacts are also available through `/api/results/{run_id}`.
 
 ### Interactive results (MVP)
@@ -404,7 +408,7 @@ scenario-manager/
 |   |-- public/                  # Static frontend files
 |   |-- Dockerfile               # Development and production stages
 |   `-- nginx/default.conf       # Production reverse proxy
-|-- assets/xodrs/                # Runtime custom OpenDRIVE maps
+|-- assets/                     # Map catalog and 3D models, uploaded to storage
 |-- evaluation_outputs/          # Local simulation artifacts and diagnostics
 |-- tests/
 |   |-- backend/                 # pytest backend suite

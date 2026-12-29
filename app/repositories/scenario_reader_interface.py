@@ -12,6 +12,7 @@ class StoredScenario:
     """The parsed scenario_text, None when it is not valid JSON."""
     opendrive: str | None = None
     """The editor's OpenDRIVE text, when it was asked for."""
+    map_key: str | None = None
 
 
 class IScenarioReader(ABC):
