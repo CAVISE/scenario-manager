@@ -86,3 +86,13 @@ def test_repository_claims_queued_runs_once_and_reports_remaining_position():
         record = session.get(SimulationRun, first.run_id)
         assert record is not None
         assert record.status == RunStatus.RUNNING
+
+
+def test_repository_keeps_the_map_of_the_run():
+    repository, _ = _repository()
+    run = _queued_run()
+    run.params["map_key"] = "maps/abc.xodr"
+
+    repository.save(run)
+
+    assert repository.get(run.run_id).map_key == "maps/abc.xodr"

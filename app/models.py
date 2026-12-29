@@ -4,6 +4,7 @@ from uuid import UUID
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -131,15 +132,13 @@ class ScenarioVersion(Base):
         nullable=False,
     )
     map: Mapped[str | None] = mapped_column(String)
-    file_: Mapped[str | None] = mapped_column(Text)
+    map_key: Mapped[str | None] = mapped_column(String(128))
     preview: Mapped[str | None] = mapped_column(Text)
     idempotency_key: Mapped[UUID | None] = mapped_column(Uuid())
     request_hash: Mapped[str | None] = mapped_column(String(64))
 
 
 class SimulationRun(Base):
-    """Durable queue record; result artifacts remain in evaluation_outputs."""
-
     __tablename__ = "simulation_runs"
 
     run_id: Mapped[str] = mapped_column(String(160), primary_key=True)
@@ -149,6 +148,7 @@ class SimulationRun(Base):
     scenario_name: Mapped[str | None] = mapped_column(String(200))
     scenario_raw: Mapped[str] = mapped_column(Text, nullable=False)
     params: Mapped[str] = mapped_column(Text, nullable=False)
+    map_key: Mapped[str | None] = mapped_column(String(128))
     error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
@@ -158,4 +158,17 @@ class SimulationRun(Base):
         server_default=func.now(),
         onupdate=func.now(),
         nullable=False,
+    )
+
+
+class RunFile(Base):
+    __tablename__ = "run_files"
+
+    run_id: Mapped[str] = mapped_column(String(160), primary_key=True)
+    name: Mapped[str] = mapped_column(String(255), primary_key=True)
+    key: Mapped[str] = mapped_column(String(512), nullable=False)
+    size: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    content_type: Mapped[str] = mapped_column(String(128), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
     )

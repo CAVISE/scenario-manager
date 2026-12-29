@@ -46,8 +46,8 @@ COPY alembic.ini ./
 COPY main.py ./
 COPY --chmod=755 entrypoint.sh entrypoint.sh
 
-RUN mkdir -p evaluation_outputs logs assets/xodrs \
-    && chown -R appuser:appuser evaluation_outputs logs assets
+RUN mkdir -p evaluation_outputs logs \
+    && chown -R appuser:appuser evaluation_outputs logs
 
 EXPOSE 8000
 USER appuser
@@ -64,8 +64,8 @@ COPY main.py ./
 COPY tests ./tests
 COPY contracts ./contracts
 
-RUN mkdir -p evaluation_outputs logs assets/xodrs \
-    && chown -R appuser:appuser evaluation_outputs logs assets
+RUN mkdir -p evaluation_outputs logs \
+    && chown -R appuser:appuser evaluation_outputs logs
 
 USER appuser
 CMD ["python", "-m", "pytest", "-p", "no:cacheprovider", "tests/backend"]

@@ -7,6 +7,7 @@ from pydantic import SecretStr
 from sqlalchemy import create_engine, inspect, text
 
 from app.config import get_settings
+from app.maps.files import MapFiles
 from app.repositories.development_user import DEVELOPMENT_USER_LOGIN
 from app.security import verify_password
 
@@ -51,6 +52,7 @@ def test_alembic_upgrade_creates_scenarios_table(tmp_path):
     )
     assert "scenario_versions" in inspector.get_table_names()
     assert "users" in inspector.get_table_names()
+    assert "run_files" in inspector.get_table_names()
     engine.dispose()
 
 
@@ -163,3 +165,64 @@ def test_migrations_have_a_single_head():
     heads = ScriptDirectory.from_config(Config("alembic.ini")).get_heads()
 
     assert len(heads) == 1
+
+
+def test_saved_maps_move_to_storage_and_back(tmp_path, store):
+    url = f"sqlite:///{(tmp_path / 'migration.db').as_posix()}"
+    config = Config("alembic.ini")
+    config.set_main_option("sqlalchemy.url", url)
+    command.upgrade(config, "20261219_01")
+    engine = create_engine(url)
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO scenarios (scenario_id, name_of_scenario, revision, file_)"
+                " VALUES ('sc-1', 'S', 1, '<OpenDRIVE/>'), ('sc-2', 'S', 1, NULL)"
+            )
+        )
+
+    command.upgrade(config, "20261220_01")
+    with engine.connect() as connection:
+        key, empty = connection.execute(
+            text("SELECT map_key FROM scenarios ORDER BY scenario_id")
+        ).scalars()
+    command.downgrade(config, "20261219_01")
+    with engine.connect() as connection:
+        maps = connection.execute(
+            text("SELECT file_ FROM scenarios ORDER BY scenario_id")
+        ).scalars()
+
+    assert MapFiles(store).read(key) == "<OpenDRIVE/>"
+    assert empty is None
+    assert list(maps) == ["<OpenDRIVE/>", None]
+    engine.dispose()
+
+
+@pytest.mark.parametrize("first_branch", ["20261127_01", "20261220_01"])
+def test_combined_migration_preserves_maps_from_either_stack(
+    tmp_path, store, first_branch
+):
+    url = f"sqlite:///{(tmp_path / 'combined.db').as_posix()}"
+    config = Config("alembic.ini")
+    config.set_main_option("sqlalchemy.url", url)
+    command.upgrade(config, "20261107_01")
+    engine = create_engine(url)
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO scenarios (scenario_id, name_of_scenario, revision, file_)"
+                " VALUES ('sc-1', 'S', 7, '<OpenDRIVE/>')"
+            )
+        )
+    command.upgrade(config, first_branch)
+    command.upgrade(config, "head")
+    with engine.connect() as connection:
+        version = connection.execute(
+            text(
+                "SELECT v.iid, v.map_key FROM scenario_versions v "
+                "JOIN scenarios s ON s.default_version_id = v.id"
+            )
+        ).one()
+    assert version.iid == 7
+    assert MapFiles(store).read(version.map_key) == "<OpenDRIVE/>"
+    engine.dispose()

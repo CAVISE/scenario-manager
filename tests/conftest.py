@@ -133,6 +133,49 @@ def db_session():
     engine.dispose()
 
 
+@pytest.fixture(autouse=True)
+def run_file_repository(monkeypatch):
+    from sqlalchemy.orm import sessionmaker
+
+    from app.models import Base
+    from app.routers import simulation
+    from app.services.simulation.repository import RunFileRepository
+
+    engine = create_engine(
+        "sqlite+pysqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    repository = RunFileRepository(sessionmaker(engine, expire_on_commit=False))
+    monkeypatch.setattr(simulation, "_run_file_repository", repository)
+    yield repository
+    engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def store(monkeypatch, tmp_path_factory):
+    from obstore.store import LocalStore
+
+    from app import storage
+
+    store = LocalStore(tmp_path_factory.mktemp("storage"))
+    storage.get_store.cache_clear()
+    monkeypatch.setattr(storage, "build_store", lambda settings: store)
+    yield store
+    storage.get_store.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def run_files(monkeypatch, store, run_file_repository):
+    from app.routers import simulation
+    from app.services.simulation.run_files import RunFiles
+
+    files = RunFiles(store, run_file_repository)
+    monkeypatch.setattr(simulation, "_run_files", lambda: files)
+    return files
+
+
 @pytest.fixture
 def api_client(db_session):
     """A TestClient whose requests use the test database."""
@@ -344,10 +387,19 @@ class FakeScenarioReader(IScenarioReader):
     """An in-memory IScenarioReader with one saved scenario."""
 
     def __init__(
-        self, blob, *, scenario_id="sc-1", revision=1, map_name=None, opendrive=None
+        self,
+        blob,
+        *,
+        scenario_id="sc-1",
+        revision=1,
+        map_name=None,
+        opendrive=None,
+        map_key=None,
     ):
         self.scenario_id = scenario_id
-        self.stored = StoredScenario(revision, "Saved", map_name, blob, opendrive)
+        self.stored = StoredScenario(
+            revision, "Saved", map_name, blob, opendrive, map_key
+        )
 
     def get(self, scenario_id, *, revision=None, with_opendrive=False):
         if scenario_id != self.scenario_id or revision not in (
@@ -386,7 +438,8 @@ def scenario_document():
 
 
 @pytest.fixture
-def saved_scenario(db_session):
+def saved_scenario(db_session, store):
+    from app.maps.files import MapFiles
     from app.models import Scenario, ScenarioVersion
     from app.repositories.scenario_repository import ScenarioRepository
 
@@ -401,7 +454,7 @@ def saved_scenario(db_session):
             iid=1,
             content={"scenario_text": list(groups), **blob},
             map=map_name,
-            file_=opendrive,
+            map_key=MapFiles(store).save(opendrive) if opendrive is not None else None,
         )
         repository.create(scenario, version)
         return version
@@ -411,12 +464,11 @@ def saved_scenario(db_session):
 
 @pytest.fixture
 def run_output(monkeypatch, tmp_path):
-    """Send run metadata and uploaded maps to a temporary directory."""
     from types import SimpleNamespace
 
     from app.routers import simulation
 
-    settings = SimpleNamespace(eval_dir=tmp_path, xodr_dir=tmp_path / "xodrs")
+    settings = SimpleNamespace(eval_dir=tmp_path)
     monkeypatch.setattr(simulation, "get_settings", lambda: settings)
     monkeypatch.setattr("app.run_results.get_settings", lambda: settings)
     return tmp_path

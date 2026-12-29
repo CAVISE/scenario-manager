@@ -54,7 +54,8 @@ CARLA, and the bundled OpenCDA runtime.
 
 ## Quick Start
 
-1. Create the environment file and set a real database password:
+1. Create the environment file, set a real database password and generate
+   the secrets as its comment shows:
 
    ```bash
    cp .env.example .env
@@ -109,7 +110,7 @@ because Compose sets `RUN_MIGRATIONS=1`.
 | `docker run --rm scenario-manager-backend-test` | Run the backend pytest suite in that image. |
 | `docker compose stop` | Stop services without removing containers. |
 | `docker compose down` | Stop and remove service containers. |
-| `docker compose down -v` | Also delete database and evaluation volumes. |
+| `docker compose down -v` | Also delete database, evaluation and S3 volumes. |
 
 Use `curl http://localhost:8000/health` for a direct backend health check.
 
@@ -144,6 +145,14 @@ same checks for the whole repository with `uv run pre-commit run --all-files`.
 | `uv run alembic current` | Show the current database revision. |
 | `make dev` | Shortcut for starting backend and PostgreSQL with Compose. |
 | `make test` | Shortcut for backend tests. |
+
+The S3 storage tests run only when an S3 server is given. With Compose's
+Garage running, pass the keys from `.env`:
+
+```bash
+S3_TEST_ENDPOINT_URL=http://localhost:3900 S3_TEST_ACCESS_KEY_ID=... \
+S3_TEST_SECRET_ACCESS_KEY=... uv run pytest tests/backend/test_storage.py
+```
 
 Local Alembic commands require a database reachable with the values from
 `.env`. The standard Compose database is intentionally available only inside
@@ -198,9 +207,21 @@ start PostgreSQL when the required database values are missing.
 | `CARLA_TRAFFIC_MANAGER_PORT` | Traffic Manager RPC port inside the backend container. | `8001` |
 | `CARLA_TIMEOUT_SECONDS` | CARLA connection timeout. | `60` |
 | `RUN_MIGRATIONS` | Run `alembic upgrade head` on backend startup when set to `1`. | `1` |
+| `STORAGE_BACKEND` | Where maps, models and run results are kept: `local` (default, folder `storage/`) or `s3`. | `s3` |
+| `S3_ENDPOINT_URL` | S3 address the backend uses. | `http://garage:3900` |
+| `S3_BUCKET` | Bucket name. | `scenario-manager` |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | The backend's S3 key. | `scenario-manager` |
+| `GARAGE_RPC_SECRET` | Secret of the Garage node in Compose. | |
+| `EVAL_RETENTION_DAYS` | Days to keep run results; older ones are deleted on backend startup. | `30` |
 
-Compose defines `RUN_MIGRATIONS=1`. Other values belong in `.env`; do not put
-secrets in `docker-compose.yml`.
+Compose defines `RUN_MIGRATIONS=1`, `STORAGE_BACKEND=s3` and
+`S3_ENDPOINT_URL`. Other values belong in `.env`; do not put secrets in
+`docker-compose.yml`.
+
+Compose runs [Garage](https://garagehq.deuxfleurs.fr/) as the S3 server
+(`garage.toml`). On its first start it creates the bucket and the backend's
+key from `.env`. Garage does not start if `S3_SECRET_ACCESS_KEY` changes
+later; to change the key, set a new `S3_ACCESS_KEY_ID` as well.
 
 In production, set `AUTH_JWT_SECRET` (at least 32 characters),
 `AUTH_BOOTSTRAP_ADMIN_LOGIN`, and `AUTH_BOOTSTRAP_ADMIN_PASSWORD` (at least
@@ -269,18 +290,24 @@ The current request and response schemas are documented at `/docs`.
 
 - `docker compose logs -f backend` contains service startup, API, runner, and
   simulation process output.
-- Evaluation reports and detailed per-run diagnostics are written under
-  `evaluation_outputs/`, which is bind-mounted into the backend container.
+- A run writes its files under `evaluation_outputs/<run_id>/`. When it ends,
+  the worker moves the result files to storage.
 - On Linux hosts, keep `evaluation_outputs/` owned by UID/GID `10001` and
   readable by all users (`chmod -R a+rX`) so the backend can write artifacts
   and the rootless frontend can serve them.
 - PostgreSQL data is stored in the `postgres_data` named volume.
-- Uploaded custom OpenDRIVE maps are written under `assets/xodrs/`.
+- S3 objects are stored in the `garage_data` named volume. Garage keeps one
+  copy of each file, so back this volume up.
+- The map catalog and the editor's 3D models live in `assets/`. On startup the
+  backend uploads them to storage and removes files no longer there; the editor
+  loads them from `/api/assets/`. Maps saved with scenarios are kept in storage
+  under their SHA-256. On startup the backend deletes maps that no scenario and
+  no queued or running run uses.
 - Run artifacts are also available through `/api/results/{run_id}`.
 
 ### Interactive results (MVP)
 
-A ready-to-view example is included as **DEMO · Town01 — GNSS drift**. Open
+An example is included as **DEMO · Town01 — GNSS drift**. Open
 Results, press Refresh and select it in the run history. It contains 33 interactive
 charts for three vehicles: routes, speed, acceleration, GNSS/filter errors, safety
 events and RSU coverage. The curves are synthetic and clearly labelled as demo
@@ -294,11 +321,17 @@ after deleting it or after automatic result retention cleanup, run:
 docker run --rm -v "$PWD:/app" -w /app python:3.11-slim python scripts/create_demo_results.py
 ```
 
-New runs save `evaluation_outputs/<run_id>/charts.json` instead of rendering
-PNG charts on the server. Results use local files only; no new database tables
-or migrations are needed. The existing scenario database is separate from this
-results storage. The configured `EVAL_DIR` and the Docker bind mount determine
-where files survive container restarts; the existing retention policy still applies.
+Runs whose files are still on disk (older runs, the demo, runs whose upload
+failed) show no files until they are moved to storage. The worker moves them
+when it starts; to move them now:
+
+```sh
+docker compose exec backend python -m app.upload_results
+```
+
+New runs save `charts.json` instead of rendering PNG charts on the server.
+The backend reads result files from storage and serves them itself, so Garage
+does not need to be reachable from the browser.
 
 `GET /api/results/<run_id>` returns `files`, `run_id`, `data` and `data_error`.
 `data` is the versioned chart document:
@@ -375,7 +408,7 @@ scenario-manager/
 |   |-- public/                  # Static frontend files
 |   |-- Dockerfile               # Development and production stages
 |   `-- nginx/default.conf       # Production reverse proxy
-|-- assets/xodrs/                # Runtime custom OpenDRIVE maps
+|-- assets/                     # Map catalog and 3D models, uploaded to storage
 |-- evaluation_outputs/          # Local simulation artifacts and diagnostics
 |-- tests/
 |   |-- backend/                 # pytest backend suite

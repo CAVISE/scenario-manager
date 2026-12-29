@@ -1,6 +1,7 @@
 import json
 import threading
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -25,15 +26,17 @@ from app.services.simulation.contracts import QueuedSimulation
 from app.services.simulation.legacy_execution import LegacySimulationExecutor
 from app.services.simulation.lifecycle import RunLifecycleService
 from app.services.simulation.notifications import SimulationNotifier
-from app.services.simulation.repository import SimulationRunRepository
-from app.services.simulation.results import (
-    ResultAccessError,
-    cleanup_expired_result_directories,
-    list_completed_runs,
-    public_result_artifacts,
-    result_directory,
-    result_file_path,
+from app.services.simulation.repository import (
+    RunFileRepository,
+    SimulationRunRepository,
 )
+from app.services.simulation.results import (
+    cleanup_expired_result_directories,
+    file_entries,
+    list_completed_runs,
+    result_directory,
+)
+from app.services.simulation.run_files import RunFiles
 from app.services.scenario_run_planner import (
     RunPlan,
     RunPlanError,
@@ -43,6 +46,7 @@ from app.services.simulation.validation import preflight_entity_issues
 from app.services.simulation.worker import launch_worker, stop_worker
 from app.routers.simulation_results import add_result_routes
 from app.dependencies import get_scenario_run_planner
+from app.storage import get_store
 from app.schemas import (
     ResultRun,
     RunDetailResponse,
@@ -77,12 +81,18 @@ simulation_state: dict = {
 }
 
 _run_repository = SimulationRunRepository(SessionLocal)
+_run_file_repository = RunFileRepository(SessionLocal)
 _notifier = SimulationNotifier(log)
 
 
 def _run_lifecycle_service() -> RunLifecycleService:
     """Return a facade bound to the current repository configuration."""
     return RunLifecycleService(_run_repository)
+
+
+@lru_cache
+def _run_files() -> RunFiles:
+    return RunFiles(get_store(), _run_file_repository)
 
 
 def _save_run_record(queued_run: QueuedSimulation, status: str = "queued") -> None:
@@ -114,19 +124,8 @@ def _update_run_record(run_id: str, status: str, error: str | None = None) -> No
 def _result_directory(run_id: str) -> Path:
     try:
         return result_directory(get_settings().eval_dir, run_id)
-    except ResultAccessError as error:
-        raise HTTPException(
-            status_code=error.status_code, detail=error.detail
-        ) from error
-
-
-def _result_file_path(run_id: str, filename: str) -> Path:
-    try:
-        return result_file_path(get_settings().eval_dir, run_id, filename)
-    except ResultAccessError as error:
-        raise HTTPException(
-            status_code=error.status_code, detail=error.detail
-        ) from error
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
 
 
 def _is_legacy_run_active(run_id: str) -> bool:
@@ -137,7 +136,8 @@ def _is_legacy_run_active(run_id: str) -> bool:
 add_result_routes(
     router,
     result_directory=_result_directory,
-    result_file_path=_result_file_path,
+    run_files=lambda: _run_files(),
+    file_repository=lambda: _run_file_repository,
     get_run=lambda run_id: _run_lifecycle_service().get(run_id),
     is_legacy_run_active=_is_legacy_run_active,
 )
@@ -255,7 +255,11 @@ async def list_result_runs(request: Request):
     )
     if active_run_id is None and simulation_state["running"]:
         active_run_id = simulation_state["run_id"]
-    return list_completed_runs(get_settings().eval_dir, active_run_id=active_run_id)
+    return list_completed_runs(
+        get_settings().eval_dir,
+        _run_file_repository.counts(),
+        active_run_id=active_run_id,
+    )
 
 
 def _broadcast_state() -> None:
@@ -269,21 +273,10 @@ def _start_simulation(
     body: RunRequest, scenario_revision: int
 ) -> StartSimulationResponse:
     """Queue the run; the worker starts it once CARLA is free."""
-    settings = get_settings()
-
     try:
         map_name = body.map
         current_time = datetime.now().strftime("%Y_%m_%d_%H_%M_%S_%f")
         run_id = f"{map_name}_{current_time}"
-
-        custom_xodr_path = None
-        if body.xodr:
-            xodr_dir = settings.xodr_dir
-            xodr_dir.mkdir(parents=True, exist_ok=True)
-            custom_xodr_path = xodr_dir / f"{run_id}.xodr"
-            temporary_xodr_path = custom_xodr_path.with_suffix(".xodr.tmp")
-            temporary_xodr_path.write_text(body.xodr, encoding="utf-8")
-            temporary_xodr_path.replace(custom_xodr_path)
 
         write_run_metadata(
             run_id,
@@ -305,14 +298,12 @@ def _start_simulation(
             "max_ticks": body.max_ticks,
             "current_time": current_time,
             "run_id": run_id,
-            "xodr_path": str(custom_xodr_path) if custom_xodr_path else None,
+            "map_key": body.map_key,
         }
         queued_run = QueuedSimulation(
             run_id=run_id,
             map_name=map_name,
-            # The run reads the OpenDRIVE from xodr_path; a copy here would put
-            # up to 40 MB into the run record.
-            scenario_raw=body.model_dump(exclude={"xodr"}),
+            scenario_raw=body.model_dump(),
             params=params,
         )
 
@@ -379,12 +370,7 @@ def run_saved_scenario(
 ):
     """Queue a run of the given saved revision; the backend builds its configs."""
     try:
-        plan = planner.plan(
-            scenario_id,
-            body.revision,
-            max_ticks=body.max_ticks,
-            carla_opendrive=body.xodr,
-        )
+        plan = planner.plan(scenario_id, body.revision, max_ticks=body.max_ticks)
     except RunPlanError as exc:
         raise _issues_error([_plan_issue(exc)]) from exc
     run, checked = _check(plan)
@@ -407,7 +393,7 @@ def validate_scenario_draft(
     """Check that the editor's scenario, unsaved changes included, can run.
     Nothing is stored: no scenario, revision or run is created."""
     try:
-        plan = planner.plan_draft(body.scenario, body.map, carla_opendrive=body.xodr)
+        plan = planner.plan_draft(body.scenario, body.map)
     except ValidationError as error:
         return ScenarioValidationResponse(
             valid=False, issues=_schema_issues(error, prefix=("scenario",))
@@ -481,7 +467,7 @@ async def get_run_details(request: Request, run_id: str):
         created_at = record.created_at.timestamp()
 
     path = _result_directory(run_id)
-    artifacts = public_result_artifacts(path, run_id) if path.is_dir() else []
+    artifacts = file_entries(_run_file_repository.list(run_id))
     return RunDetailResponse(
         **run.model_dump(),
         created_at=created_at,
@@ -620,6 +606,7 @@ def cleanup_old_results() -> None:
     report = cleanup_expired_result_directories(
         settings.eval_dir,
         settings.eval_retention_days,
+        delete_files=_run_files().delete,
         protected_run_ids=protected_run_ids,
     )
     for run_id in report.deleted_run_ids:

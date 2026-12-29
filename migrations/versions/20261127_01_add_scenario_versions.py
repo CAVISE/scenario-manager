@@ -128,7 +128,7 @@ def _prepare_legacy_content(raw: str | None) -> tuple[str, str | None, list[str]
 
 
 def _insert_legacy_version(
-    connection: sa.Connection, statement: sa.Insert, row: sa.RowMapping
+    connection: sa.Connection, statement: sa.Insert, row: sa.RowMapping, map_column: str
 ) -> list[str]:
     content, legacy_text, issues = _prepare_legacy_content(row["scenario_text"])
 
@@ -144,7 +144,7 @@ def _insert_legacy_version(
         "legacy_scenario_text": legacy_text,
         "saved_at": row["updated_at"] or row["created_at"],
         "map": row["map"],
-        "file_": row["file_"],
+        map_column: row[map_column],
         "preview": row["preview"],
     }
 
@@ -169,7 +169,7 @@ def _insert_legacy_version(
     return issues
 
 
-def _copy_existing_scenarios(versions: sa.Table) -> None:
+def _copy_existing_scenarios(versions: sa.Table, map_column: str) -> None:
     connection = op.get_bind()
     raw_content = sa.bindparam("raw_content", type_=sa.Text())
     insert_version = versions.insert().values(
@@ -185,10 +185,10 @@ def _copy_existing_scenarios(versions: sa.Table) -> None:
     )
 
     statement = sa.text(
-        """
+        f"""
         SELECT
             id, scenario_id, revision, scenario_text,
-            created_at, updated_at, map, file_, preview
+            created_at, updated_at, map, {map_column}, preview
         FROM scenarios
         ORDER BY id
         """
@@ -202,7 +202,7 @@ def _copy_existing_scenarios(versions: sa.Table) -> None:
 
     with connection.execute(statement.execution_options(yield_per=10)) as result:
         for row in result.mappings():
-            issues = _insert_legacy_version(connection, insert_version, row)
+            issues = _insert_legacy_version(connection, insert_version, row, map_column)
             migrated += 1
 
             if issues:
@@ -222,6 +222,9 @@ def _copy_existing_scenarios(versions: sa.Table) -> None:
 
 
 def upgrade() -> None:
+    columns = sa.inspect(op.get_bind()).get_columns("scenarios")
+    map_column = "map_key" if any(c["name"] == "map_key" for c in columns) else "file_"
+    map_type = sa.String(128) if map_column == "map_key" else sa.Text()
     versions = op.create_table(
         "scenario_versions",
         sa.Column("id", sa.Integer(), nullable=False),
@@ -244,7 +247,7 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.Column("map", sa.String(), nullable=True),
-        sa.Column("file_", sa.Text(), nullable=True),
+        sa.Column(map_column, map_type, nullable=True),
         sa.Column("preview", sa.Text(), nullable=True),
         sa.Column("idempotency_key", sa.Uuid(), nullable=True),
         sa.Column("request_hash", sa.String(64), nullable=True),
@@ -303,7 +306,7 @@ def upgrade() -> None:
             ["id"],
         )
     _assign_legacy_owners()
-    _copy_existing_scenarios(versions)
+    _copy_existing_scenarios(versions, map_column)
 
     scenarios = sa.table(
         "scenarios",
@@ -331,7 +334,7 @@ def upgrade() -> None:
         batch_op.drop_column("revision")
         batch_op.drop_column("scenario_text")
         batch_op.drop_column("map")
-        batch_op.drop_column("file_")
+        batch_op.drop_column(map_column)
         batch_op.drop_column("preview")
 
 

@@ -30,10 +30,6 @@ def normalize_carla_map(value: str) -> str:
     return name if name in CARLA_MAPS else DEFAULT_CARLA_MAP
 
 
-# Editor maps whose CARLA map is a different OpenDRIVE file
-# (CARLA_XODR_OF_EDITOR_MAP in the editor's xodrRepository.ts). The backend
-# does not have those files; a run of such a map needs the CARLA OpenDRIVE
-# sent along.
 _CARLA_MAP_OF_EDITOR_MAP = {
     "osm-area.viewer": "osm-area",
     "osm-area-20261021.viewer": "osm-area-20261021",
@@ -65,3 +61,5 @@ MAP_OFFSETS = {
     "Town07": (-74.443, -47.197),
     "Town10HD": (-8.377, 28.583),
 }
+
+STANDARD_MAPS = frozenset(MAP_OFFSETS)
