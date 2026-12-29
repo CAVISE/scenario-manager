@@ -1,13 +1,15 @@
-from sqlalchemy import null, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.maps.files import MapFiles
 from app.models import Scenario, ScenarioVersion
 from app.repositories.scenario_reader_interface import IScenarioReader, StoredScenario
 
 
 class ScenarioReader(IScenarioReader):
-    def __init__(self, session: Session):
+    def __init__(self, session: Session, maps: MapFiles):
         self._session = session
+        self._maps = maps
 
     def get(
         self,
@@ -22,7 +24,7 @@ class ScenarioReader(IScenarioReader):
                 Scenario.name_of_scenario,
                 ScenarioVersion.map,
                 ScenarioVersion.content,
-                ScenarioVersion.file_ if with_opendrive else null(),
+                ScenarioVersion.map_key,
             )
             .join(ScenarioVersion, ScenarioVersion.scenario_id == Scenario.id)
             .where(
@@ -33,4 +35,13 @@ class ScenarioReader(IScenarioReader):
                 else ScenarioVersion.iid == revision,
             )
         ).one_or_none()
-        return StoredScenario(*row) if row else None
+        if row is None:
+            return None
+        return StoredScenario(
+            revision=row.iid,
+            name=row.name_of_scenario,
+            map=row.map,
+            blob=row.content,
+            opendrive=self._maps.read(row.map_key) if with_opendrive else None,
+            map_key=row.map_key,
+        )

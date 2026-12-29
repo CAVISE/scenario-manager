@@ -62,7 +62,7 @@ class ScenarioRepository(IScenarioRepository):
                     ScenarioVersion.iid.label("revision"),
                     ScenarioVersion.content.label("scenario_text"),
                     ScenarioVersion.preview,
-                    ScenarioVersion.file_,
+                    ScenarioVersion.map_key,
                     ScenarioVersion.map,
                 )
                 .join(
@@ -147,7 +147,7 @@ class ScenarioRepository(IScenarioRepository):
                     ScenarioVersion.created_at,
                     ScenarioVersion.map,
                     ScenarioVersion.content,
-                    ScenarioVersion.file_,
+                    ScenarioVersion.map_key,
                     ScenarioVersion.preview,
                     latest_revision.label("latest_revision"),
                     Scenario.default_version_id,
@@ -237,7 +237,7 @@ class ScenarioRepository(IScenarioRepository):
                     ScenarioVersion.id,
                     ScenarioVersion.iid,
                     ScenarioVersion.map,
-                    ScenarioVersion.file_,
+                    ScenarioVersion.map_key,
                     ScenarioVersion.preview,
                 )
             )

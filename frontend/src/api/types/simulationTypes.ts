@@ -13,12 +13,7 @@ export interface ScenarioPreflightResult {
   issues: ScenarioPreflightIssue[];
 }
 
-interface CarlaOpenDrive {
-  /** CARLA OpenDRIVE of a map whose CARLA file differs from the editor's. */
-  xodr?: string;
-}
-
-export interface SavedRunRequest extends CarlaOpenDrive {
+export interface SavedRunRequest {
   /** The revision the user saw; the backend refuses any other with 409. */
   revision: number;
 }
@@ -28,10 +23,6 @@ export interface ScenarioDraft {
   map: string;
   scenario: ScenarioContent;
 }
-
-/** A check of the editor's scenario, unsaved changes included; the backend
- * stores nothing. */
-export interface ScenarioDraftCheck extends ScenarioDraft, CarlaOpenDrive {}
 
 export interface StartSimulationResponse {
   status: 'started' | 'queued';

@@ -3,6 +3,7 @@ import json
 import uuid
 
 from app.log_config import get_logger
+from app.maps.files import MapFiles
 from app.models import Scenario, ScenarioVersion
 from app.repositories.scenario_repository_interface import IScenarioRepository
 from app.scenario_format.content import (
@@ -70,8 +71,9 @@ def _has_content(content: object) -> bool:
 
 
 class ScenarioService:
-    def __init__(self, repository: IScenarioRepository):
+    def __init__(self, repository: IScenarioRepository, maps: MapFiles):
         self.repository = repository
+        self.maps = maps
 
     def list_scenarios(self, offset: int, limit: int) -> ScenarioPage:
         rows, total = self.repository.list_scenarios(offset, limit)
@@ -96,8 +98,11 @@ class ScenarioService:
         row = self.repository.get_scenario_detail(scenario_id)
         if row is None:
             raise ScenarioNotFoundError("Scenario not found")
+        opendrive = self.maps.read(row.pop("map_key"))
         return ScenarioDetail(
-            **row, content=read_scenario_content(row["scenario_text"])
+            **row,
+            file_=opendrive,
+            content=read_scenario_content(row["scenario_text"]),
         )
 
     def list_versions(
@@ -120,7 +125,8 @@ class ScenarioService:
         row = self.repository.get_version_detail(scenario_id, number)
         if row is None:
             raise ScenarioNotFoundError("Scenario version not found")
-        return ScenarioVersionDetail(**row)
+        opendrive = self.maps.read(row.pop("map_key"))
+        return ScenarioVersionDetail(**row, file_=opendrive)
 
     def set_default_version(
         self, scenario_id: str, number: int, *, user_id: int | None
@@ -158,7 +164,7 @@ class ScenarioService:
             content=content,
             author_id=user_id,
             map=body.map,
-            file_=body.file_,
+            map_key=self.maps.save(body.file_) if body.file_ is not None else None,
             preview=body.preview,
         )
         if not self.repository.create(scenario, version):
@@ -254,7 +260,8 @@ class ScenarioService:
                 "Choose the new map in the editor to create a new draft."
             )
 
-        same_map = not map_changed and body.file_ in (None, source.file_)
+        map_key = source.map_key if body.file_ is None else self.maps.save(body.file_)
+        same_map = not map_changed and map_key == source.map_key
         base = dict(source.content) if isinstance(source.content, dict) else {}
         dropped = not same_map and base.pop("map_offsets", None) is not None
         content = base if dropped else None
@@ -273,7 +280,7 @@ class ScenarioService:
             author_id=user_id,
             content=content,
             map=body.map if body.map is not None else source.map,
-            file_=body.file_ if body.file_ is not None else source.file_,
+            map_key=map_key,
             preview=body.preview
             if "preview" in body.model_fields_set
             else source.preview,

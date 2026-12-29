@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import * as THREE from 'three';
 import { useBuildingLoader } from '../ui/useBuildingLoader';
+import { ASSETS_URL } from '@/VARS';
 
 const mockLoad = vi.fn();
 
@@ -27,7 +28,7 @@ describe('useBuildingLoader', () => {
   it('should load GLB model and apply transformations', async () => {
     mockLoad.mockImplementation(
       (url: string, onLoad: (gltf: { scene: THREE.Object3D }) => void) => {
-        expect(url).toBe('/skyscraper.glb');
+        expect(url).toBe(`${ASSETS_URL}models/skyscraper.glb`);
         onLoad({ scene: mockScene });
       }
     );
