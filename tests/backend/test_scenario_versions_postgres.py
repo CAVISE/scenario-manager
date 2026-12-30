@@ -82,6 +82,11 @@ def postgres_scenario_app(postgres_database):
             },
         )
         assert response.status_code == 201
+        response = client.post(
+            "/api/v1/scenarios/shared/access",
+            json={"login": "editor_two", "role": "editor"},
+        )
+        assert response.status_code == 201
     return app, isolated_engine
 
 

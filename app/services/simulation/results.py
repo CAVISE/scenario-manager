@@ -1,15 +1,15 @@
+import shutil
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
-import shutil
 from urllib.parse import quote
 
 import obstore.exceptions
 
 from app.chart_schema import CHARTS_NAME, ChartDocument
 from app.log_config import get_logger
-from app.models import RunFile
+from app.models import RunFile, SimulationRun
 from app.run_results import read_run_metadata
 from app.schemas import ResultFile, ResultRun
 
@@ -24,6 +24,14 @@ class RetentionCleanupReport:
 
     deleted_run_ids: tuple[str, ...] = ()
     inaccessible_run_ids: tuple[str, ...] = ()
+
+
+def run_scenario_id(record: SimulationRun | None, metadata: dict) -> str | None:
+    if record is not None and record.scenario_id is not None:
+        return record.scenario_id
+    if record is None and metadata.get("is_demo") is True:
+        return None
+    return metadata.get("scenario_id")
 
 
 def result_directory(eval_dir: Path, run_id: str) -> Path:
@@ -72,7 +80,11 @@ def file_entries(files: Sequence[RunFile]) -> list[ResultFile]:
 
 
 def list_completed_runs(
-    eval_dir: Path, file_counts: dict[str, int], *, active_run_id: str | None = None
+    eval_dir: Path,
+    file_counts: dict[str, int],
+    *,
+    can_read: Callable[[str, dict], bool],
+    active_run_id: str | None = None,
 ) -> list[ResultRun]:
     if not eval_dir.exists():
         return []
@@ -89,7 +101,7 @@ def list_completed_runs(
         metadata = read_run_metadata(entry)
         if metadata.get("outcome") not in COMPLETED_OUTCOMES:
             continue
-        if entry.name == active_run_id:
+        if entry.name == active_run_id or not can_read(entry.name, metadata):
             continue
         runs.append(
             ResultRun(

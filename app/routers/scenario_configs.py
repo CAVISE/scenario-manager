@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
-from app.auth import require_roles
+from app.auth import ScenarioAccessCheck, require_roles
 from app.dependencies import get_scenario_config_service
 from app.rate_limit import limiter
 from app.schemas import ConfigGeneratorInfo, ScenarioValidationIssue
@@ -47,10 +47,12 @@ def download_config_archive(
     request: Request,
     scenario_id: str,
     service: ConfigService,
+    check_access: ScenarioAccessCheck,
     revision: Revision = None,
 ):
     """Files of every generator that can build the scenario; the others are
     named in X-Skipped-Generators and explained in SKIPPED.txt."""
+    check_access("reader")
     return _download(service.archive(scenario_id, revision))
 
 
@@ -62,8 +64,10 @@ def download_config_file(
     generator: str,
     file: str,
     service: ConfigService,
+    check_access: ScenarioAccessCheck,
     revision: Revision = None,
 ):
+    check_access("reader")
     with _http_errors(generator):
         return _download(service.file(scenario_id, generator, file, revision))
 

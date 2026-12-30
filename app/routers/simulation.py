@@ -16,12 +16,32 @@ from fastapi import (
 from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.auth import require_roles
+from app.auth import RunReadAccess, ScenarioAccessCheck, require_roles
 from app.config import get_settings
 from app.database import SessionLocal
+from app.dependencies import get_scenario_run_planner
 from app.log_config import get_logger
 from app.rate_limit import limiter
+from app.routers.simulation_results import add_result_routes
 from app.run_results import read_run_metadata, write_run_metadata
+from app.schemas import (
+    ResultRun,
+    RunDetailResponse,
+    RunRequest,
+    SavedScenarioRunRequest,
+    ScenarioDraftCheckRequest,
+    ScenarioValidationIssue,
+    ScenarioValidationResponse,
+    SimulationRunResponse,
+    SimulationStatusResponse,
+    StartSimulationResponse,
+    StopSimulationResponse,
+)
+from app.services.scenario_run_planner import (
+    RunPlan,
+    RunPlanError,
+    ScenarioRunPlanner,
+)
 from app.services.simulation.contracts import QueuedSimulation
 from app.services.simulation.legacy_execution import LegacySimulationExecutor
 from app.services.simulation.lifecycle import RunLifecycleService
@@ -35,31 +55,12 @@ from app.services.simulation.results import (
     file_entries,
     list_completed_runs,
     result_directory,
+    run_scenario_id,
 )
 from app.services.simulation.run_files import RunFiles
-from app.services.scenario_run_planner import (
-    RunPlan,
-    RunPlanError,
-    ScenarioRunPlanner,
-)
 from app.services.simulation.validation import preflight_entity_issues
 from app.services.simulation.worker import launch_worker, stop_worker
-from app.routers.simulation_results import add_result_routes
-from app.dependencies import get_scenario_run_planner
 from app.storage import get_store
-from app.schemas import (
-    ResultRun,
-    RunDetailResponse,
-    ScenarioValidationIssue,
-    SavedScenarioRunRequest,
-    ScenarioDraftCheckRequest,
-    ScenarioValidationResponse,
-    SimulationRunResponse,
-    RunRequest,
-    SimulationStatusResponse,
-    StartSimulationResponse,
-    StopSimulationResponse,
-)
 
 router = APIRouter(
     tags=["simulation"],
@@ -160,10 +161,12 @@ def _run_response(run_id: str) -> SimulationRunResponse:
         current = dict(simulation_state)
     queue_position = None
 
+    record = _run_lifecycle_service().get(run_id)
     if current.get("run_id") == run_id:
+        metadata = read_run_metadata(_result_directory(run_id))
+        current["scenario_id"] = run_scenario_id(record, metadata)
         return SimulationRunResponse(**current)
 
-    record = _run_lifecycle_service().get(run_id)
     if record is not None:
         status = _status_from_outcome(record.status)
         queue_position = _run_lifecycle_service().queue_position(run_id)
@@ -181,7 +184,7 @@ def _run_response(run_id: str) -> SimulationRunResponse:
             tick=int(metadata.get("tick", 0)),
             max_ticks=int(metadata.get("max_ticks", max_ticks)),
             partial=record.status == "partial",
-            scenario_id=record.scenario_id,
+            scenario_id=run_scenario_id(record, metadata),
             scenario_name=record.scenario_name,
             modified_at=record.updated_at.timestamp(),
             queue_position=queue_position,
@@ -217,7 +220,7 @@ def _run_response(run_id: str) -> SimulationRunResponse:
         tick=metadata.get("tick", 0),
         max_ticks=metadata.get("max_ticks", 0),
         partial=outcome == "partial",
-        scenario_id=metadata.get("scenario_id"),
+        scenario_id=run_scenario_id(None, metadata),
         scenario_name=metadata.get("scenario_name"),
         modified_at=path.stat().st_mtime,
         queue_position=queue_position,
@@ -244,11 +247,12 @@ def _current_status_response() -> SimulationStatusResponse:
 
 @router.get("/results", response_model=list[ResultRun])
 @limiter.limit("30/minute")
-async def list_result_runs(request: Request):
+async def list_result_runs(request: Request, can_read: RunReadAccess):
+    records = {record.run_id: record for record in _run_lifecycle_service().list_all()}
     active_run_id = next(
         (
             record.run_id
-            for record in _run_lifecycle_service().list_all()
+            for record in records.values()
             if record.status in {"running", "stopping"}
         ),
         None,
@@ -259,6 +263,9 @@ async def list_result_runs(request: Request):
         get_settings().eval_dir,
         _run_file_repository.counts(),
         active_run_id=active_run_id,
+        can_read=lambda run_id, metadata: can_read(
+            run_scenario_id(records.get(run_id), metadata)
+        ),
     )
 
 
@@ -357,7 +364,6 @@ def _schema_issues(
     "/v1/scenarios/{scenario_id}/runs",
     response_model=StartSimulationResponse,
     status_code=202,
-    dependencies=[Depends(require_roles("admin", "operator"))],
 )
 # One limit for all scenarios: by default slowapi counts each URL apart.
 @limiter.shared_limit("5/minute", scope="scenario-runs")
@@ -367,8 +373,10 @@ def run_saved_scenario(
     scenario_id: str,
     body: SavedScenarioRunRequest,
     planner: RunPlanner,
+    check_access: ScenarioAccessCheck,
 ):
     """Queue a run of the given saved revision; the backend builds its configs."""
+    check_access("editor")
     try:
         plan = planner.plan(scenario_id, body.revision, max_ticks=body.max_ticks)
     except RunPlanError as exc:
@@ -420,10 +428,11 @@ async def get_status():
 
 @router.get("/v1/runs", response_model=list[SimulationRunResponse])
 @limiter.limit("30/minute")
-async def list_runs(request: Request):
+async def list_runs(request: Request, can_read: RunReadAccess):
     records = _run_lifecycle_service().list_all()
     if records:
-        return [_run_response(record.run_id) for record in records]
+        responses = (_run_response(record.run_id) for record in records)
+        return [run for run in responses if can_read(run.scenario_id)]
 
     # Legacy directories created before durable queue records remain readable.
     settings = get_settings()
@@ -440,22 +449,31 @@ async def list_runs(request: Request):
         ):
             continue
         try:
-            runs.append(_run_response(entry.name))
+            run = _run_response(entry.name)
         except HTTPException:
             continue
+        if can_read(run.scenario_id):
+            runs.append(run)
     return sorted(runs, key=lambda run: run.modified_at or 0, reverse=True)
+
+
+def _readable_run(run_id: str, can_read: RunReadAccess) -> SimulationRunResponse:
+    run = _run_response(run_id)
+    if not can_read(run.scenario_id):
+        raise HTTPException(status_code=404, detail="Run not found")
+    return run
 
 
 @router.get("/v1/runs/{run_id}", response_model=SimulationRunResponse)
 @limiter.limit("30/minute")
-async def get_run(request: Request, run_id: str):
-    return _run_response(run_id)
+async def get_run(request: Request, run_id: str, can_read: RunReadAccess):
+    return _readable_run(run_id, can_read)
 
 
 @router.get("/v1/runs/{run_id}/details", response_model=RunDetailResponse)
 @limiter.limit("30/minute")
-async def get_run_details(request: Request, run_id: str):
-    run = _run_response(run_id)
+async def get_run_details(request: Request, run_id: str, can_read: RunReadAccess):
+    run = _readable_run(run_id, can_read)
     record = _run_lifecycle_service().get(run_id)
     configuration: dict[str, Any] = {}
     created_at = None

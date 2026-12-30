@@ -1,13 +1,13 @@
 import shutil
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
-from app.auth import require_roles
+from app.auth import RunReadAccess, require_roles
 from app.log_config import get_logger
+from app.models import SimulationRun
 from app.rate_limit import limiter
 from app.run_results import read_run_metadata
 from app.schemas import ResultsResponse
@@ -16,6 +16,7 @@ from app.services.simulation.results import (
     COMPLETED_OUTCOMES,
     file_entries,
     read_chart_data,
+    run_scenario_id,
 )
 from app.services.simulation.run_files import RunFiles
 
@@ -26,23 +27,30 @@ def add_result_routes(
     result_directory: Callable[[str], Path],
     run_files: Callable[[], RunFiles],
     file_repository: Callable[[], RunFileRepository],
-    get_run: Callable[[str], Any | None],
+    get_run: Callable[[str], SimulationRun | None],
     is_legacy_run_active: Callable[[str], bool],
 ) -> None:
     log = get_logger(__name__)
 
-    @router.get("/results/{run_id}", response_model=ResultsResponse)
-    @limiter.limit("30/minute")
-    def list_results(request: Request, run_id: str):
+    def readable_result(run_id: str, can_read: RunReadAccess):
         path = result_directory(run_id)
-        if not path.exists() or not path.is_dir():
+        if not path.is_dir():
             raise HTTPException(status_code=404, detail="Results not found")
         record = get_run(run_id)
+        metadata = read_run_metadata(path)
+        if not can_read(run_scenario_id(record, metadata)):
+            raise HTTPException(status_code=404, detail="Results not found")
+        return record, metadata
+
+    @router.get("/results/{run_id}", response_model=ResultsResponse)
+    @limiter.limit("30/minute")
+    def list_results(request: Request, run_id: str, can_read: RunReadAccess):
+        record, metadata = readable_result(run_id, can_read)
         if record is not None and record.status in {"running", "stopping"}:
             raise HTTPException(status_code=409, detail="Simulation is still running")
         if record is None and is_legacy_run_active(run_id):
             raise HTTPException(status_code=409, detail="Simulation is still running")
-        if read_run_metadata(path).get("outcome") not in COMPLETED_OUTCOMES:
+        if metadata.get("outcome") not in COMPLETED_OUTCOMES:
             raise HTTPException(
                 status_code=404, detail="No completed results for this run"
             )
@@ -55,7 +63,10 @@ def add_result_routes(
 
     @router.get("/results/{run_id}/files/{filename}")
     @limiter.limit("30/minute")
-    def get_result_file(request: Request, run_id: str, filename: str):
+    def get_result_file(
+        request: Request, run_id: str, filename: str, can_read: RunReadAccess
+    ):
+        readable_result(run_id, can_read)
         file = file_repository().get(run_id, filename)
         if file is None:
             raise HTTPException(status_code=404, detail="Result file not found")

@@ -128,27 +128,41 @@ def test_broadcast_state_skips_when_loop_closed(caplog):
         sim_module._notifier._loop = original_loop
 
 
-def test_broadcast_state_removes_dead_client():
+def test_broadcast_state_removes_dead_client(monkeypatch):
+    from starlette.websockets import WebSocketState
+
     from app.routers import simulation as sim_module
 
     loop = asyncio.new_event_loop()
-
-    dead_ws = MagicMock()
+    dead_ws = MagicMock(application_state=WebSocketState.CONNECTED)
 
     async def failing_send(_):
         raise RuntimeError("connection closed")
 
     dead_ws.send_json = failing_send
+    monkeypatch.setattr(
+        sim_module,
+        "_current_status_response",
+        lambda: sim_module.SimulationStatusResponse(**sim_module.simulation_state),
+    )
+    scheduled = []
+    schedule = asyncio.run_coroutine_threadsafe
 
-    original_loop = sim_module._notifier._loop
-    sim_module._notifier._loop = loop
-    sim_module._notifier.subscribe_state(dead_ws)
+    def track(coroutine, target_loop):
+        future = schedule(coroutine, target_loop)
+        scheduled.append(future)
+        return future
+
+    monkeypatch.setattr(asyncio, "run_coroutine_threadsafe", track)
+    notifier = sim_module._notifier
+    monkeypatch.setattr(notifier, "_loop", loop)
+    notifier.subscribe_state(dead_ws)
 
     try:
         sim_module._broadcast_state()
-        loop.run_until_complete(asyncio.sleep(0.05))
-        assert dead_ws not in sim_module._notifier._state_clients
+        (future,) = scheduled
+        loop.run_until_complete(asyncio.wrap_future(future, loop=loop))
+        assert dead_ws not in notifier._state_clients
     finally:
-        sim_module._notifier._loop = original_loop
-        sim_module._notifier.clear()
+        notifier.unsubscribe_state(dead_ws)
         loop.close()
